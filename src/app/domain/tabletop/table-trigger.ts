@@ -115,6 +115,8 @@ export class TableTrigger extends ObjectNode {
    * the master's to open.
    */
   @SyncVar() silent: boolean = false;
+  /** Which storey of what is built there it lies on, as `Terrain.storey` tells it; empty on the ground. */
+  @SyncVar() storey: string = '';
   /** The name of what it takes from, and how much. A resource of the piece that walked in. */
   @SyncVar() element: string = '';
   @SyncVar() amount: string = '';

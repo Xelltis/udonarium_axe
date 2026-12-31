@@ -14,6 +14,8 @@ export interface JoinableBlock {
   readonly gap: WallGap | null;
   readonly cells: readonly number[];
   readonly look?: WallLook;
+  /** Which storey of a building it stands on; the ground where it says none. */
+  readonly storey?: number;
 }
 
 /**
@@ -50,8 +52,16 @@ const DEG_PLACES = 1000;
  * the doors hung in them, on squares and on hexes alike, each cell's arms in the order they turn to
  * from east. A block that reaches out to nothing is left out, as are the doors, which are drawn as
  * they hang. A pier stands alone, whole or broken off, reaching out to nothing and reached by nothing.
+ * Walls of one storey of a building reach out to none of another, over or under them.
  */
 export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<string, WallJoinCell[]> {
+  const storeys = new Set(blocks.map(({ storey = 1 }) => storey));
+  if (storeys.size < 2) return joinsOnStorey(grid, blocks);
+  const on = (wanted: number) => blocks.filter(({ storey = 1 }) => storey === wanted);
+  return new Map([...storeys].flatMap((storey) => [...joinsOnStorey(grid, on(storey))]));
+}
+
+function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<string, WallJoinCell[]> {
   const joins = new Map<string, WallJoinCell[]>();
   if (!(grid.sizePx > 0)) return joins;
   const byCell = new Map<number, JoinableBlock[]>();

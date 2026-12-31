@@ -237,7 +237,7 @@ describe('a map with things set down on it', () => {
     const back = deserializeScene(text)!;
 
     expect(back.things!.map(({ id }) => id)).toEqual(['t1', 'z']);
-    const { placement: _placement, altitude: _altitude, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
+    const { placement: _placement, altitude: _altitude, storey: _storey, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
     expect(back.things![1]).toEqual({ id: 'z', x: 2, y: 3, width: 1, depth: 1, turn: 0, lift: 0, look: plain });
     expect(Object.keys(back.laid!)).toEqual(['t1']);
   });

@@ -1,7 +1,7 @@
 import { imageTypeOf } from '@axe/core/storage/image-sniff';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { MapScene } from '@axe/domain/map-editor/scene';
-import { forEachSceneFill } from '@axe/domain/map-editor/scene-fills';
+import { everyLayerOf, forEachSceneFill } from '@axe/domain/map-editor/scene-fills';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
 import { imageTextureIdentifier, isImageTextureId } from '@axe/domain/map-editor/textures';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
@@ -26,7 +26,7 @@ export function collectSceneImageIds(scene: MapScene): { textureIds: Set<string>
       textureIds.add(imageTextureIdentifier(fill.textureId));
     }
   });
-  for (const layer of scene.layers) {
+  for (const layer of everyLayerOf(scene)) {
     if (layer.kind === 'image') {
       for (const item of layer.items) imageIds.add(item.imageIdentifier);
     }

@@ -6,6 +6,7 @@ import { GridType } from '@axe/domain/tabletop/game-table';
 import { groundLiftOfBlock, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorSteps } from '@axe/features/map-editor/editor/map-editor-steps';
+import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
@@ -15,7 +16,9 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
     let steps: MapEditorSteps;
 
     beforeEach(() => {
-      TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, MapEditorState, MapEditorSteps] });
+      TestBed.configureTestingModule({
+        providers: [...TEST_PROVIDERS, MapEditorState, MapEditorStoreys, MapEditorSteps],
+      });
       state = TestBed.inject(MapEditorState);
       steps = TestBed.inject(MapEditorSteps);
       state.newScene(20, 15, 50, 'transparent');

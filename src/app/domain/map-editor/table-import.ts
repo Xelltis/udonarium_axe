@@ -10,6 +10,7 @@ import {
   sceneWidthPx,
 } from '@axe/domain/map-editor/scene';
 import { thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
+import { storeysOffTable } from '@axe/domain/map-editor/storey-things';
 import { CellRect, rectCells } from '@axe/domain/tabletop/cell-rectangles';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { TableSnapshot } from '@axe/domain/tabletop/table-snapshot';
@@ -147,5 +148,5 @@ export function sceneFromTable(table: TableSnapshot): MapScene {
 
   const grid = cellGridOf(scene.cols, scene.rows, table.cellPx, scene.gridType);
   const standing = thingsOfBlocks(table.terrainBlocks, grid, newId);
-  return { ...scene, layers, ...(standing.things.length > 0 ? standing : {}) };
+  return storeysOffTable({ ...scene, layers, ...(standing.things.length > 0 ? standing : {}) });
 }

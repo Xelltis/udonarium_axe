@@ -62,7 +62,24 @@ function paintedBlocks(scene: MapScene, grid: CellGrid): DrawnBlock[] {
 
 /** The ground of a map, as its relief shapes it. */
 export function sceneGroundOf(scene: MapScene): GroundSurface {
-  return groundSurfaceOf(sceneReliefChunks(scene));
+  const kept = scene.layers.filter((layer) => layer.kind === 'relief');
+  const shapedBy = kept.flatMap(({ id, chunks, paint = {}, treads = {} }) => [
+    id,
+    ...[chunks, paint, treads].flatMap((held) => ['', ...Object.entries(held).flat()]),
+  ]);
+  const before = groundsRead.find((one) => isSameList(one.shapedBy, shapedBy));
+  const read = before ?? { shapedBy, ground: groundSurfaceOf(sceneReliefChunks(scene)) };
+  groundsRead = [read, ...groundsRead.filter((one) => one !== before)].slice(0, MOST_READ);
+  return read.ground;
+}
+
+/** The grounds read last, each by all it was read from, for one that was not touched to be the very same again. */
+let groundsRead: readonly { readonly shapedBy: readonly string[]; readonly ground: GroundSurface }[] = [];
+const MOST_READ = 4;
+
+/** Whether two lists hold the very same things in the same order. */
+export function isSameList(one: readonly unknown[], other: readonly unknown[]): boolean {
+  return one.length === other.length && one.every((held, at) => held === other[at]);
 }
 
 /** How far the ground lifts a thing standing on it, in cells, by the same sum the block it is on the table is lifted by. */

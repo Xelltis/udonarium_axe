@@ -10,6 +10,8 @@ export class FogMemory extends ObjectNode {
   @SyncVar() rows: number = 0;
   @SyncVar() gridType: GridType = GridType.SQUARE;
   @SyncVar() bits: string = '';
+  /** The cells explored of the storeys over the ground of what is built there, one after another from the second up, each as `bits`. */
+  @SyncVar() upper: string = '';
   /**
    * The pieces the party has laid eyes on, by identifier.
    *
@@ -52,15 +54,27 @@ export class FogMemory extends ObjectNode {
     return decodeCellBits(this.bits, count);
   }
 
+  /** The cells the party has explored of as many storeys as told, the ground first, read for this grid. */
+  readStoreys(grid: CellGrid, storeys: number): CellBits[] {
+    const count = cellCount(grid);
+    const upper = this.matches(grid) && this.upper !== '' ? this.upper.split(' ') : [];
+    return Array.from({ length: storeys }, (_, at) => {
+      if (at === 0) return this.read(grid);
+      return upper[at - 1] ? decodeCellBits(upper[at - 1], count) : new CellBits(count);
+    });
+  }
+
   /**
-   * Stores the explored cells together with the grid they belong to. The change syncs to every
-   * peer.
+   * Stores the explored cells, those of the ground and then of each storey over it, together with the grid they belong
+   * to. The change syncs to every peer.
    */
-  write(grid: CellGrid, bits: CellBits): void {
+  write(grid: CellGrid, bits: CellBits, ...upper: readonly CellBits[]): void {
     this.cols = grid.cols;
     this.rows = grid.rows;
     this.gridType = grid.type;
     this.bits = encodeCellBits(bits);
+    const told = upper.map(encodeCellBits).join(' ');
+    if (this.upper !== told) this.upper = told;
   }
 
   /** The identifiers of the pieces the party has found. */
@@ -81,6 +95,7 @@ export class FogMemory extends ObjectNode {
    */
   reset(): void {
     this.bits = '';
+    this.upper = '';
     this.found = '';
     this.generation = (this.generation + 1) % 1_000_000;
   }

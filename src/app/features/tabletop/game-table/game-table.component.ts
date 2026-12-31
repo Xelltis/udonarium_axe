@@ -41,6 +41,7 @@ import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.ser
 import { PiecePartPickService } from '@axe/application/tabletop/piece-part-pick.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
@@ -310,6 +311,7 @@ export class GameTableComponent {
   private readonly firstPerson = inject(FirstPersonService);
   private readonly boardSwitches = inject(BoardSwitchService);
   private readonly tableTriggers = inject(TableTriggerService);
+  protected readonly storeys = inject(StoreyViewService);
   private readonly concealment = inject(ConcealmentService);
   private readonly switchFlags = inject(SwitchFlagPanelService);
 

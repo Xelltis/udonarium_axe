@@ -280,6 +280,10 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
     audience: 'gameMaster',
     probe: { key: 'ArrowUp', command: 'glide' },
   }),
+  line('mapEditor', 'storey', [['PageUp'], ['PageDown']], {
+    audience: 'gameMaster',
+    probe: { key: 'PageUp', when: { hasStoreys: true }, command: 'changeStorey' },
+  }),
   line('mapEditor', 'turn', [['['], [']']], {
     audience: 'gameMaster',
     probe: { key: ']', when: { hasThings: true }, command: 'turnThings' },

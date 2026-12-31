@@ -1,9 +1,11 @@
+import { stairsAmong } from '@axe/domain/map-editor/block-stairs';
 import { isSpan } from '@axe/domain/map-editor/bridges';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
 import { wallPlanOf } from '@axe/domain/map-editor/wall-plan';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { DoorStyle } from '@axe/domain/tabletop/terrain';
+import { drawMark } from '@axe/infrastructure/map-editor/render-steps';
 import { renderWalls } from '@axe/infrastructure/map-editor/render-walls';
 
 /** The pictures the things of a map are drawn by from straight above, null for one that is not to hand yet or at all. */
@@ -94,6 +96,23 @@ export function renderThings(
   for (const thing of drawnOrder(lying)) drawThing(ctx, thing, cellPx, pictures);
   renderWalls(ctx, cells, cellPx, (kit) => pictures.wallCap(kit));
   for (const thing of drawnOrder(standing)) drawThing(ctx, thing, cellPx, pictures);
+  for (const { steps, mark } of stairsAmong(things)) {
+    ctx.save();
+    for (const step of steps) drawStep(ctx, step, cellPx);
+    drawMark(ctx, mark, cellPx);
+    ctx.restore();
+  }
+}
+
+/** Shades a step of a stair the more the lower it lies, with a line along the edge it is stepped up at. */
+function drawStep(ctx: CanvasRenderingContext2D, step: SceneThing, cellPx: number): void {
+  const [width, depth] = [step.width * cellPx, step.depth * cellPx];
+  about(ctx, step, cellPx, () => {
+    ctx.fillStyle = `rgba(8, 6, 10, ${Math.max(0, 0.45 - step.look.height * 0.16)})`;
+    ctx.fillRect(-width / 2, -depth / 2, width, depth);
+    ctx.fillStyle = 'rgba(20, 15, 10, 0.55)';
+    ctx.fillRect(-width / 2, -depth / 2, Math.max(1, cellPx / 24), depth);
+  });
 }
 
 /** Runs a drawing about the middle of a thing, turned as the thing is, in map pixels. */
@@ -130,9 +149,28 @@ function drawThing(ctx: CanvasRenderingContext2D, thing: SceneThing, cellPx: num
   const face = look.model ? '' : look.images.top || look.images.floor || look.images.wall;
   const picture = face ? pictures.picture(face) : null;
   about(ctx, thing, cellPx, () => {
-    if (picture) ctx.drawImage(picture, -width / 2, -depth / 2, width, depth);
+    if (picture && look.tiledTexture) drawTiled(ctx, thing, picture, cellPx);
+    else if (picture) ctx.drawImage(picture, -width / 2, -depth / 2, width, depth);
     else drawPlain(ctx, thing, width, depth, cellPx, face !== '');
   });
+}
+
+/** Fills a block with the tiles of its picture, laid from the corner of the board as the table lays them on its top. */
+function drawTiled(ctx: CanvasRenderingContext2D, thing: SceneThing, picture: CanvasImageSource, cellPx: number): void {
+  const [width, depth] = [thing.width * cellPx, thing.depth * cellPx];
+  const { width: across, height: down } = picture as { width: number; height: number };
+  const [wide, high] = [thing.look.tileCellsWide * cellPx, thing.look.tileCellsHigh * cellPx];
+  ctx.beginPath();
+  ctx.rect(-width / 2, -depth / 2, width, depth);
+  ctx.clip();
+  ctx.rotate((-thing.turn * Math.PI) / 180);
+  const reach = Math.hypot(width, depth) / 2;
+  const [x, y] = [thing.x * cellPx, thing.y * cellPx];
+  for (let row = Math.floor((y - reach) / high); row * high < y + reach; row++) {
+    for (let col = Math.floor((x - reach) / wide); col * wide < x + reach; col++) {
+      ctx.drawImage(picture, 0, 0, across, down, col * wide - x, row * high - y, wide, high);
+    }
+  }
 }
 
 /** How much of the picture of a cell of a bridge the rail along either side of it takes. */

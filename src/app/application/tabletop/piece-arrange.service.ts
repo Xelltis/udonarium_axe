@@ -5,6 +5,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ArrangeablePiecesService } from '@axe/application/tabletop/arrangeable-pieces.service';
 import { PartySetOutService } from '@axe/application/tabletop/party-set-out.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -18,6 +19,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { blockedByTerrain } from '@axe/domain/tabletop/move/blocked-cells';
 import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
 import { occupiedCells } from '@axe/domain/tabletop/move/occupied-cells';
+import { onGround } from '@axe/domain/tabletop/storeys/storey-tag';
 import { normalizeFactionOrder, UNASSIGNED_SIDE } from '@axe/domain/tabletop/turn-side';
 
 /** What lining pieces up or shifting them apart did. */
@@ -46,6 +48,7 @@ export class PieceArrangeService {
   private readonly partyService = inject(PartyService);
   private readonly setOut = inject(PartySetOutService);
   private readonly links = inject(PieceLinksService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly objectChange = inject(ObjectChangeService);
 
   /**
@@ -145,9 +148,11 @@ export class PieceArrangeService {
 
   /** The ground pieces may not be put on: under every piece on the floor that does not move, and walls. */
   private groundTaken(table: GameTable, grid: CellGrid, moving: ReadonlySet<GameCharacter>): CellBits {
-    const standing = this.objectStore.getObjects<GameCharacter>(GameCharacter).filter((piece) => !moving.has(piece));
+    const standing = this.objectStore
+      .getObjects<GameCharacter>(GameCharacter)
+      .filter((piece) => !moving.has(piece) && this.storeys.storeyOf(piece) === 1);
     const taken = occupiedCells(grid, standing, '');
-    taken.or(blockedByTerrain(grid, table.terrains));
+    taken.or(blockedByTerrain(grid, onGround(table.terrains)));
     return taken;
   }
 }

@@ -1,17 +1,19 @@
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, CellGrid, sameCellGrid } from '@axe/domain/tabletop/fog/cell-grid';
+import type { ByStorey } from '@axe/domain/tabletop/storeys/storey-cells';
 
 export interface FogRecord {
   generation: number;
   grid: CellGrid;
-  bits: CellBits;
+  /** The ground the party has been over, and of each storey over it by itself. */
+  bits: CellBits[];
   /** The pieces the party has met, kept alongside the ground and thrown away with it. */
   found: Set<string>;
 }
 
 export interface StoredFog {
   generation: number;
-  bits: CellBits;
+  bits: ByStorey;
   found: ReadonlySet<string>;
 }
 
@@ -27,18 +29,19 @@ export function mergeFogRecord(
   held: FogRecord | null,
   grid: CellGrid,
   stored: StoredFog | null,
-  visible: CellBits,
+  visible: ByStorey,
   seen: ReadonlySet<string> = new Set()
 ): FogRecord {
   const generation = stored?.generation ?? 0;
   const fresh = !held || !sameCellGrid(held.grid, grid) || held.generation !== generation;
-  const bits = fresh ? new CellBits(cellCount(grid)) : held.bits;
+  const before = fresh ? [] : held.bits;
+  const bits = visible.map((_, at) => before[at] ?? new CellBits(cellCount(grid)));
   const found = fresh ? new Set<string>() : held.found;
   if (stored) {
-    bits.or(stored.bits);
+    bits.forEach((storey, at) => stored.bits[at] && storey.or(stored.bits[at]));
     for (const identifier of stored.found) found.add(identifier);
   }
-  bits.or(visible);
+  bits.forEach((storey, at) => storey.or(visible[at]));
   for (const identifier of seen) found.add(identifier);
   return { generation, grid, bits, found };
 }

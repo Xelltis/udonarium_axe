@@ -22,7 +22,7 @@
       [ngModel]="state.functionRole()"
       (ngModelChange)="state.functionRole.set($event)"
     >
-      @for (role of functionRoles; track role) {
+      @for (role of functionRoles(); track role) {
         <option [ngValue]="role">{{ 'feature.mapEditor.function.role_' + role | transloco }}</option>
       }
     </select>

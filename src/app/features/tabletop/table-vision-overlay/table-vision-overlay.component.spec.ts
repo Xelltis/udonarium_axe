@@ -66,7 +66,10 @@ describe('TableVisionOverlayComponent on a hex table', () => {
     overlayVision.set(null);
     TestBed.configureTestingModule({
       imports: [TableVisionOverlayComponent],
-      providers: [...TEST_PROVIDERS, { provide: VisionService, useValue: { scene, viewer, overlayVision } }],
+      providers: [
+        ...TEST_PROVIDERS,
+        { provide: VisionService, useValue: { scene, sceneFromAbove: scene, viewer, overlayVision } },
+      ],
     });
     fixture = TestBed.createComponent(TableVisionOverlayComponent);
     fixture.detectChanges();

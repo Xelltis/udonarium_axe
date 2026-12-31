@@ -9,6 +9,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { MapEditorDraftsService } from '@axe/features/map-editor/editor/map-editor-drafts.service';
 import { MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
 import { MemoryDatabases } from '@axe/testing/memory-database';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -25,7 +26,7 @@ describe('MapEditorDraftsService', () => {
   async function open() {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, MapEditorState, MapEditorFilesService, MapEditorDraftsService],
+      providers: [...TEST_PROVIDERS, MapEditorState, MapEditorStoreys, MapEditorFilesService, MapEditorDraftsService],
     });
     const editor = {
       state: TestBed.inject(MapEditorState),

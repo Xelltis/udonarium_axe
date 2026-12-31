@@ -1,7 +1,8 @@
 export type { EditorTool, LineKind, ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
 import { computed, Injectable, signal } from '@angular/core';
+import { clamp } from '@axe/core/util/clamp';
 import { sampleCurvePoints } from '@axe/domain/map-editor/curve-geometry';
-import type { EditorTool, LineKind, ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
+import { EditorTool, GROUND_TOOLS, LineKind, ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
 import { cellCenter, cellOriginOffset, pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { SceneHistory } from '@axe/domain/map-editor/history';
 import { dabRelief, ReliefBrush, reliefChunksOf } from '@axe/domain/map-editor/relief';
@@ -71,6 +72,7 @@ import {
 import type { LaidThings } from '@axe/domain/map-editor/scene-things';
 import { thinnedPoints } from '@axe/domain/map-editor/soft-paint';
 import { StampCategory } from '@axe/domain/map-editor/stamp-types';
+import { addStorey, matchStoreys, removeStorey, setStoreyRise, storeysOf } from '@axe/domain/map-editor/storeys';
 import {
   DEFAULT_FUNCTION_ROLE,
   DEFAULT_FUNCTION_SPEC,
@@ -171,7 +173,67 @@ export class MapEditorState {
    * than holding on to it.
    */
   get current(): MapScene {
+    return storeysOf(this.scene)[this.storeyInHand() - 1] ?? this.scene;
+  }
+
+  /** The whole of the map, the ground with all the storeys over it; whatever is worked on is `current`, one of them. */
+  get whole(): MapScene {
     return this.scene;
+  }
+
+  private readonly storeyInHand = signal(1);
+  /** The storey worked on, counted from the ground up, which is the first. */
+  readonly storey = this.storeyInHand.asReadonly();
+
+  /** Takes another storey in hand to be worked on; what was picked on the one before is let go of. */
+  toStorey(storey: number): void {
+    const to = clamp(storey, 1, storeysOf(this.scene).length);
+    if (to === this.storeyInHand()) return;
+    this.storeyInHand.set(to);
+    if (!this.mayUse(this.tool())) this.tool.set('select');
+    if (to > 1) this.functionRole.set('trigger');
+    this.letGo();
+    this.bump();
+  }
+
+  /** Whether a tool has anything to work on in the storey in hand. */
+  mayUse(tool: EditorTool): boolean {
+    return this.storeyInHand() < 2 || !GROUND_TOOLS.has(tool);
+  }
+
+  /** Lays a storey on top of the map and takes it in hand, as one undoable step; `begin` sets out what it starts with. */
+  addStorey(begin?: (storey: MapScene, below: MapScene) => void): void {
+    const added = addStorey(this.scene);
+    const storeys = storeysOf(this.scene);
+    begin?.(storeys[added - 1], storeys[added - 2]);
+    this.endGesture();
+    this.toStorey(added);
+  }
+
+  /** Takes the storey in hand off the map with all that is on it, as one undoable step; never the ground. */
+  removeStorey(): void {
+    const storey = this.storeyInHand();
+    if (storey < 2) return;
+    removeStorey(this.scene, storey);
+    this.endGesture();
+    this.toStorey(storey - 1);
+  }
+
+  /** Lays the floor of the storey in hand as high over the one under it as told, in cells, as one undoable step. */
+  setStoreyRise(rise: number): void {
+    setStoreyRise(this.scene, this.storeyInHand(), rise);
+    this.bump();
+    this.endGesture();
+  }
+
+  /** Stays on a storey there is, as one may be gone with a step taken back. */
+  private settleStorey(): void {
+    this.storeyInHand.set(Math.min(this.storeyInHand(), storeysOf(this.scene).length));
+  }
+
+  private letGo(): void {
+    this.activeLayerId.set(null);
+    this.selection.set(null);
   }
 
   /**
@@ -199,8 +261,8 @@ export class MapEditorState {
   applyCommitted(fn: (scene: MapScene) => void): void {
     // Written down before the change rather than after it: the step that takes a function
     // layer away is the step that has to remember what that layer spoke for.
-    rememberPaintedRoles(this.scene);
-    fn(this.scene);
+    rememberPaintedRoles(this.current);
+    fn(this.current);
     this.bump();
     this.endGesture();
   }
@@ -231,6 +293,7 @@ export class MapEditorState {
     const { laid } = this.scene;
     this.scene = snapshot;
     this.keepLaid(laid);
+    this.settleStorey();
   }
 
   /** Writes down which blocks of the table the map answers for, which is no step of its own. */
@@ -289,7 +352,7 @@ export class MapEditorState {
 
   /** The layers from the topmost down, as the layer list shows them, in a new array. */
   layersTopFirst(): MapLayer[] {
-    return this.scene.layers.slice().reverse();
+    return this.current.layers.slice().reverse();
   }
 
   /**
@@ -297,13 +360,13 @@ export class MapEditorState {
    * layer out is ignored.
    */
   reorderLayersTopFirst(orderedIds: string[]): void {
-    const byId = new Map(this.scene.layers.map((l) => [l.id, l]));
+    const byId = new Map(this.current.layers.map((l) => [l.id, l]));
     const next = orderedIds
       .slice()
       .reverse()
       .map((id) => byId.get(id))
       .filter((l): l is MapLayer => l !== undefined);
-    if (next.length !== this.scene.layers.length) return;
+    if (next.length !== this.current.layers.length) return;
     this.applyCommitted((scene) => scene.layers.splice(0, scene.layers.length, ...next));
   }
 
@@ -311,7 +374,7 @@ export class MapEditorState {
   activeLayer(): MapLayer | null {
     const id = this.activeLayerId();
     if (!id) return null;
-    return this.scene.layers.find((l) => l.id === id) ?? null;
+    return this.current.layers.find((l) => l.id === id) ?? null;
   }
 
   /**
@@ -355,13 +418,13 @@ export class MapEditorState {
    */
   private autoLayerName(kind: LayerKind, role?: MapFunctionRole): string {
     const look = this.functionSpec().ambience.kind;
-    const alike = this.scene.layers.filter(
+    const alike = this.current.layers.filter(
       (layer) =>
         layer.kind === kind &&
         (role === undefined || (layer.kind === 'function' && layer.role === role)) &&
         (role !== 'ambience' || (layer.kind === 'function' && layer.spec.ambience.kind === look))
     );
-    const taken = new Set(this.scene.layers.map((layer) => layer.name));
+    const taken = new Set(this.current.layers.map((layer) => layer.name));
     const label = this.layerNameOf(kind, role);
     let count = alike.length + 1;
     while (taken.has(`${label} ${count}`)) count += 1;
@@ -379,13 +442,13 @@ export class MapEditorState {
     const active = this.activeLayer();
     if (active && active.kind === kind && !active.locked) return active;
 
-    for (let i = this.scene.layers.length - 1; i >= 0; i -= 1) {
-      const layer = this.scene.layers[i];
+    for (let i = this.current.layers.length - 1; i >= 0; i -= 1) {
+      const layer = this.current.layers[i];
       if (layer.kind === kind && layer.visible && !layer.locked) return layer;
     }
 
     const created = createLayer(kind, this.autoLayerName(kind));
-    addLayer(this.scene, created);
+    addLayer(this.current, created);
     this.activeLayerId.set(created.id);
     this.bump();
     return created;
@@ -405,8 +468,8 @@ export class MapEditorState {
       return active;
     }
 
-    for (let i = this.scene.layers.length - 1; i >= 0; i -= 1) {
-      const layer = this.scene.layers[i];
+    for (let i = this.current.layers.length - 1; i >= 0; i -= 1) {
+      const layer = this.current.layers[i];
       if (layer.kind !== 'function' || layer.role !== role) continue;
       if (!layer.visible || layer.locked) continue;
       if (lookKey(layer.spec) === look) return layer;
@@ -419,7 +482,7 @@ export class MapEditorState {
     const created = createLayer('function', this.autoLayerName('function', role)) as FunctionLayer;
     created.role = role;
     created.spec = { ...this.functionSpec() };
-    addLayer(this.scene, created);
+    addLayer(this.current, created);
     this.activeLayerId.set(created.id);
     this.bump();
     return created;
@@ -431,7 +494,7 @@ export class MapEditorState {
    */
   functionLayerApart(role: MapFunctionRole, reach: ReadonlySet<string>): FunctionLayer {
     const look = lookKey(this.functionSpec());
-    const free = this.scene.layers.find(
+    const free = this.current.layers.find(
       (layer): layer is FunctionLayer =>
         layer.kind === 'function' &&
         layer.role === role &&
@@ -463,7 +526,7 @@ export class MapEditorState {
    */
   eraseFunctionCellAt(col: number, row: number): void {
     const role = this.functionRole();
-    const layers = this.scene.layers.filter(
+    const layers = this.current.layers.filter(
       (held): held is FunctionLayer => held.kind === 'function' && held.role === role && held.visible && !held.locked
     );
     if (layers.length < 1) return;
@@ -478,7 +541,7 @@ export class MapEditorState {
    */
   readonly tableCorner = computed(() => {
     this.tick();
-    return cellOriginOffset(this.scene.gridType, this.scene.cellPx);
+    return cellOriginOffset(this.current.gridType, this.current.cellPx);
   });
 
   /**
@@ -495,14 +558,14 @@ export class MapEditorState {
 
   /** Where a point of the picture of the map lies on the table, in cells. */
   onTable(x: number, y: number): { x: number; y: number } {
-    const [corner, { cellPx }] = [this.tableCorner(), this.scene];
+    const [corner, { cellPx }] = [this.tableCorner(), this.current];
     return { x: (x - corner.x) / cellPx, y: (y - corner.y) / cellPx };
   }
 
   /** Where a point of the table, in cells, shows over the picture of the map as it is zoomed, in pixels from its corner. */
   shownAt(x: number, y: number): { x: number; y: number } {
     this.tick();
-    const [corner, { cellPx }, zoom] = [this.tableCorner(), this.scene, this.zoom()];
+    const [corner, { cellPx }, zoom] = [this.tableCorner(), this.current, this.zoom()];
     return { x: (x * cellPx + corner.x) * zoom, y: (y * cellPx + corner.y) * zoom };
   }
 
@@ -532,7 +595,7 @@ export class MapEditorState {
    * work, or wiping away what is painted there. Recorded when it ends.
    */
   beginSoftStroke(x: number, y: number, wipes: boolean): void {
-    const { cellPx, gridType } = this.scene;
+    const { cellPx, gridType } = this.current;
     const points = [x / cellPx, y / cellPx];
     const under = pointToCell(gridType, x, y, cellPx);
     const layer = wipes
@@ -568,7 +631,7 @@ export class MapEditorState {
    */
   private cellLayerPaintedAt(x: number, y: number, col: number, row: number): CellLayer | null {
     const active = this.activeLayer();
-    const layers = [...this.scene.layers].reverse().filter((layer): layer is CellLayer => layer.kind === 'cell');
+    const layers = [...this.current.layers].reverse().filter((layer): layer is CellLayer => layer.kind === 'cell');
     const inHand = layers.filter((layer) => layer === active && !layer.locked);
     const others = layers.filter((layer) => layer !== active && layer.visible && !layer.locked);
     return [...inHand, ...others].find((layer) => hasPaintAt(layer, x, y, col, row)) ?? null;
@@ -590,7 +653,7 @@ export class MapEditorState {
   /** Flood-fills outward from a cell with the current fill, as one undoable step. */
   floodFillAt(col: number, row: number): void {
     const layer = this.ensureLayerFor('cell') as CellLayer;
-    this.applyCommitted(() => floodFill(this.scene, layer, col, row, this.currentFill()));
+    this.applyCommitted(() => floodFill(this.current, layer, col, row, this.currentFill()));
   }
 
   /**
@@ -618,7 +681,7 @@ export class MapEditorState {
 
   private createNamedLayer(kind: LayerKind, name: string): MapLayer {
     const created = createLayer(kind, name);
-    addLayer(this.scene, created);
+    addLayer(this.current, created);
     this.activeLayerId.set(created.id);
     return created;
   }
@@ -719,6 +782,7 @@ export class MapEditorState {
   newScene(cols: number, rows: number, cellPx: number, background: string): void {
     this.scene = createScene(cols, rows, cellPx);
     this.scene.background = background;
+    this.storeyInHand.set(1);
     this.history.reset(this.scene);
     this.activeLayerId.set(null);
     this.selection.set(null);
@@ -734,6 +798,7 @@ export class MapEditorState {
   /** Opens a scene for editing, clearing the history, the active layer and the selection. */
   loadScene(scene: MapScene): void {
     this.scene = scene;
+    this.storeyInHand.set(1);
     this.history.reset(this.scene);
     this.activeLayerId.set(null);
     this.selection.set(null);
@@ -743,13 +808,13 @@ export class MapEditorState {
 
   /** Changes the scene's size in cells, as one undoable step. */
   resize(cols: number, rows: number): void {
-    this.applyCommitted(() => resizeScene(this.scene, cols, rows));
+    this.applyCommitted(() => matchStoreys(this.scene, (storey) => resizeScene(storey, cols, rows)));
   }
 
   /** Changes how many pixels one cell spans, as one undoable step. */
   setCellPx(cellPx: number): void {
     this.applyCommitted(() => {
-      this.scene.cellPx = cellPx;
+      matchStoreys(this.scene, (storey) => (storey.cellPx = cellPx));
     });
   }
 
@@ -763,26 +828,27 @@ export class MapEditorState {
   /** Changes the colour the grid is drawn in, as one undoable step. */
   setGridColor(color: string): void {
     this.applyCommitted(() => {
-      this.scene.gridColor = color;
+      matchStoreys(this.scene, (storey) => (storey.gridColor = color));
     });
   }
 
   /** Shows or hides the grid, as one undoable step. */
   toggleGrid(): void {
     this.applyCommitted(() => {
-      this.scene.gridVisible = !this.scene.gridVisible;
+      const gridVisible = !this.scene.gridVisible;
+      matchStoreys(this.scene, (storey) => (storey.gridVisible = gridVisible));
     });
   }
 
   /** Changes the scene's grid between square and hex, as one undoable step. */
   setGridType(gridType: GridType): void {
     this.applyCommitted(() => {
-      this.scene.gridType = gridType;
+      matchStoreys(this.scene, (storey) => (storey.gridType = gridType));
     });
   }
 
   private findLayerById(id: string): MapLayer | undefined {
-    return this.scene.layers.find((l) => l.id === id);
+    return this.current.layers.find((l) => l.id === id);
   }
 
   /** Removes the selected item from its layer as one undoable step, and clears the selection. */
@@ -1005,8 +1071,8 @@ export class MapEditorState {
    * layers, or null.
    */
   hitTest(x: number, y: number): Selection | null {
-    for (let i = this.scene.layers.length - 1; i >= 0; i -= 1) {
-      const layer = this.scene.layers[i];
+    for (let i = this.current.layers.length - 1; i >= 0; i -= 1) {
+      const layer = this.current.layers[i];
       if (!layer.visible || layer.locked) continue;
       const itemId = this.hitInLayer(layer, x, y);
       if (itemId) return { layerId: layer.id, itemId };
@@ -1058,7 +1124,7 @@ export class MapEditorState {
    */
   snap(v: number): number {
     if (this.snapEnabled()) {
-      const step = this.scene.cellPx / 2;
+      const step = this.current.cellPx / 2;
       return Math.round(v / step) * step;
     }
     return Math.round(v);
@@ -1070,10 +1136,10 @@ export class MapEditorState {
    */
   snapPoint(x: number, y: number): { x: number; y: number } {
     if (!this.snapEnabled()) return { x: Math.round(x), y: Math.round(y) };
-    if (this.scene.gridType === GridType.SQUARE) {
+    if (this.current.gridType === GridType.SQUARE) {
       return { x: this.snap(x), y: this.snap(y) };
     }
-    const cell = pointToCell(this.scene.gridType, x, y, this.scene.cellPx);
-    return cellCenter(this.scene.gridType, cell.col, cell.row, this.scene.cellPx);
+    const cell = pointToCell(this.current.gridType, x, y, this.current.cellPx);
+    return cellCenter(this.current.gridType, cell.col, cell.row, this.current.cellPx);
   }
 }

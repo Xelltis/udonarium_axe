@@ -1,5 +1,5 @@
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
-import { type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { GROUND_TREADS_PER_CELL, type GroundFace, type GroundTread } from '@axe/domain/tabletop/ground/ground-treads';
@@ -35,9 +35,15 @@ function* treadsWithin(from: MapSpot, to: MapSpot): Generator<TreadPlace> {
 
 /** The treads that lie in the cells given of a board, each in the cell its middle lies in. */
 export function treadsOfCells(cells: ReadonlySet<number>, grid: CellGrid): TreadPlace[] {
-  // A board of hexes reaches past its rows and columns by as much as they are set in.
-  const all = treadsWithin({ x: 0, y: 0 }, { x: grid.cols + 1, y: grid.rows * 1.2 + 1 });
-  return [...all].filter((place) => cells.has(cellOf(grid, middleOf(place))));
+  const found: TreadPlace[] = [];
+  for (const cell of cells) {
+    const { x, y } = cellCenterOf(grid, cell);
+    const middle = { x: x / grid.sizePx, y: y / grid.sizePx };
+    // No corner of a cell of either kind lies further from its middle than this.
+    const around = treadsWithin({ x: middle.x - 0.75, y: middle.y - 0.75 }, { x: middle.x + 0.75, y: middle.y + 0.75 });
+    for (const place of around) if (cellOf(grid, middleOf(place)) === cell) found.push(place);
+  }
+  return found;
 }
 
 /** The treads of a board within reach of a way a hand went, from point to point. */
@@ -101,6 +107,8 @@ export interface FlightLook {
   readonly width: number;
   /** How far it climbs where it leads to nothing higher, in cells. */
   readonly rise: number;
+  /** How high over the board it climbs instead where it leads to nothing higher, in cells, as to the floor of a storey over it. */
+  readonly upTo?: number;
   /** Whether it runs as it is drawn, whichever way that is, rather than along the cells. */
   readonly free: boolean;
 }
@@ -115,7 +123,7 @@ export function flightBetween(
   grid: CellGrid,
   from: MapSpot,
   to: MapSpot,
-  { width, rise, free }: FlightLook
+  { width, rise, upTo = -Infinity, free }: FlightLook
 ): Flight | null {
   const line = lineBetween(grid, from, to, { width, free });
   if (!line) return null;
@@ -128,7 +136,7 @@ export function flightBetween(
   const way = falls ? { x: 0 - line.way.x, y: 0 - line.way.y } : line.way;
   const [low, reached] = falls ? [beyond, near] : [near, beyond];
   const leads = reached > low + LEVEL_WITHIN;
-  const high = leads ? reached : low + rise;
+  const high = leads ? reached : upTo > low + LEVEL_WITHIN ? upTo : low + rise;
   let length = line.length;
   if (leads) {
     for (let far = STEP / 2; far < line.length; far += STEP) {

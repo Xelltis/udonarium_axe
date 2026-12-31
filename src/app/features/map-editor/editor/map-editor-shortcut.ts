@@ -23,6 +23,7 @@ export type MapEditorCommand =
   | 'turnThings'
   | 'nudgeThings'
   | 'nudgeRoom'
+  | 'changeStorey'
   | 'glide'
   | 'glideEnd'
   | 'changeView';
@@ -42,6 +43,8 @@ export interface MapEditorKeyContext {
   hasRoom?: boolean;
   /** Whether a thing is held to be set down. */
   holdsThing?: boolean;
+  /** Whether the map has more than one storey. */
+  hasStoreys?: boolean;
   /** The letters that pick a tool, in upper case. */
   toolKeys: ReadonlySet<string>;
 }
@@ -50,7 +53,7 @@ export interface MapEditorKeyAction {
   command: MapEditorCommand;
   /** The letter of the tool to pick, for a shortcut that chooses one. */
   shortcut?: string;
-  /** How far to turn things, in degrees clockwise. */
+  /** How far to turn things, in degrees clockwise, or how many storeys to go up. */
   by?: number;
   /** How far to move things, in cells, or which way the view goes over the map: to the right and down it. */
   x?: number;
@@ -78,7 +81,8 @@ const NUDGE_CELLS = 0.25;
  * the selection when there is one, Escape and Enter cancel or finish a draft, and a bare letter
  * picks its tool. Things set down on the map are turned by the brackets, moved by the arrows, copied
  * with Ctrl+D, grouped with Ctrl+G and all picked with Ctrl+A. A room is moved a cell at an arrow.
- * With nothing picked, the arrows go over the map for as long as they are held.
+ * Page Up and Page Down go from storey to storey of a map of several. With nothing picked, the arrows go over the map for
+ * as long as they are held.
  */
 export function mapEditorKeyDown(key: string, code: string, context: MapEditorKeyContext): MapEditorKeyAction | null {
   if (context.typing) return null;
@@ -89,6 +93,10 @@ export function mapEditorKeyDown(key: string, code: string, context: MapEditorKe
   if (context.chord && letter === 'z' && !context.shift) return { command: 'undo', preventDefault: true };
   if (context.chord && (letter === 'y' || (context.shift && letter === 'z'))) {
     return { command: 'redo', preventDefault: true };
+  }
+
+  if (context.hasStoreys && !context.chord && (key === 'PageUp' || key === 'PageDown')) {
+    return { command: 'changeStorey', by: key === 'PageUp' ? 1 : -1, preventDefault: true };
   }
 
   if (context.chord && letter === 'a') return { command: 'pickAllThings', preventDefault: true };

@@ -386,6 +386,11 @@ export class MovableDirective implements MovableInteractionContext {
     return this.footing.supportZ(centerX, centerY);
   }
 
+  /** Where the held piece comes to stand under a point of the screen, on a table it goes up and down on; null on any other. */
+  heldUnder({ x, y }: { readonly x: number; readonly y: number }): { x: number; y: number; z: number } | null {
+    return this.footing.heldUnder((height) => this.coordinateService.boardPointAtHeight(x, y, height));
+  }
+
   private readonly onWheelWhileGrabbed = (e: WheelEvent) => this.liftByWheel(e);
 
   private liftByWheel(e: WheelEvent): void {

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { objectChanged$ } from '@axe/core/sync/object-event-extension';
@@ -11,7 +12,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
-import { cellCount, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCount, cellGridOf, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { FogMode } from '@axe/domain/tabletop/fog/fog-mode';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
@@ -19,10 +20,12 @@ import { GROUND_CHUNK_SAMPLE_COUNT, GROUND_CHUNK_SAMPLES } from '@axe/domain/tab
 import { ensureGroundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import type { WallFace } from '@axe/domain/tabletop/vision-scene';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor, standWall } from '@axe/testing/upper-storey';
 
 function makeMyCursor(userId: string, role: PeerRole): void {
   const cursor = new PeerCursor();
@@ -1956,5 +1959,170 @@ describe('VisionService, the pools thrown on a wall', () => {
     lamp(75, 150);
 
     expect(service.wallLights(LONG_FACE)).toHaveLength(1);
+  });
+});
+
+describe('VisionService, on a table whose building has more than one storey', () => {
+  let service: VisionService;
+  let table: GameTable;
+  let storeys: StoreyViewService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, VisionService] });
+    service = TestBed.inject(VisionService);
+    makeMyCursor('p1', PeerRole.Player);
+    table = makeDarkTable();
+    layUpperFloor(table, { col: 0, row: 0, width: 12, height: 20 });
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    storeys = TestBed.inject(StoreyViewService);
+  });
+
+  afterEach(() => {
+    PeerCursor.myCursor = null!;
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+  });
+
+  /** A piece of a player's where it is given an owner, else a monster. */
+  function pieceAt(col: number, posZ: number, owner = ''): GameCharacter {
+    const piece = GameCharacter.create('piece', 1, '');
+    piece.location = { name: 'table', x: col * 50, y: 250 };
+    piece.posZ = posZ;
+    piece.owner = owner;
+    piece.isNpc = owner === '';
+    return piece;
+  }
+
+  /** A piece carrying a lamp that lights a few cells about it. */
+  function lampAt(col: number, posZ: number, owner = ''): GameCharacter {
+    const piece = pieceAt(col, posZ, owner);
+    piece.lightEnabled = true;
+    piece.lightBrightRadius = 3;
+    piece.lightDimRadius = 6;
+    return piece;
+  }
+
+  /** The columns of the row the pieces stand in that are among the cells given. */
+  function columnsOf(cells: CellBits): number[] {
+    const grid = service.cellGrid()!;
+    return Array.from({ length: grid.cols }, (_, col) => col).filter((col) => cells.get(cellIndexOf(grid, col, 5)));
+  }
+
+  it('does not see through the floor, from over it or from under it', () => {
+    lampAt(3, 100, 'p1');
+    const [under, beside] = [lampAt(5, 0), lampAt(5, 100)];
+
+    expect(service.isTokenVisible(under)).toBe(false);
+    expect(service.isTokenVisible(beside)).toBe(true);
+  });
+
+  it('is lit from above by the lamps over the floor met there, each as high as it hangs over that', () => {
+    const [under, over, outside] = [lampAt(3, 0), lampAt(6, 100, 'p1'), lampAt(15, 0)];
+    const lights = () => {
+      const lamps = service.sceneFromAbove()!.lights;
+      return new Map(lamps.map(({ sourceId, floorPx }) => [sourceId, floorPx]));
+    };
+
+    storeys.choice.set(2);
+    expect(lights()).toEqual(
+      new Map([
+        [over.identifier, 100],
+        [outside.identifier, 0],
+      ])
+    );
+    storeys.choice.set(1);
+    expect(lights()).toEqual(
+      new Map([
+        [under.identifier, 0],
+        [outside.identifier, 0],
+      ])
+    );
+    expect(service.scene()!.lights).toHaveLength(3);
+  });
+
+  it('draws the glow of no lamp on a storey this seat is not looking at', () => {
+    makeMyCursor('gm', PeerRole.GameMaster);
+    lampAt(3, 0);
+    lampAt(6, 100);
+
+    storeys.choice.set(1);
+    expect(service.lightGlows().map(({ x }) => x)).toEqual([175]);
+    storeys.choice.set(2);
+    expect(service.lightGlows().map(({ x }) => x)).toEqual([325]);
+  });
+
+  it('takes a piece under the floor, and one on a storey not shown, out of view', () => {
+    makeMyCursor('gm', PeerRole.GameMaster);
+    const [under, over] = [pieceAt(3, 0), pieceAt(5, 100)];
+    const views = () => [under, over].map((piece) => [service.isTokenInView(piece), service.isPieceOutOfView(piece)]);
+
+    storeys.choice.set(2);
+    expect(views()).toEqual([
+      [false, true],
+      [true, false],
+    ]);
+    storeys.choice.set(1);
+    expect(views()).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    // Whoever sees everything is told of both all the same.
+    expect([service.isTokenVisible(under), service.isTokenVisible(over)]).toEqual([true, true]);
+  });
+
+  describe('under the fog', () => {
+    beforeEach(() => {
+      table.darknessEnabled = false;
+      table.fogEnabled = true;
+    });
+
+    it('clears the storey the party is on and leaves the other as it was', () => {
+      const mine = pieceAt(3, 100, 'p1');
+      mine.visionRange = 2;
+      const under = pieceAt(4, 0);
+
+      const [ground, upstairs] = service.partyCells()!.cells;
+      expect(columnsOf(upstairs)).toEqual([1, 2, 3, 4, 5]);
+      expect(ground.isEmpty).toBe(true);
+      expect(service.isTokenVisible(under)).toBe(false);
+      expect(service.isPieceHiddenByFog(under)).toBe(true);
+    });
+
+    it('shows of the ground explored what this seat looks down on', () => {
+      const mine = pieceAt(11, 100, 'p1');
+      mine.visionRange = 3;
+      const scout = pieceAt(3, 0, 'p1');
+      scout.visionRange = 2;
+
+      storeys.choice.set(2);
+      const above = columnsOf(service.exploredCells()!);
+      expect(above).toEqual(expect.arrayContaining([9, 10, 11]));
+      expect(above).not.toContain(3);
+
+      storeys.choice.set(1);
+      const below = columnsOf(service.exploredCells()!);
+      expect(below).toContain(3);
+      expect(below).not.toContain(10);
+    });
+
+    it('remembers where the party has been on each storey by itself', () => {
+      const mine = pieceAt(3, 0, 'p1');
+      mine.visionRange = 2;
+      const grid = service.cellGrid()!;
+      const been = new CellBits(cellCount(grid));
+      been.set(cellIndexOf(grid, 8, 5));
+      ensureFogMemoryOn(table).write(grid, new CellBits(cellCount(grid)), been);
+      const [below, above] = [pieceAt(8, 0), pieceAt(8, 100)];
+
+      expect([service.isPieceHiddenByFog(below), service.isPieceHiddenByFog(above)]).toEqual([true, false]);
+    });
+
+    it('hides a block by the ground of its own storey', () => {
+      const mine = pieceAt(3, 0, 'p1');
+      mine.visionRange = 2;
+      const ground = standWall(table, { col: 4, row: 5, width: 1, height: 1 });
+      const upstairs = standWall(table, { col: 4, row: 5, width: 1, height: 1 }, 2);
+
+      expect([service.isTerrainHiddenByFog(ground), service.isTerrainHiddenByFog(upstairs)]).toEqual([false, true]);
+    });
   });
 });

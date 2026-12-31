@@ -1,5 +1,5 @@
 import { FillStyle, MapScene } from '@axe/domain/map-editor/scene';
-import { forEachSceneFill } from '@axe/domain/map-editor/scene-fills';
+import { everyLayerOf, forEachSceneFill } from '@axe/domain/map-editor/scene-fills';
 import { IMAGE_TEXTURE_PREFIX, imageTextureIdentifier, isImageTextureId } from '@axe/domain/map-editor/textures';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
@@ -80,7 +80,7 @@ function remapFill(fill: FillStyle, map: Map<string, string>): void {
  */
 export function remapSceneImageIdentifiers(scene: MapScene, map: Map<string, string>): void {
   forEachSceneFill(scene, (fill) => remapFill(fill, map));
-  for (const layer of scene.layers) {
+  for (const layer of everyLayerOf(scene)) {
     if (layer.kind !== 'image') continue;
     for (const item of layer.items) {
       const next = map.get(item.imageIdentifier);

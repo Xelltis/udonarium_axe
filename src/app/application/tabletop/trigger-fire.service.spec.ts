@@ -29,6 +29,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TriggerMoment } from '@axe/domain/tabletop/trigger-event';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 import { vi } from 'vitest';
 
 const GRID = 50;
@@ -92,6 +93,46 @@ describe('TriggerFireService', () => {
 
     expect(hpOf(hero)).toBe(17);
     expect(told).toEqual([{ from: at(5, 5), cell: at(5, 5), ending: true }]);
+  });
+
+  describe('in a building of more than one storey', () => {
+    beforeEach(() => layUpperFloor(table, { col: 0, row: 0, width: 12, height: 12 }));
+
+    function heroOn(posZ: number): GameCharacter {
+      const hero = heroWith(20);
+      hero.location = { name: 'table', x: 5 * GRID, y: 5 * GRID };
+      hero.posZ = posZ;
+      return hero;
+    }
+
+    it('goes off only under whoever is on the storey it lies on', () => {
+      trapAt(5, 5, { moment: 'enter', repeat: 'always', storey: '2' });
+      trapAt(5, 5, { moment: 'enter', repeat: 'always', amount: '7' });
+      const [below, above] = [heroOn(0), heroOn(2 * GRID)];
+
+      service.stepped(below, grid(), at(5, 5), true);
+      service.stepped(above, grid(), at(5, 5), true);
+
+      expect([hpOf(below), hpOf(above)]).toEqual([13, 17]);
+    });
+
+    it('sets whoever it carries off down on the storey they were on, not on the floor over their head', () => {
+      const [below, above] = [heroOn(0), heroOn(2 * GRID)];
+
+      service.carryTo(below, 8, 8, table);
+      service.carryTo(above, 8, 8, table);
+
+      expect([below.location.x, below.posZ]).toEqual([8 * GRID, 0]);
+      expect([above.location.x, above.posZ]).toEqual([8 * GRID, 2 * GRID]);
+    });
+
+    it('sets them down as high as it was told to, as down a shaft to the ground', () => {
+      const above = heroOn(2 * GRID);
+
+      service.carryTo(above, 8, 8, table, 0);
+
+      expect(above.posZ).toBe(0);
+    });
   });
 
   it('carries a creature of many parts off whole, its parts stood on it where it lands', () => {

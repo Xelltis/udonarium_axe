@@ -1,3 +1,5 @@
+import { IMAGE_TILE_CELLS } from '@axe/domain/map-editor/textures';
+
 const MIN_TILE = 128;
 
 /**
@@ -13,7 +15,7 @@ export function createImageTexturePattern(
   cellPx: number,
   scale = 1,
   rotation = 0,
-  tileCells = 2
+  tileCells = IMAGE_TILE_CELLS
 ): CanvasPattern | null {
   if (!ctx || typeof ctx.createPattern !== 'function' || !image) return null;
   let pattern: CanvasPattern | null;

@@ -234,6 +234,13 @@ export interface MapScene {
    */
   things?: readonly SceneThing[];
   /**
+   * The storeys over the ground, from the second up, each a map of its own as large as this one and on the same cells
+   * (see `storeysOf`); missing for a map of one.
+   */
+  upper?: MapScene[];
+  /** For a storey over the ground, how high its floor is walked over the board, in cells. */
+  floorAt?: number;
+  /**
    * Which blocks of the table the map answers for. It tells of the table and not of the map, so taking
    * a step back in the map leaves it as it is.
    */
@@ -329,8 +336,13 @@ export function createLayer(kind: LayerKind, name: string): MapLayer {
  * set down on it are never changed once made, so the copy holds the very same ones.
  */
 export function cloneScene(scene: MapScene): MapScene {
-  const { things, laid, ...drawn } = scene;
-  return { ...structuredClone(drawn), ...(things ? { things: [...things] } : {}), ...(laid ? { laid } : {}) };
+  const { things, laid, upper, ...drawn } = scene;
+  return {
+    ...structuredClone(drawn),
+    ...(things ? { things: [...things] } : {}),
+    ...(laid ? { laid } : {}),
+    ...(upper ? { upper: upper.map(cloneScene) } : {}),
+  };
 }
 
 /**

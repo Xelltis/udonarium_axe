@@ -94,7 +94,7 @@ export class TableVisionOverlayComponent {
 
   constructor() {
     effect(() => {
-      const scene = this.visionService.scene();
+      const scene = this.visionService.sceneFromAbove();
       if (!scene) {
         this.forgetScene();
         return;

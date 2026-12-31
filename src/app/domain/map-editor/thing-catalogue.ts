@@ -76,7 +76,7 @@ export function modelledLook(
   blocksMove: boolean,
   blocksSight: boolean
 ): ThingLook {
-  const { placement: _placement, altitude: _altitude, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
+  const { placement: _placement, altitude: _altitude, storey: _storey, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
   return {
     ...plain,
     name,

@@ -34,6 +34,7 @@ describe('movable interaction', () => {
       currentSurface: () => 'floor',
       footprintNow: () => null,
       contactSupportZ: () => 0,
+      heldUnder: () => null,
       posX: 100,
       posY: 100,
       posZ: 0,

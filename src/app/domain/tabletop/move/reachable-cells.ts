@@ -8,7 +8,7 @@ import {
   DiagonalMove,
 } from '@axe/domain/tabletop/move/diagonal-move';
 import { forEachMoveNeighbour } from '@axe/domain/tabletop/move/move-neighbours';
-import type { WalkLevels } from '@axe/domain/tabletop/move/walk-levels';
+import { goingOn, type WalkLevels } from '@axe/domain/tabletop/move/walk-levels';
 
 export const DEFAULT_REACH_BUDGET = 4000;
 
@@ -44,8 +44,10 @@ export interface ReachOptions {
   cornersCut?: number;
   /** The levels the board is walked on, where something hangs over it to be walked over and under; a board of one otherwise. */
   levels?: WalkLevels;
-  /** Told of every cell the walk may come to, with the level of it that it comes to it on; of one more than once, where both. */
+  /** Told of every cell the walk may end on, with the level of it that it comes to it on; of one more than once, where both. */
   reachedOn?: (index: number, level: number) => void;
+  /** The level of its goal a way is to end on; either will do where none is told. */
+  endsOn?: number;
 }
 
 /**
@@ -125,9 +127,7 @@ export function reachableCells(
 ): CellBits {
   const budget = options.budget ?? DEFAULT_REACH_BUDGET;
   const diagonals = options.diagonals ?? DEFAULT_DIAGONAL_MOVE;
-  const costOf = options.costOf;
-  const stopsAt = options.stopsAt;
-  const restsAt = options.restsAt;
+  const going = goingOn({ isBlocked, ...options }, options.levels);
   const total = cellCount(grid);
   const reached = new CellBits(total);
   if (start < 0 || start >= total || cells < 1 || budget < 1) return reached;
@@ -151,25 +151,27 @@ export function reachableCells(
       const cut = places.cutOf(state);
       // The cell it started from is not ground it walked to, and is not counted against the
       // budget either: what the budget bounds is how much ground the answer may hold.
-      options.reachedOn?.(cell, places.levelOf(state));
+      const level = places.levelOf(state);
+      const rests = going.restsAt(cell, level);
+      if (rests || cell === start) options.reachedOn?.(cell, level);
       if (cell !== start) {
-        if (!restsAt || restsAt(cell)) reached.set(cell);
+        if (rests) reached.set(cell);
         if (++spent >= budget) return reached;
-        if (stopsAt?.(cell)) continue;
+        if (going.stopsAt(cell, level)) continue;
       }
       forEachMoveNeighbour(
         grid,
         cell,
         (neighbour, acrossCorner) => {
-          if (isBlocked(neighbour)) return;
-          const ground = costOf ? costOf(neighbour, cell) : 1;
+          const next = places.step(state, neighbour, acrossCorner);
+          if (next < 0) return;
+          const ground = going.costOf(neighbour, cell, places.levelOf(next));
           if (!Number.isFinite(ground)) return;
           const corner = acrossCorner ? diagonalCost(diagonals, cut) : 1;
           if (!Number.isFinite(corner)) return;
           const walked = step + Math.max(1, Math.ceil(ground)) * corner;
           if (walked > cells) return;
-          const next = places.step(state, neighbour, acrossCorner);
-          if (next < 0 || settled.get(next) || cheapest[next] <= walked) return;
+          if (settled.get(next) || cheapest[next] <= walked) return;
           cheapest[next] = walked;
           const queue = byStep.get(walked);
           if (queue) queue.push(next);

@@ -192,7 +192,7 @@ export function thingOffShelf(thing: ShelfThing, name: string, pictures: BlockPi
   if (thing.kind === 'wall') {
     return { width: 1, depth: 1, turn: 0, lift: 0, look: modelledLook(thing.id, name, WALL_TALL, true, true) };
   }
-  const { placement: _placement, altitude: _altitude, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
+  const { placement: _placement, altitude: _altitude, storey: _storey, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
   const images = { ...plain.images, wall: pictures?.wall ?? '', floor: pictures?.top ?? '' };
   return {
     ...{ width: 1, depth: 1, turn: 0, lift: 0 },

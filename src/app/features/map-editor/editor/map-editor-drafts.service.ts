@@ -13,8 +13,9 @@ import {
   onTableReadBack,
   readSceneOnTable,
 } from '@axe/domain/map-editor/scene-on-table';
-import { caughtUp, laidFoundAgain, thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
+import { laidFoundAgain, thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
+import { caughtUpWithTable } from '@axe/domain/map-editor/storey-things';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import type { TableSnapshot } from '@axe/domain/tabletop/table-snapshot';
 import { MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
@@ -99,7 +100,7 @@ export class MapEditorDraftsService {
     if (this.timer === null) return;
     clearTimeout(this.timer);
     this.timer = null;
-    const scene = this.state.current;
+    const scene = this.state.whole;
     const waiting = changesWaiting(scene, this.files.onTable(), (identifier) => !!this.objectStore.get(identifier));
     this.counted.set(waiting);
     this.changing.set(false);
@@ -238,7 +239,7 @@ export class MapEditorDraftsService {
     const isSame =
       answered > 0 ? Object.keys(laid).length > 0 : draft.tablePicture === this.tabletop.currentTable.imageIdentifier;
     if (!isSame) return null;
-    return { ...scene, ...caughtUp(scene.things ?? [], laid, thingsOfBlocks(snapshot.terrainBlocks, grid, newId)) };
+    return caughtUpWithTable(scene, laid, thingsOfBlocks(snapshot.terrainBlocks, grid, newId));
   }
 
   private gridOf({ cols, rows, cellPx, gridType }: TableSnapshot) {

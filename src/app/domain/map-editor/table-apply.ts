@@ -2,7 +2,8 @@ import { DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-k
 import { objectBlocksOf } from '@axe/domain/map-editor/object-placements';
 import { groundChangeOf, sceneReliefChunks, sceneSpeaksForRelief } from '@axe/domain/map-editor/relief';
 import { FunctionLayer, MapScene } from '@axe/domain/map-editor/scene';
-import { planThings, ThingsPlan } from '@axe/domain/map-editor/scene-things';
+import { isAsLaid, planThings, ThingsPlan } from '@axe/domain/map-editor/scene-things';
+import { triggersOver } from '@axe/domain/map-editor/storeys';
 import { parseCellKey } from '@axe/domain/tabletop/cell-key';
 import { CellRect, largestRectangles } from '@axe/domain/tabletop/cell-rectangles';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -135,7 +136,7 @@ function paintedObjectBlocksOf(scene: MapScene, cellPx: number, modelOf: (model:
  */
 export function objectModelsOf(scene: MapScene): string[] {
   const painted = functionLayersOf(scene, 'object').map((layer) => layer.spec.object.model);
-  const setDown = (scene.things ?? []).filter((thing) => scene.laid?.[thing.id]?.as !== thing);
+  const setDown = (scene.things ?? []).filter((thing) => !isAsLaid(thing, scene.laid));
   return [...new Set([...painted, ...setDown.map((thing) => thing.look.model)])].filter((model) => model.length > 0);
 }
 
@@ -184,7 +185,7 @@ function maskBlocksOf(scene: MapScene, hex: boolean): MaskBlock[] {
 
 function triggerBlocksOf(scene: MapScene, hex: boolean): TriggerBlock[] {
   const blocks: TriggerBlock[] = [];
-  for (const layer of functionLayersOf(scene, 'trigger')) {
+  for (const layer of [...functionLayersOf(scene, 'trigger'), ...triggersOver(scene)]) {
     for (const rect of blockRectsOf(Object.keys(layer.cells), hex)) {
       blocks.push({ ...rect, spec: layer.spec.trigger });
     }
@@ -322,6 +323,7 @@ function blockedCellsOf(scene: MapScene): string[] {
  * somebody who only ever drew a floor.
  */
 export function sceneCarriesFunctions(scene: MapScene, role?: MapFunctionRole): boolean {
+  if (triggersOver(scene).length > 0 && (role === undefined || role === 'trigger')) return true;
   return scene.layers.some(
     (layer) =>
       (layer.kind === 'function' && (role === undefined || (layer as FunctionLayer).role === role)) ||
@@ -339,7 +341,8 @@ export function sceneCarriesFunctions(scene: MapScene, role?: MapFunctionRole): 
  */
 export function sceneSpeaksFor(scene: MapScene, role?: MapFunctionRole): boolean {
   if (sceneCarriesFunctions(scene, role)) return true;
-  const spoken = scene.paintedRoles ?? [];
+  const upper = (scene.upper ?? []).some(({ paintedRoles = [] }) => paintedRoles.includes('trigger'));
+  const spoken = [...(scene.paintedRoles ?? []), ...(upper ? (['trigger'] as const) : [])];
   if (role !== undefined) return spoken.includes(role);
   return spoken.length > 0 || sceneSpeaksForRelief(scene) || sceneSpeaksForThings(scene);
 }

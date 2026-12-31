@@ -8,6 +8,7 @@ import {
   SearchPlaces,
   startingCut,
 } from '@axe/domain/tabletop/move/reachable-cells';
+import { goingOn } from '@axe/domain/tabletop/move/walk-levels';
 
 /**
  * The cheapest way from one cell to another, cell by cell, or nothing where there is none.
@@ -35,13 +36,12 @@ export function cheapestPath(
 ): number[] | null {
   const budget = options.budget ?? DEFAULT_REACH_BUDGET;
   const diagonals = options.diagonals ?? DEFAULT_DIAGONAL_MOVE;
-  const costOf = options.costOf;
-  const stopsAt = options.stopsAt;
+  const { endsOn } = options;
+  const going = goingOn({ isBlocked, ...options }, options.levels);
   const total = cellCount(grid);
   if (start < 0 || start >= total || goal < 0 || goal >= total || budget < 1) return null;
-  if (start === goal) return [start];
+  if (start === goal && (endsOn === undefined || endsOn === (options.levels?.start ?? 0))) return [start];
   if (cells < 1) return null;
-  if (options.restsAt && !options.restsAt(goal)) return null;
 
   const places = new SearchPlaces(diagonals, options.levels);
   const from = places.startOn(start, startingCut(diagonals, options.cornersCut));
@@ -61,24 +61,27 @@ export function cheapestPath(
       settled.set(state);
       const cell = places.cellOf(state);
       const cut = places.cutOf(state);
-      if (cell === goal) return traceBack(cameFrom, from, state, places);
+      const level = places.levelOf(state);
+      if (cell === goal && state !== from && (endsOn === undefined || endsOn === level)) {
+        return going.restsAt(cell, level) ? traceBack(cameFrom, from, state, places) : null;
+      }
       if (cell !== start) {
         if (++spent >= budget) return null;
-        if (stopsAt?.(cell)) continue;
+        if (going.stopsAt(cell, level)) continue;
       }
       forEachMoveNeighbour(
         grid,
         cell,
         (neighbour, acrossCorner) => {
-          if (isBlocked(neighbour)) return;
-          const ground = costOf ? costOf(neighbour, cell) : 1;
+          const next = places.step(state, neighbour, acrossCorner);
+          if (next < 0) return;
+          const ground = going.costOf(neighbour, cell, places.levelOf(next));
           if (!Number.isFinite(ground)) return;
           const corner = acrossCorner ? diagonalCost(diagonals, cut) : 1;
           if (!Number.isFinite(corner)) return;
           const walked = step + Math.max(1, Math.ceil(ground)) * corner;
           if (walked > cells) return;
-          const next = places.step(state, neighbour, acrossCorner);
-          if (next < 0 || settled.get(next) || cheapest[next] <= walked) return;
+          if (settled.get(next) || cheapest[next] <= walked) return;
           cheapest[next] = walked;
           cameFrom.set(next, state);
           const queue = byStep.get(walked);

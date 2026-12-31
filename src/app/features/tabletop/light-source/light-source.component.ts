@@ -99,7 +99,7 @@ export class LightSourceComponent {
     const piece = this.lightSource();
     if (!piece) return false;
     this.objectChange.versionOf(piece.identifier)();
-    return this.visionService.isPieceHiddenByFog(piece, 1);
+    return this.visionService.isPieceOutOfView(piece, 1);
   });
 
   readonly lightSource = input.required<LightSource>();

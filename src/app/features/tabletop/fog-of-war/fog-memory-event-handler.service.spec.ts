@@ -27,14 +27,14 @@ describe('FogMemoryEventHandlerService', () => {
     TestBed.inject(LocalModePreferenceService).set(local);
   }
 
-  const sharedVisibleCells = signal<{ grid: CellGrid; cells: CellBits } | null>(null);
+  const partyCells = signal<{ grid: CellGrid; cells: readonly CellBits[] } | null>(null);
 
   beforeEach(() => {
-    sharedVisibleCells.set(null);
+    partyCells.set(null);
     TestBed.configureTestingModule({
       providers: [
         ...TEST_PROVIDERS,
-        { provide: VisionService, useValue: { sharedVisibleCells, partyVisiblePieces: signal(new Set<string>()) } },
+        { provide: VisionService, useValue: { partyCells, partyVisiblePieces: signal(new Set<string>()) } },
       ],
     });
     TestBed.inject(FogMemoryEventHandlerService);
@@ -59,7 +59,7 @@ describe('FogMemoryEventHandlerService', () => {
   function see(...cells: number[]): void {
     const bits = new CellBits(12);
     for (const cell of cells) bits.set(cell);
-    sharedVisibleCells.set({ grid, cells: bits });
+    partyCells.set({ grid, cells: [bits] });
     TestBed.tick();
   }
 
@@ -91,7 +91,7 @@ describe('FogMemoryEventHandlerService', () => {
 
     it('drops a write still waiting once there is nothing to write', () => {
       see(5);
-      sharedVisibleCells.set(null);
+      partyCells.set(null);
       TestBed.tick();
 
       vi.advanceTimersByTime(1000);

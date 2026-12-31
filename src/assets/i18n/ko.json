@@ -2961,6 +2961,7 @@
           "copy": "고른 물건 복제하기",
           "group": "고른 물건 묶기·풀기",
           "pickAll": "놓인 물건 모두 고르기",
+          "storey": "위층·아래층으로 이동",
           "glide": "아무것도 선택하지 않았을 때, 누르는 동안 보는 곳을 이동(Shift로 빠르게)"
         },
         "cutInEditor": {
@@ -6779,7 +6780,10 @@
         "face_timber": "판자",
         "face_concrete": "콘크리트",
         "face_ice": "얼음",
-        "face_plating": "강판"
+        "face_plating": "강판",
+        "toStorey": "{{n}}층까지",
+        "howOver_stairs": "끄는 방향으로 위층 바닥까지 오르는 계단을 놓습니다. 올라간 곳의 바닥은 자동으로 열립니다",
+        "howOver_bridge": "바닥 끝에서 건너편 바닥이나 절벽까지 끌면 사이에 다리가 놓입니다"
       },
       "function": {
         "title": "함정·통행",
@@ -7712,6 +7716,8 @@
         "deed_bridge": "다리 놓기",
         "deed_levelOff": "단 지우기",
         "deed_freely": "칸에 맞추지 않고 긋기",
+        "move_pageKeys": "PageUp·PageDown",
+        "deed_storey": "층 이동",
         "move_shiftRightDrag": "Shift+오른쪽 드래그",
         "deed_goOver": "수평 이동",
         "long_shiftRightDrag": "3D에서 바닥을 따라 수평으로 이동"
@@ -7799,6 +7805,17 @@
         "failed": "모델을 읽지 못해 놓지 못했습니다. 다시 시도해 주세요",
         "notAllowed": "이 방에서는 GM만 지형을 놓을 수 있습니다",
         "hintOnPhone": "고르면 테이블로 돌아갑니다. 놓을 곳을 눌러 주세요"
+      },
+      "storeys": {
+        "title": "층",
+        "add": "층 추가",
+        "name": "{{n}}층",
+        "rise": "높이",
+        "riseHow": "아래층 바닥에서 이 층 바닥까지의 높이 (칸)",
+        "remove": "{{n}}층 삭제",
+        "copy": "아래층의 바깥벽과 바닥을 옮겨 시작",
+        "bare": "빈 층에서 시작",
+        "floor": "{{n}}층 바닥"
       },
       "pad": {
         "turnLeft": "왼쪽으로 돌리기",
@@ -18230,6 +18247,12 @@
       "is": "마지막 사람이 나간 뒤 {{days}}일 동안 남는 방입니다.",
       "notices": "알림 설정",
       "full": "오래 보관하는 방의 수가 한도에 이르렀습니다. 보통 방은 만들 수 있습니다."
+    },
+    "storeyView": {
+      "title": "보는 층",
+      "auto": "자동",
+      "autoHint": "선택한 말이 있는 층까지 보여 줍니다. 선택하지 않았으면 자신의 말, 둘 다 없으면 맨 위층까지입니다. 자기 화면만 바뀝니다",
+      "storeyHint": "이 층까지 보여 줍니다. 자기 화면만 바뀝니다"
     }
   },
   "app": {

@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -54,6 +55,7 @@ export class JoinedWallsService {
   private readonly vision = inject(VisionService);
   private readonly pieces = inject(TablePiecesService);
   private readonly modelFits = inject(ModelFitService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly held = inject(HeldPlacesService);
 
   /**
@@ -70,7 +72,8 @@ export class JoinedWallsService {
       this.objectChange.versionOf(terrain.identifier)();
       const model = pieceModelOf(terrain);
       const url = model ? this.pieces.modelUrlOf(model.identifier) : '';
-      if (model && url && !this.vision.isTerrainHiddenByFog(terrain)) drawn.push({ terrain, model, url });
+      if (!model || !url || !this.storeys.isBlockShown(terrain)) continue;
+      if (!this.vision.isTerrainHiddenByFog(terrain)) drawn.push({ terrain, model, url });
     }
     return drawn;
   });
@@ -88,7 +91,8 @@ export class JoinedWallsService {
     if (walls.length < 1) return null;
     const gaps = this.tabletop.terrains.filter((terrain) => {
       this.objectChange.versionOf(terrain.identifier)();
-      return gapLookOf(terrain) !== null && !this.vision.isTerrainHiddenByFog(terrain);
+      if (gapLookOf(terrain) === null || !this.storeys.isBlockShown(terrain)) return false;
+      return !this.vision.isTerrainHiddenByFog(terrain);
     });
     const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
     return { grid, blocks: joinableBlocksOf([...walls.filter((wall) => !gapLookOf(wall)), ...gaps], grid) };

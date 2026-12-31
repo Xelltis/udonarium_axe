@@ -1,5 +1,8 @@
+import type { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, cellCount, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { groundLiftOfBlock, type GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
+import { blockedByTerrain, terrainBlocksMovement, wallsByTerrain } from '@axe/domain/tabletop/move/blocked-cells';
+import type { CellWalls } from '@axe/domain/tabletop/move/cell-walls';
 import {
   canBeStoodOn,
   HEAD_ROOM_CELLS,
@@ -8,7 +11,8 @@ import {
   LEVEL_TOLERANCE_PX,
 } from '@axe/domain/tabletop/move/landing-height';
 import { isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
-import type { Terrain } from '@axe/domain/tabletop/terrain';
+import { storeyFloorOf, storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
+import { type Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
 
@@ -17,8 +21,16 @@ export const GROUND_LEVEL = 0;
 
 /** What hangs over a cell to be walked on or under: how high over the board its top and its underside are, in table pixels. */
 interface Deck {
-  readonly top: number;
+  top: number;
   readonly foot: number;
+  /** Which storey it is of; the first where it is of no building, as a bridge. */
+  readonly storey: number;
+}
+
+/** What is built on a storey over the ground that shuts its cells, and the sides between them, to whoever walks there. */
+export interface StoreyClosed {
+  readonly blocked: CellBits;
+  readonly walls: CellWalls;
 }
 
 /**
@@ -29,8 +41,10 @@ interface Deck {
 export interface DeckLevels {
   /** How many levels any cell has, its ground among them. */
   readonly count: number;
-  /** Whether anything hangs over a cell. */
-  hangsOver(cell: number): boolean;
+  /** Which storey a level of a cell is of: the first for its ground, and for whatever is of no building. */
+  storeyOn(cell: number, level: number): number;
+  /** The storeys over the ground there are, each with what is built on it. */
+  readonly storeys: ReadonlyMap<number, StoreyClosed>;
   /** How high a level of a cell is over the board, in table pixels. */
   heightOf(cell: number, level: number): number;
   /** The level of a cell nearest to a height over the board. */
@@ -49,7 +63,13 @@ export interface DeckLevels {
 
 /** Whether a block hangs over the ground with room to walk under it, and is walked on, as a bridge or an upper floor is. */
 export function isDeck(terrain: Terrain): boolean {
-  return terrain.altitude >= HEAD_ROOM_CELLS && !terrain.hasWall && canBeStoodOn(terrain);
+  if (terrain.altitude < HEAD_ROOM_CELLS || !canBeStoodOn(terrain)) return false;
+  return !terrain.hasWall || storeyFloorOf(terrain) !== null;
+}
+
+/** Whether what is built on a storey is walked round there: what stands no higher than a step is stepped onto instead. */
+function shutsStorey(terrain: Terrain): boolean {
+  return terrainBlocksMovement(terrain) && !canBeStoodOn(terrain);
 }
 
 /** The levels of a board, or null for one no deck hangs over, which is walked as it always was. */
@@ -66,19 +86,36 @@ export function deckLevelsOn(
     const lift = groundLiftOfBlock(ground, cellPx, terrain);
     const foot = terrain.altitude * cellPx + lift;
     forEachCovered(grid, cellPx, terrain, (cell, x, y) => {
-      const deck = { top: terrainTopPxAt(terrain, cellPx, grid.type, x, y) + lift, foot };
+      const deck = { top: terrainTopPxAt(terrain, cellPx, grid.type, x, y) + lift, foot, storey: storeyOf(terrain) };
       const held = over.get(cell);
       if (held) held.push(deck);
       else over.set(cell, [deck]);
     });
   }
   if (over.size < 1) return null;
+  // What is stood on over the floor of a storey, as the steps of a stair, is how high that storey is there.
+  const upper = terrains.filter((terrain) => storeyOf(terrain) > 1 && !isDeck(terrain));
+  for (const terrain of upper.filter(canBeStoodOn)) {
+    const lift = groundLiftOfBlock(ground, cellPx, terrain);
+    forEachCovered(grid, cellPx, terrain, (cell, x, y) => {
+      const floor = over.get(cell)?.find(({ storey }) => storey === storeyOf(terrain));
+      if (floor) floor.top = Math.max(floor.top, terrainTopPxAt(terrain, cellPx, grid.type, x, y) + lift);
+    });
+  }
   for (const decks of over.values()) decks.sort((a, b) => a.top - b.top);
+  const storeys = new Map<number, StoreyClosed>();
+  for (const storey of new Set(terrains.map(storeyOf).filter((one) => one > 1))) {
+    const built = upper.filter((terrain) => storeyOf(terrain) === storey);
+    storeys.set(storey, {
+      blocked: blockedByTerrain(grid, built, shutsStorey),
+      walls: wallsByTerrain(grid, built.filter(shutsStorey)),
+    });
+  }
   const total = cellCount(grid);
   const groundOf = (cell: number) => (cell >= 0 && cell < total ? (groundHeights?.[cell] ?? 0) : 0);
   const built = landingHeightsOn(
     grid,
-    terrains.filter((terrain) => !isDeck(terrain)),
+    terrains.filter((terrain) => !isDeck(terrain) && storeyOf(terrain) < 2),
     ground
   );
   const floorOf = (cell: number) => built[cell] ?? 0;
@@ -98,7 +135,8 @@ export function deckLevelsOn(
   };
   return {
     count: Math.max(...[...over.values()].map((decks) => decks.length)) + 1,
-    hangsOver: (cell) => over.has(cell),
+    storeyOn: (cell, level) => (level === GROUND_LEVEL ? 1 : (over.get(cell)?.[level - 1]?.storey ?? 1)),
+    storeys,
     heightOf,
     levelNear: (cell, heightPx) => {
       let nearest = GROUND_LEVEL;

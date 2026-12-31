@@ -2961,6 +2961,7 @@
           "copy": "Copy what is picked",
           "group": "Group what is picked, or ungroup it",
           "pickAll": "Pick everything set down",
+          "storey": "Go to the storey above or below",
           "glide": "With nothing selected, move the view while held (faster with Shift)"
         },
         "cutInEditor": {
@@ -6779,7 +6780,10 @@
         "face_timber": "Planks",
         "face_concrete": "Concrete",
         "face_ice": "Ice",
-        "face_plating": "Plating"
+        "face_plating": "Plating",
+        "toStorey": "Up to storey {{n}}",
+        "howOver_stairs": "Drag the way it climbs to set a stair up to the floor above, which opens where the stair comes up",
+        "howOver_bridge": "Drag from the edge of a floor to another floor or a cliff to lay a bridge between them"
       },
       "function": {
         "title": "Traps and movement",
@@ -7712,6 +7716,8 @@
         "deed_bridge": "Lay a bridge",
         "deed_levelOff": "Level off",
         "deed_freely": "Draw off the cells",
+        "move_pageKeys": "Page Up / Page Down",
+        "deed_storey": "Change storey",
         "move_shiftRightDrag": "Shift + right-drag",
         "deed_goOver": "Move level",
         "long_shiftRightDrag": "In 3D, move level over the floor"
@@ -7799,6 +7805,17 @@
         "failed": "The model could not be read, so nothing was set down. Please try again",
         "notAllowed": "Only the game master may set terrain down in this room",
         "hintOnPhone": "Choose one to go back to the table, then tap where it is to stand"
+      },
+      "storeys": {
+        "title": "Storeys",
+        "add": "Add a storey",
+        "name": "Storey {{n}}",
+        "rise": "Height",
+        "riseHow": "From the floor of the storey below to this one, in cells",
+        "remove": "Remove storey {{n}}",
+        "copy": "Begin with the outer walls and floor of the storey below",
+        "bare": "Begin with nothing",
+        "floor": "Floor of storey {{n}}"
       },
       "pad": {
         "turnLeft": "Turn left",
@@ -17801,6 +17818,12 @@
       "is": "This room is kept for {{days}} days after the last one leaves.",
       "notices": "Notification settings",
       "full": "There is no room for another kept room. An ordinary room can still be made."
+    },
+    "storeyView": {
+      "title": "Storeys shown",
+      "auto": "Auto",
+      "autoHint": "Shows up to the storey the selected piece is on, or your own piece, or all of them. Only your screen changes",
+      "storeyHint": "Shows up to this storey. Only your screen changes"
     }
   },
   "app": {

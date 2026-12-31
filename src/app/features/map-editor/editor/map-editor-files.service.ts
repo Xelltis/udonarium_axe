@@ -13,23 +13,34 @@ import { paintedAsThings } from '@axe/domain/map-editor/painted-things';
 import type { MapLayer, MapScene } from '@axe/domain/map-editor/scene';
 import {
   allOnTable,
+  arePaintedAlike,
   floorOf,
   NOTHING_ON_TABLE,
   paintedOf,
   type SceneOnTable,
+  upperFloorsOf,
 } from '@axe/domain/map-editor/scene-on-table';
 import { laidByPlan, type LaidThings, planThings } from '@axe/domain/map-editor/scene-things';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
+import { slabThingsOf, storeyOfSlab, thingsOfStoreys } from '@axe/domain/map-editor/storey-things';
+import { SLAB_COLOUR } from '@axe/domain/map-editor/storeys';
 import { objectModelsOf, planFunctionPaint, sceneSpeaksFor } from '@axe/domain/map-editor/table-apply';
 import { sceneFromTable, type TableSnapshot } from '@axe/domain/map-editor/table-import';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
 import { isZipArchive } from '@axe/infrastructure/map-editor/scene-archive';
 import { packSceneWithImages, unpackSceneWithImages } from '@axe/infrastructure/map-editor/scene-archive-images';
 
 /** What laying what was painted on the table came to: done, no table to lay it on, or a table of another grid. */
 export type FunctionApplyResult = 'done' | 'noTable' | 'gridMismatch' | 'modelMissing';
+
+/** A map ready to be laid: its things those of all its storeys, as the table holds them, and what the floors of the upper ones are told by. */
+interface ToLay {
+  readonly scene: MapScene;
+  readonly storeys: Readonly<Record<string, string>>;
+}
 
 /** What a table has of the map: its floor and what is painted, and the blocks the map answers for. */
 interface HeldByTable {
@@ -54,6 +65,7 @@ export class MapEditorFilesService {
   private readonly t = inject(TRANSLATE_FN);
   private readonly bundledModels = inject(BundledModelIntakeService);
 
+  private readonly storeys = inject(MapEditorStoreys);
   private readonly exportScene = inject(SCENE_IMAGE_EXPORTER);
 
   /** What of the map the table has, as it was read from it or last laid on it. */
@@ -61,14 +73,14 @@ export class MapEditorFilesService {
 
   /** Downloads the scene and the pictures it uses as one archive. */
   async download(): Promise<void> {
-    const archive = await packSceneWithImages(this.state.current, this.imageStorage);
+    const archive = await packSceneWithImages(this.state.whole, this.imageStorage);
     const blob = new Blob([archive.slice()], { type: 'application/zip' });
     downloadBlob(blob, 'map.zip');
   }
 
   /** Begins a map anew, as large as the one before it. */
   begin(): void {
-    const { cols, rows, cellPx } = this.state.current;
+    const { cols, rows, cellPx } = this.state.whole;
     this.state.newScene(cols, rows, cellPx, 'transparent');
     this.onTable.set(NOTHING_ON_TABLE);
   }
@@ -89,7 +101,16 @@ export class MapEditorFilesService {
 
   /** Bakes the scene into a picture at a scale and keeps it in the room; throws where the room does not keep it. */
   async bake(scale: number): Promise<ImageFile> {
-    const blob = await this.exportScene(this.state.current, STAMPS, {
+    return this.kept(this.state.whole, scale);
+  }
+
+  /** Bakes the floor of a storey over the ground, as {@link bake} does that of the ground. */
+  private bakeFloor(storey: MapScene, scale: number): Promise<ImageFile> {
+    return this.kept({ ...storey, background: SLAB_COLOUR }, scale);
+  }
+
+  private async kept(scene: MapScene, scale: number): Promise<ImageFile> {
+    const blob = await this.exportScene(scene, STAMPS, {
       scale,
       drawGrid: false,
       resolveImageUrl: (id) => this.imageStorage.get(id)?.url ?? null,
@@ -111,7 +132,7 @@ export class MapEditorFilesService {
     if (!snapshot) return 'noTable';
     if (!(await confirm())) return 'declined';
     this.state.loadScene(this.named(sceneFromTable(snapshot)));
-    this.onTable.set(allOnTable(this.state.current));
+    this.onTable.set(allOnTable(this.state.whole));
     return 'done';
   }
 
@@ -122,7 +143,7 @@ export class MapEditorFilesService {
    * identity both, and neither has anything to do with what was painted.
    */
   async applyFunctions(): Promise<FunctionApplyResult> {
-    return (await this.lay(null, this.sceneNow())) ?? 'done';
+    return (await this.lay(null, await this.toLay(null))) ?? 'done';
   }
 
   /** A map read from a table with its layers called what they are in the reader's language. */
@@ -131,7 +152,9 @@ export class MapEditorFilesService {
       if (layer.kind === 'image') return this.t('feature.mapEditor.layers.tableFloor');
       return this.state.layerNameOf(layer.kind, layer.kind === 'function' ? layer.role : undefined);
     };
-    return { ...scene, layers: scene.layers.map((layer) => ({ ...layer, name: nameOf(layer) })) };
+    const named = ({ layers }: MapScene) => layers.map((layer) => ({ ...layer, name: nameOf(layer) }));
+    const upper = scene.upper?.map((storey) => ({ ...storey, layers: named(storey) }));
+    return { ...scene, layers: named(scene), ...(upper ? { upper } : {}) };
   }
 
   /**
@@ -140,9 +163,9 @@ export class MapEditorFilesService {
    * does not keep the picture.
    */
   async putOut(scale: number, clearing = false): Promise<FunctionApplyResult> {
-    const scene = this.sceneNow();
-    const isFloorOut = floorOf(scene) === this.onTable().floor;
-    return (await this.lay(isFloorOut ? null : await this.bake(scale), scene, clearing)) ?? 'done';
+    const isFloorOut = floorOf(this.state.whole) === this.onTable().floor;
+    const toLay = this.toLay(scale);
+    return (await this.lay(isFloorOut ? null : await this.bake(scale), await toLay, clearing)) ?? 'done';
   }
 
   /**
@@ -155,8 +178,9 @@ export class MapEditorFilesService {
   }
 
   private strangers(snapshot: TableSnapshot | null): string[] {
-    const { laid = {}, things = [] } = this.state.current;
+    const { laid = {} } = this.state.whole;
     if (!snapshot) return [];
+    const things = thingsOfStoreys(this.state.whole, this.storeys.ground());
     const { cols, rows, cellPx, gridType } = snapshot;
     const grid = cellGridOf(cols, rows, cellPx, gridType);
     const known = new Set([
@@ -174,8 +198,8 @@ export class MapEditorFilesService {
    * went, or null where there was nothing to lay; throws where the room does not keep the picture.
    */
   async layOnTable(scale: number): Promise<FunctionApplyResult | null> {
-    const scene = this.sceneNow();
-    return this.lay(await this.bake(scale), scene);
+    const toLay = this.toLay(scale);
+    return this.lay(await this.bake(scale), await toLay);
   }
 
   /**
@@ -184,7 +208,11 @@ export class MapEditorFilesService {
    * the room: read only where the map can be laid at all, and all of them, or nothing is laid. `clearing` takes
    * the blocks the map knows nothing of off the table along with it ({@link strangersOnTable}).
    */
-  private async lay(floor: ImageFile | null, scene: MapScene, clearing = false): Promise<FunctionApplyResult | null> {
+  private async lay(
+    floor: ImageFile | null,
+    { scene, storeys }: ToLay,
+    clearing = false
+  ): Promise<FunctionApplyResult | null> {
     this.takeBack = null;
     // Only where the scene has something to say about the cells. A scene drawn from scratch
     // says nothing, and a plan built from nothing is a plan to take away every wall, mask and
@@ -203,15 +231,39 @@ export class MapEditorFilesService {
       if (floor) this.wear(floor, scene);
       const laying = speaks ? this.layPainted(scene, models, clearing) : null;
       if (laying && laying !== 'done') return laying;
-      this.onTable.set({ floor: floor ? floorOf(scene) : onTable.floor, painted: speaks ? paintedOf(scene) : {} });
-      this.followReverts({ laid, onTable }, { laid: this.state.current.laid, onTable: this.onTable() });
+      this.onTable.set({
+        floor: floor ? floorOf(scene) : onTable.floor,
+        painted: speaks ? paintedOf(scene) : {},
+        ...(speaks && Object.keys(storeys).length > 0 ? { storeys } : {}),
+      });
+      this.followReverts({ laid, onTable }, { laid: this.state.whole.laid, onTable: this.onTable() });
       return laying;
     });
   }
 
-  /** The map as it is now, for what is done to it while it is being laid to be no part of what was laid. */
-  private sceneNow(): MapScene {
-    return { ...this.state.current };
+  /**
+   * The map as it is now, for what is done to it while it is being laid to be no part of what was laid, with the things
+   * of all its storeys as the table holds them. The floors of those over the ground are painted at a scale where they
+   * were changed since the table was given them, and are left as the table has them where no scale is told.
+   */
+  private async toLay(scale: number | null): Promise<ToLay> {
+    const scene = { ...this.state.whole };
+    const ground = this.storeys.ground();
+    const things = thingsOfStoreys(scene, ground);
+    const held = Object.entries(scene.laid ?? {}).flatMap(([id, { as }]) => (storeyOfSlab(id) === null ? [] : [as]));
+    const { storeys: had = {} } = this.onTable();
+    if (scale === null) return { scene: { ...scene, things: [...things, ...held] }, storeys: had };
+    const storeys = upperFloorsOf(scene, ground);
+    const painted = new Map<number, string>();
+    const laid = this.storeys.laid().filter(({ slabs }) => slabs.length > 0);
+    for (const { storey, scene: own } of laid) {
+      const worn = held.find((as) => as.storey === storey)?.look.images.floor;
+      const isAsPainted = arePaintedAlike(storeys[storey], had[storey]);
+      const picture = worn && isAsPainted ? worn : (await this.bakeFloor(own, scale)).identifier;
+      painted.set(storey, picture);
+    }
+    const slabs = slabThingsOf(laid, ground, (storey) => this.storeys.lookOf(storey, painted.get(storey) ?? ''));
+    return { scene: { ...scene, things: [...things, ...slabs] }, storeys };
   }
 
   /** Has the table wear a floor, at the size and on the grid of the map it was baked from. */

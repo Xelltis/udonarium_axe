@@ -8,6 +8,7 @@ import { MoveBlock, turnedMoveBlock } from '@axe/domain/tabletop/move/blocked-pa
 import { terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { surfaceOf, TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { terrainBasePx } from '@axe/domain/tabletop/terrain-height';
 import { terrainSlopeRoofOf, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
 
 /** The table a piece is dragged over, as far as what it can stand on depends on it. */
@@ -127,15 +128,22 @@ export function climbSpread(width: number, height: number, gridSize: number): { 
   };
 }
 
+/** A block a piece in hand is held at, with how high over the board it stands from and to, in table pixels. */
+export interface ClimbBlock extends MoveBlock {
+  readonly footPx: number;
+  readonly topPx: number;
+}
+
 /** The ground the piece in hand may not walk onto: every closed block on its face that blocks climbing or lets nobody through. */
 export function buildClimbBlocks(
   self: TabletopObject,
   entries: readonly TabletopOverlapRegistryEntry[],
   gridSize: number,
-  spread: { x: number; y: number }
-): MoveBlock[] {
+  spread: { x: number; y: number },
+  ground?: GroundSurface
+): ClimbBlock[] {
   const selfSurface = surfaceOf(self);
-  const blocks: MoveBlock[] = [];
+  const blocks: ClimbBlock[] = [];
   for (const entry of entries) {
     const object = entry.object;
     if (object.identifier === self.identifier) continue;
@@ -144,7 +152,10 @@ export function buildClimbBlocks(
     const left = object.location.x;
     const top = object.location.y;
     const box = { minX: left, minY: top, maxX: left + object.width * gridSize, maxY: top + object.depth * gridSize };
-    blocks.push(turnedMoveBlock(box, object.rotate, spread.x, spread.y));
+    const footPx =
+      terrainBasePx(object, gridSize) + (ground?.isFlat === false ? groundLiftOfBlock(ground, gridSize, object) : 0);
+    const topPx = footPx + object.posZ + object.height * gridSize;
+    blocks.push({ ...turnedMoveBlock(box, object.rotate, spread.x, spread.y), footPx, topPx });
   }
   return blocks;
 }

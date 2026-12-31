@@ -34,6 +34,19 @@ describe('wallJoinsOf()', () => {
     expect(joins.get('column')![0].arms.map((arm) => arm.deg)).toEqual([90, 270]);
   });
 
+  it('joins the walls of each storey among themselves, and to none over or under them', () => {
+    const upstairs = (owner: string, cells: number[]) => ({ ...wall(owner, cells), storey: 2 });
+    const joins = wallJoinsOf(grid, [
+      wall('below', [at(1, 1), at(2, 1)]),
+      upstairs('above', [at(2, 1), at(3, 1)]),
+      upstairs('beside', [at(4, 1)]),
+    ]);
+
+    expect(joins.get('below')!.map(({ arms }) => arms.map(({ deg }) => deg))).toEqual([[0], [180]]);
+    expect(joins.get('above')!.map(({ arms }) => arms.map(({ deg }) => deg))).toEqual([[0], [0, 180]]);
+    expect(joins.get('beside')!.map(({ arms }) => arms.map(({ deg }) => deg))).toEqual([[180]]);
+  });
+
   it('runs a wall on into a door hung in it, and leaves the door as it hangs', () => {
     const door: JoinableBlock = { owner: 'door', model: '', gap: 'door', cells: [at(2, 1)] };
     const joins = wallJoinsOf(grid, [wall('left', [at(1, 1)]), door, wall('right', [at(3, 1)])]);

@@ -166,7 +166,7 @@ export class TextNoteComponent {
     const piece = this.textNote();
     if (!piece) return false;
     this.objectChange.versionOf(piece.identifier)();
-    return this.visionService.isPieceHiddenByFog(piece, 1);
+    return this.visionService.isPieceOutOfView(piece, 1);
   });
 
   constructor() {

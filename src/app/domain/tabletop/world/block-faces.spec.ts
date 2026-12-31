@@ -1,4 +1,5 @@
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { blockFacesOf, SHEET_LIFT_PX } from '@axe/domain/tabletop/world/block-faces';
 import { LYING_LIFT_PX } from '@axe/domain/tabletop/world/table-sprites';
@@ -30,6 +31,26 @@ describe('the faces of the blocks', () => {
     expect(walls.map((wall) => wall.id.split(':')[1])).toEqual(['north', 'east', 'south', 'west']);
     expect(caps).toHaveLength(1);
     expect(caps[0]).toMatchObject({ zPx: 100, facing: 'up', pictureUrl: 'blob:grass' });
+  });
+
+  it('shows on the top of a piece of the floor of a storey its part of the picture over the whole map', () => {
+    const floor = Terrain.create('floor', 2, 1, 0.25, 'edge', 'boards');
+    floor.location = { name: 'table', x: 100, y: 50 };
+    floor.storey = storeyTold(2, { cols: 8, rows: 4 });
+    floor.isTiledTexture = true;
+    made.push(floor);
+    const [top] = faces(floor).caps.filter(({ facing }) => facing === 'up');
+
+    const span = (axis: 'x' | 'y') => {
+      const at = top.uvs!.map((uv) => uv[axis]);
+      return [Math.min(...at), Math.max(...at)];
+    };
+    expect([span('x'), span('y')]).toEqual([
+      [0.25, 0.5],
+      [0.5, 0.75],
+    ]);
+    // It is not repeated over it, as the picture round its edges is.
+    expect(top.tilePx).toBe(0);
   });
 
   it('stands the two sides of a block with no thickness a hair apart, so a sheet stood on a wall is in front of it', () => {

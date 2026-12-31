@@ -25,6 +25,16 @@ describe('FloorCanvasesService', () => {
     ]);
   });
 
+  it('says of one laid level that it is, whatever the ground under it', () => {
+    floors.show('upstairs', canvas(), 100, true);
+    floors.show('ground', canvas(), 0);
+
+    expect(floors.all().map(({ id, isLevel }) => [id, isLevel])).toEqual([
+      ['upstairs', true],
+      ['ground', undefined],
+    ]);
+  });
+
   it('takes a canvas up again with what is painted on it anew, and off the floor once forgotten', () => {
     const painted = canvas();
     floors.show('trigger', painted, 0.1);

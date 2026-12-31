@@ -452,7 +452,7 @@ export class GameCharacterComponent {
     const char = this.gameCharacter();
     if (!char) return false;
     this.objectChange.versionOf(char.identifier)();
-    return !this.visionService.isTokenVisible(char);
+    return !this.visionService.isTokenInView(char);
   });
 
   /**

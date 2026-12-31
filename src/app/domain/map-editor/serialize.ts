@@ -18,6 +18,7 @@ import {
 } from '@axe/domain/map-editor/scene';
 import { sanitizeLaid, sanitizeThings, writeLaid } from '@axe/domain/map-editor/scene-things';
 import { LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS } from '@axe/domain/map-editor/soft-paint';
+import { STOREY_CELLS } from '@axe/domain/map-editor/storeys';
 import { normalizeTextureId } from '@axe/domain/map-editor/textures';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { decodeGroundHeights, decodeGroundPaint } from '@axe/domain/tabletop/ground/ground-chunk-data';
@@ -333,6 +334,11 @@ export function deserializeScene(json: string): MapScene | null {
     return null;
   }
 
+  return readScene(parsed);
+}
+
+/** Reads a scene from loose saved data, the storeys over the ground each as one of its own on the same cells. */
+function readScene(parsed: unknown): MapScene | null {
   if (typeof parsed !== 'object' || parsed === null) return null;
   const raw = parsed as Record<string, unknown>;
 
@@ -347,6 +353,7 @@ export function deserializeScene(json: string): MapScene | null {
 
   const things = sanitizeThings(raw['things']);
   const laid = sanitizeLaid(raw['laid'], things ?? []);
+  const upper = readUpper(raw);
   return {
     version: MAP_SCENE_VERSION,
     cols: raw['cols'] as number,
@@ -362,7 +369,36 @@ export function deserializeScene(json: string): MapScene | null {
     paintedRelief: raw['paintedRelief'] === true ? true : undefined,
     ...(things ? { things } : {}),
     ...(laid ? { laid } : {}),
+    ...(upper.length > 0 ? { upper } : {}),
   };
+}
+
+/** The most storeys a map is read with. */
+const MOST_STOREYS = 20;
+
+/** The storeys over the ground of a saved scene, from the second up, each on the cells of the whole and over the one under it. */
+function readUpper(raw: Record<string, unknown>): MapScene[] {
+  if (!Array.isArray(raw['upper'])) return [];
+  const upper: MapScene[] = [];
+  let below = 0;
+  for (const held of (raw['upper'] as unknown[]).slice(0, MOST_STOREYS)) {
+    const { cols, rows, cellPx, gridType } = raw;
+    const read = readScene({
+      ...(typeof held === 'object' ? held : {}),
+      cols,
+      rows,
+      cellPx,
+      gridType,
+      upper: undefined,
+    });
+    if (!read) continue;
+    const told = (held as Record<string, unknown>)['floorAt'];
+    const rise = (isFiniteNumber(told) ? told : below + STOREY_CELLS.least) - below;
+    below += clamp(rise, STOREY_CELLS.least, STOREY_CELLS.most);
+    const { laid: _laid, ...storey } = read;
+    upper.push({ ...storey, floorAt: below });
+  }
+  return upper;
 }
 
 /**

@@ -22,13 +22,26 @@ const SIDES = [
   [0, -1],
 ] as const;
 
+/** Levelled ground that goes on from tread to tread: all of one height, or all of one stair or one slope. */
+export interface TreadStretch {
+  readonly first: GroundTread;
+  readonly stretch: readonly (readonly [a: number, b: number])[];
+}
+
 /** The marks of all the levelled ground of a map, one for each stretch of a height and one for each stair and slope. */
 export function stepMarksOf(treads: GroundTreadField): StepMark[] {
+  return stretchesOf(treads).flatMap(
+    ({ first, stretch }) => (isClimb(first) ? climbOf(stretch, treads) : heightOf(stretch, first.height)) ?? []
+  );
+}
+
+/** All the stretches of the levelled ground of a map. */
+export function stretchesOf(treads: GroundTreadField): TreadStretch[] {
   const { i0, j0, i1, j1 } = treads.extent;
   const seen = new Set<number>();
   const across = i1 - i0 + 1;
   const keyOf = (a: number, b: number) => (b - j0) * across + (a - i0);
-  const marks: StepMark[] = [];
+  const found: TreadStretch[] = [];
   for (let b = j0; b <= j1; b++) {
     for (let a = i0; a <= i1; a++) {
       if (seen.has(keyOf(a, b))) continue;
@@ -50,11 +63,10 @@ export function stepMarksOf(treads: GroundTreadField): StepMark[] {
           waiting.push([nx, ny]);
         }
       }
-      const mark = isClimb(first) ? climbOf(stretch, treads) : heightOf(stretch, first.height);
-      if (mark) marks.push(mark);
+      found.push({ first, stretch });
     }
   }
-  return marks;
+  return found;
 }
 
 /** Whether a tread is of a stair or of a slope. */

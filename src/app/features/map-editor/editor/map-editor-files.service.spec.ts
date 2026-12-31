@@ -9,6 +9,7 @@ import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('MapEditorFilesService', () => {
@@ -34,7 +35,9 @@ describe('MapEditorFilesService', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, MapEditorState, MapEditorFilesService] });
+    TestBed.configureTestingModule({
+      providers: [...TEST_PROVIDERS, MapEditorState, MapEditorStoreys, MapEditorFilesService],
+    });
     files = TestBed.inject(MapEditorFilesService);
     state = TestBed.inject(MapEditorState);
     paint = TestBed.inject(FunctionalPaintService);

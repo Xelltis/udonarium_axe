@@ -11,6 +11,13 @@ export const LEGACY_TEXTURE_ALIASES: Record<string, TextureId> = {
 };
 
 export const IMAGE_TEXTURE_PREFIX = 'image:';
+/** How many cells one tile of an uploaded picture spans at a scale of one. */
+export const IMAGE_TILE_CELLS = 2;
+
+/** The texture id that paints with an uploaded image. */
+export function imageTextureId(identifier: string): string {
+  return `${IMAGE_TEXTURE_PREFIX}${identifier}`;
+}
 
 /** Whether a texture id points at an uploaded image rather than a bundled texture. */
 export function isImageTextureId(id: string): boolean {

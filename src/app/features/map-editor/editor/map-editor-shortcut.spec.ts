@@ -126,6 +126,13 @@ describe('mapEditorKeyDown()', () => {
     expect(mapEditorKeyDown('ArrowUp', 'ArrowUp', context({ typing: true }))).toBeNull();
   });
 
+  it('goes from storey to storey where there is more than one', () => {
+    const storeys = context({ hasStoreys: true });
+    expect(mapEditorKeyDown('PageUp', 'PageUp', storeys)).toMatchObject({ command: 'changeStorey', by: 1 });
+    expect(mapEditorKeyDown('PageDown', 'PageDown', storeys)).toMatchObject({ command: 'changeStorey', by: -1 });
+    expect(mapEditorKeyDown('PageUp', 'PageUp', context())).toBeNull();
+  });
+
   it('leaves the brackets to the page where there is nothing of the map for them', () => {
     expect(mapEditorKeyDown(']', 'BracketRight', context())).toBeNull();
   });

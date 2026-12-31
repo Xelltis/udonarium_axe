@@ -16,12 +16,14 @@ import {
 import { GridType } from '@axe/domain/tabletop/game-table';
 import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { pieceGroundLiftAt } from '@axe/domain/tabletop/ground/piece-ground-lift';
-import { clearRunAlong, MoveBlock } from '@axe/domain/tabletop/move/blocked-path';
+import { clearRunAlong } from '@axe/domain/tabletop/move/blocked-path';
+import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { benchIdOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import {
   buildClimbBlocks,
   buildContactProbe,
+  type ClimbBlock,
   climbSpread,
   contactRiderOf,
   ProbeTable,
@@ -29,6 +31,8 @@ import {
 
 /** How far short of a sheer face a piece is put down, so whole pixels keep it on the outside. */
 const BLOCK_GAP_PX = 1;
+/** How many heights a piece in hand is looked for at before it is left at the foot of what it does not get onto. */
+const MOST_LOOKS = 8;
 
 /** The piece in hand and where it is shown, which holding it at a block moves. */
 export interface MovableFootingPlace {
@@ -68,7 +72,9 @@ export interface MovableFootingSources {
  */
 export class MovableFooting {
   private contactProbe: ContactFootprint[] | null = null;
-  private climbBlocks: MoveBlock[] | null = null;
+  private climbBlocks: ClimbBlock[] | null = null;
+  /** Whether the table has storeys to be carried up to and along; worked out once per drag. */
+  private storeyed: boolean | null = null;
   /** How high the piece was last found to stand, over the board where it is on the floor of a table with raised ground. */
   private dragReachZ: number | null = null;
   private dragRestingOn: string | undefined = undefined;
@@ -94,6 +100,54 @@ export class MovableFooting {
     this.dragReachZ = support.z + groundPx;
     this.dragRestingOn = support.on;
     return GravityService.restingPosZ(self, support.kept, rider.altitudePx);
+  }
+
+  /**
+   * Whether the piece in hand goes up and down with what it is carried over, as on raised ground and up the stairs of a
+   * building, so that it is to be looked for at the height it stands there rather than on the board.
+   */
+  private climbsAlong(self: TabletopObject): boolean {
+    if (this.from.floorOnly() || self instanceof Terrain || surfaceOf(self) !== 'floor') return false;
+    return !this.from.ground().isFlat || this.hasStoreys();
+  }
+
+  private hasStoreys(): boolean {
+    this.storeyed ??= this.from.overlap
+      .entries()
+      .some(({ object }) => object instanceof Terrain && storeyOf(object) > 1);
+    return this.storeyed;
+  }
+
+  /**
+   * Where the piece in hand comes to stand under a line of sight, on a table it goes up and down on; null on any other.
+   * `pointAt` tells where the line goes through a height over the board. The piece is looked for at the height it is at,
+   * then at the one it would stand at there, until the two are one; under a drop the line goes past, it waits at the foot.
+   */
+  heldUnder(
+    pointAt: (heightPx: number) => { x: number; y: number } | null
+  ): { x: number; y: number; z: number } | null {
+    const self = this.from.place.piece;
+    if (!self || !this.climbsAlong(self)) return null;
+    const [reach, on] = [this.dragReachZ, this.dragRestingOn];
+    let height = reach ?? this.shownOver(self);
+    let lowest: {
+      readonly at: { x: number; y: number; z: number };
+      readonly reach: number;
+      readonly on?: string;
+    } | null = null;
+    for (let look = 0; look < MOST_LOOKS; look++) {
+      const at = pointAt(height);
+      if (!at) return null;
+      [this.dragReachZ, this.dragRestingOn] = [reach, on];
+      const z = Math.max(0, this.supportZ(at.x, at.y));
+      const found = this.dragReachZ ?? height;
+      if (Math.abs(found - height) < 1) return { ...at, z };
+      if (!lowest || found < lowest.reach) lowest = { at: { ...at, z }, reach: found, on: this.dragRestingOn };
+      height = found;
+    }
+    if (!lowest) return null;
+    [this.dragReachZ, this.dragRestingOn] = [lowest.reach, lowest.on];
+    return lowest.at;
   }
 
   /** How high the ground stands at a point, for a piece carried over it; none for a block, which is built on it. */
@@ -168,7 +222,7 @@ export class MovableFooting {
     const self = this.from.place.piece;
     if (!self) return;
     // Over the edge of a cliff the height a piece is kept at no longer says how high it was.
-    if (!this.from.ground().isFlat && !(self instanceof Terrain)) this.dragReachZ = this.shownOver(self);
+    if (this.climbsAlong(self)) this.dragReachZ = this.shownOver(self);
     this.showHeldPiece(self.altitude);
   }
 
@@ -195,13 +249,14 @@ export class MovableFooting {
     const place = this.from.place;
     if (place.posX === fromX && place.posY === fromY) return;
     if (this.climbBlocks === null) this.climbBlocks = this.buildClimbBlocks();
-    if (this.climbBlocks.length < 1) return;
+    const blocks = this.climbBlocks.filter((block) => this.isMetBy(block));
+    if (blocks.length < 1) return;
     const middleX = place.width / 2;
     const middleY = place.height / 2;
     const run = clearRunAlong(
       { x: fromX + middleX, y: fromY + middleY },
       { x: place.posX + middleX, y: place.posY + middleY },
-      this.climbBlocks,
+      blocks,
       BLOCK_GAP_PX
     );
     if (run >= 1) return;
@@ -210,8 +265,15 @@ export class MovableFooting {
     place.posZ = this.supportZ(place.posX + middleX, place.posY + middleY);
   }
 
+  /** Whether a block stands in the way of the piece where it is, rather than on a storey over or under it. */
+  private isMetBy({ footPx, topPx }: ClimbBlock): boolean {
+    if (!this.hasStoreys() || this.dragReachZ === null) return true;
+    return this.dragReachZ < topPx - 1 && this.dragReachZ + this.from.gridSize() * 0.9 > footPx;
+  }
+
   /** Forgets what the piece could stand on and walk onto, until the next drag. */
   forget(): void {
+    this.storeyed = null;
     this.contactProbe = null;
     this.climbBlocks = null;
     this.dragReachZ = null;
@@ -273,7 +335,7 @@ export class MovableFooting {
   }
 
   /** The ground the piece in hand may not walk onto. */
-  private buildClimbBlocks(): MoveBlock[] {
+  private buildClimbBlocks(): ClimbBlock[] {
     const self = this.from.place.piece;
     if (!self) return [];
     const gridSize = this.from.gridSize();
@@ -281,7 +343,8 @@ export class MovableFooting {
       self,
       this.from.overlap.entries(),
       gridSize,
-      climbSpread(this.from.place.width, this.from.place.height, gridSize)
+      climbSpread(this.from.place.width, this.from.place.height, gridSize),
+      this.from.ground()
     );
   }
 }

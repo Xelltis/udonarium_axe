@@ -12,6 +12,7 @@ import { PlacedRulerService } from '@axe/application/tabletop/placed-ruler.servi
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { SolidRangeService } from '@axe/application/tabletop/solid-range.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -99,6 +100,7 @@ export class TablePickService {
   private readonly ground = inject(StandingGroundService);
   private readonly tabletop = inject(TabletopService);
   private readonly vision = inject(VisionService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly camera = inject(TableCameraService);
   private readonly surfaces = inject(TableSurfaceService);
@@ -557,7 +559,8 @@ export class TablePickService {
   }
 
   /**
-   * Makes the target of a block as the table stands now, or null for one the fog lies over whole for this seat:
+   * Makes the target of a block as the table stands now, or null for one the fog lies over whole for this seat and for
+   * one on a storey over the one it is shown:
    * made anew as the block changes, and as the table's grid, its size and its walls do, which say
    * where a block put on a wall stands. A wall drawn low, for what stands behind it to be seen, is
    * pressed as low as it is drawn, and a door drawn as a doorway on all that is drawn of it.
@@ -575,7 +578,7 @@ export class TablePickService {
     const walls = joined.lowered();
     const doorways = joined.doorways();
     return (terrain) => {
-      if (this.vision.isTerrainHiddenByFog(terrain)) return null;
+      if (!this.storeys.isBlockShown(terrain) || this.vision.isTerrainHiddenByFog(terrain)) return null;
       const onFloor = surfaceOf(terrain) === 'floor';
       const board = boardSurfaceOf(terrain);
       const boardFrame = board ? this.surfaces.frameOf(board) : null;

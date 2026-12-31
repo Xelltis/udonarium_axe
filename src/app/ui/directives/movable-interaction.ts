@@ -26,6 +26,11 @@ export interface MovableInteractionContext {
   /** How much of its face the piece covers, or null where its element is as large as that. */
   footprintNow(): { width: number; height: number } | null;
   contactSupportZ(centerX: number, centerY: number): number;
+  /**
+   * Where a piece held under a point of the screen comes to stand on a table it goes up and down on, its middle in its
+   * own face; null on any other, where it is looked for on the face itself.
+   */
+  heldUnder(pointer2d: { readonly x: number; readonly y: number }): { x: number; y: number; z: number } | null;
   posX: number;
   posY: number;
   posZ: number;
@@ -136,12 +141,11 @@ export function handleInputMove(context: MovableInteractionContext, e: MouseEven
 
   const pointer2d = dragPointer2d(context);
 
-  const pointer3d = resolveMovableLocalCoordinate(
-    context.coordinateService,
-    context.currentSurface(),
-    pointer2d,
-    (centerX, centerY) => context.contactSupportZ(centerX, centerY)
-  );
+  const pointer3d =
+    context.heldUnder(pointer2d) ??
+    resolveMovableLocalCoordinate(context.coordinateService, context.currentSurface(), pointer2d, (centerX, centerY) =>
+      context.contactSupportZ(centerX, centerY)
+    );
   pointer3d.x -= context.width / 2;
   pointer3d.y -= context.height / 2;
 

@@ -3,6 +3,7 @@ import { GROUND_SHAPES } from '@axe/domain/map-editor/ground-shapes';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorStepToolComponent } from '@axe/features/map-editor/editor/map-editor-step-tool.component';
 import { MapEditorSteps } from '@axe/features/map-editor/editor/map-editor-steps';
+import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('MapEditorStepToolComponent', () => {
@@ -12,7 +13,7 @@ describe('MapEditorStepToolComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [MapEditorStepToolComponent],
-      providers: [...TEST_PROVIDERS, MapEditorState, MapEditorSteps],
+      providers: [...TEST_PROVIDERS, MapEditorState, MapEditorStoreys, MapEditorSteps],
     }).compileComponents();
     fixture = TestBed.createComponent(MapEditorStepToolComponent);
     steps = TestBed.inject(MapEditorSteps);

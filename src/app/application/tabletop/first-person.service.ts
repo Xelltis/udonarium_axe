@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, Signal, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, Signal, signal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
@@ -12,6 +12,7 @@ import { PieceLinksService } from '@axe/application/tabletop/piece-links.service
 import { PieceWalkService } from '@axe/application/tabletop/piece-walk.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { FirstPersonPreferenceService } from '@axe/application/ui/first-person-preference.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -54,6 +55,7 @@ import { moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { moveNeighbourToward } from '@axe/domain/tabletop/move/move-neighbours';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
+import { onStorey } from '@axe/domain/tabletop/storeys/storey-tag';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { boardSurfaceOf, standsInPlay, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -99,6 +101,7 @@ export class FirstPersonService {
   private readonly replay = inject(ReplayStateService);
   private readonly raisedGround = inject(StandingGroundService);
   private readonly links = inject(PieceLinksService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly doors = inject(DoorService);
 
   private readonly worldEpoch = signal(0);
@@ -112,6 +115,7 @@ export class FirstPersonService {
     this.objectChange.onObjectChangedForAlias([Terrain.aliasName, 'move-block-map'], () =>
       this.worldEpoch.update((epoch) => epoch + 1)
     );
+    effect(() => this.storeys.looksOutOf.set(this.target()?.piece ?? null));
   }
 
   readonly table = computed<GameTable | null>(
@@ -185,6 +189,12 @@ export class FirstPersonService {
   private readonly blocks = computed<readonly Terrain[]>(() => {
     this.worldEpoch();
     return this.table()?.terrains ?? [];
+  });
+
+  /** The storey the piece looked out of stands on. */
+  private readonly storey = computed(() => {
+    const piece = this.piece();
+    return piece ? this.storeys.storeyOf(piece) : 1;
   });
 
   /** The roof over the ground the board's walls shut in, worked out from the board, not the eye. */
@@ -308,7 +318,6 @@ export class FirstPersonService {
     const indexes = this.vision.sightIndexes();
     if (!pose || !piece || !built || !grid || !indexes) return null;
     const scene = ignoreDarkness && built.darknessEnabled ? { ...built, darknessEnabled: false } : built;
-    const blocking = this.vision.blockingCells();
     const own = scene.visionSources.find((source) => source.sourceId === piece.identifier);
     const depth = this.depthPx();
     const eye: SceneVisionSource = {
@@ -323,13 +332,13 @@ export class FirstPersonService {
         { direction: 0, angle: this.lookingAround() ? 360 : FIRST_PERSON_FOV_DEG + SIGHT_MARGIN_DEG, rangeScale: 1 },
       ],
     };
+    const { groundHeights, ...around } = this.vision.surroundingsOf(eye);
     return computeVisibleCellsFor(eye, {
       scene,
       grid,
       indexes,
-      blocking: blocking?.cells,
-      blockingTops: blocking?.tops,
-      blockingBases: blocking?.bases,
+      ...around,
+      groundHeights: built.floors ? groundHeights : undefined,
       cornerInset: SIGHT_CORNER_INSET,
     });
   }
@@ -344,14 +353,15 @@ export class FirstPersonService {
     const grid = this.grid();
     if (!table || !grid) return null;
     const doors = new Map<number, boolean>();
-    for (const terrain of table.terrains) {
+    const around = onStorey(table.terrains, this.storey());
+    for (const terrain of around) {
       if (!terrain.isDoor || surfaceOf(terrain) !== 'floor') continue;
       const box = terrainBoxOf(terrain, table.gridSize);
       forEachCellInBox(grid, box.minX, box.minY, box.maxX, box.maxY, (cell) => doors.set(cell, terrain.isDoorOpen));
     }
     return {
       grid,
-      walls: blockedByTerrain(grid, table.terrains),
+      walls: blockedByTerrain(grid, around),
       noEntry: moveBlockMapOn(table)?.read(grid) ?? null,
       doors,
     };
@@ -541,8 +551,9 @@ export class FirstPersonService {
   toggleDoorAhead(): DoorRefusal | null {
     const table = this.table();
     if (!table || !this.canWalk()) return 'unreachable';
+    const around = onStorey(table.terrains, this.storey());
     for (const probe of this.handPoints()) {
-      for (const terrain of table.terrains) {
+      for (const terrain of around) {
         if (surfaceOf(terrain) !== 'floor' || !this.doors.reaches(terrain)) continue;
         const box = terrainBoxOf(terrain, table.gridSize);
         if (probe.x < box.minX || probe.x > box.maxX || probe.y < box.minY || probe.y > box.maxY) continue;

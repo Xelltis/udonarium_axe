@@ -108,7 +108,10 @@ export class MapEditorFunctionPaintComponent {
 
   protected readonly functionTools: EditorTool[] = ['functionPaint', 'functionErase'];
 
-  protected readonly functionRoles = PAINTED_BY_HAND;
+  /** What may be painted: over a storey only what happens to whoever walks there, the rest being of the ground. */
+  protected readonly functionRoles = computed(() =>
+    PAINTED_BY_HAND.filter((role) => this.state.storey() < 2 || role === 'trigger')
+  );
 
   protected readonly maxCell = MAX_CELL_INDEX;
 

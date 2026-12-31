@@ -17,6 +17,7 @@ export type HintMove =
   | 'rightDrag'
   | 'shiftRightDrag'
   | 'twoFingers'
+  | 'pageKeys'
   | 'esc';
 
 /** What comes of it. */
@@ -58,6 +59,7 @@ export type HintDeed =
   | 'levelOff'
   | 'freely'
   | 'slide'
+  | 'storey'
   | 'goOver'
   | 'look';
 
@@ -81,6 +83,8 @@ export interface HintSituation {
   /** What the ground is being shaped into in steps, with the tool for that. */
   readonly ground?: GroundShape;
   readonly in3d: boolean;
+  /** Whether the map has more than one storey to go between. */
+  readonly storeys?: boolean;
   /** Whether the map is worked with fingers, which have no wheel, no second button and no keys. */
   readonly byTouch: boolean;
 }
@@ -106,6 +110,7 @@ const NOT_BY_TOUCH: ReadonlySet<HintMove> = new Set([
   'rightDrag',
   'shiftRightDrag',
   'esc',
+  'pageKeys',
   'shelfDrag',
 ]);
 
@@ -200,13 +205,14 @@ function ofTool({ tool, lineKind, holding, laying, picked, byBox, ground = 'terr
  * how the view is moved, as the map is seen and as it is worked.
  */
 export function editorHints(situation: HintSituation): EditorHint[] {
-  const { in3d, byTouch, holding, tool } = situation;
+  const { in3d, byTouch, holding, tool, storeys } = situation;
   const view: EditorHint[] = byTouch
     ? [{ move: 'twoFingers', deed: in3d ? 'look' : 'slide' }]
     : [
         { move: 'rightDrag', deed: in3d ? 'look' : 'slide' },
         ...(in3d ? [{ move: 'shiftRightDrag', deed: 'goOver' } as const] : []),
         ...(tool === 'select' && holding ? [] : [{ move: 'wheel', deed: 'nearer' } as const]),
+        ...(storeys ? [{ move: 'pageKeys', deed: 'storey' } as const] : []),
       ];
   return [...ofTool(situation).filter(({ move }) => !byTouch || !NOT_BY_TOUCH.has(move)), ...view];
 }

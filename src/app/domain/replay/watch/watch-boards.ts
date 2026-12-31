@@ -48,6 +48,7 @@ export function drawnOnly(piece: ReplayBoardPiece): ReplayBoardPiece {
     count: piece.count,
     openCells: piece.openCells,
     tile: piece.tile,
+    ...(piece.floorOf ? { floorOf: piece.floorOf } : {}),
     elevation: piece.elevation,
     view: piece.view,
     door: piece.door,

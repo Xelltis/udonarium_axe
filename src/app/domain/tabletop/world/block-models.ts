@@ -5,6 +5,7 @@ import { type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { groundLiftOfBlock, type GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { type PieceModel, pieceModelOf } from '@axe/domain/tabletop/piece-model';
+import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { DoorStyle } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { blockFootprintOf } from '@axe/domain/tabletop/terrain-footprint';
@@ -79,6 +80,7 @@ export function joinableBlocksOf(terrains: readonly DrawnBlock[], grid: CellGrid
       gap: gapLookOf(terrain),
       cells,
       ...(look ? { look } : {}),
+      ...(storeyOf(terrain) > 1 ? { storey: storeyOf(terrain) } : {}),
     });
   }
   return blocks;

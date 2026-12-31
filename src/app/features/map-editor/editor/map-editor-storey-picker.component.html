@@ -1,0 +1,87 @@
+<div
+  class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md flex flex-col gap-0.5 border border-solid p-1 text-[13px]"
+  role="group"
+  data-testid="map-editor-storeys"
+  [attr.aria-label]="'feature.mapEditor.storeys.title' | transloco"
+>
+  <button
+    #adds
+    type="button"
+    class="hover:bg-ui-hover rounded-ui-sm m-0 flex items-center gap-1 border-0 bg-transparent px-2 py-1 text-left"
+    data-testid="map-editor-storey-add"
+    [attr.aria-expanded]="asking()"
+    (click)="ask()"
+  >
+    <i class="material-icons text-[16px]!" aria-hidden="true">add</i>
+    {{ 'feature.mapEditor.storeys.add' | transloco }}
+  </button>
+  @if (storeys.count() > 1) {
+    @for (storey of topFirst(); track storey) {
+      <button
+        type="button"
+        class="hover:bg-ui-hover rounded-ui-sm m-0 border border-solid px-2 py-1 text-left"
+        [class.border-ui-accent]="state.storey() === storey"
+        [class.border-transparent]="state.storey() !== storey"
+        [class.bg-ui-accent-bg]="state.storey() === storey"
+        [class.text-ui-accent]="state.storey() === storey"
+        [class.bg-transparent]="state.storey() !== storey"
+        [attr.aria-pressed]="state.storey() === storey"
+        [attr.data-testid]="'map-editor-storey-' + storey"
+        (click)="state.toStorey(storey)"
+      >
+        {{ 'feature.mapEditor.storeys.name' | transloco: { n: storey } }}
+      </button>
+    }
+    @if (state.storey() > 1) {
+      <div class="border-ui-border-panel mt-0.5 flex items-center gap-1 border-0 border-t border-solid px-1 pt-1">
+        <label class="text-ui-muted flex items-center gap-1 text-[12px]">
+          {{ 'feature.mapEditor.storeys.rise' | transloco }}
+          <input
+            type="number"
+            class="bg-ui-input rounded-ui-sm w-13 px-1 py-0.5 text-right"
+            data-testid="map-editor-storey-rise"
+            [min]="riseCells.least"
+            [max]="riseCells.most"
+            [step]="riseCells.step"
+            [value]="storeys.rise()"
+            [title]="'feature.mapEditor.storeys.riseHow' | transloco"
+            (change)="setRise($any($event.target).valueAsNumber)"
+          />
+        </label>
+        <button
+          type="button"
+          class="hover:bg-ui-hover rounded-ui-sm m-0 inline-flex size-6 items-center justify-center border-0 bg-transparent p-0"
+          data-testid="map-editor-storey-remove"
+          [title]="'feature.mapEditor.storeys.remove' | transloco: { n: state.storey() }"
+          [attr.aria-label]="'feature.mapEditor.storeys.remove' | transloco: { n: state.storey() }"
+          (click)="state.removeStorey()"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">delete</i>
+        </button>
+      </div>
+    }
+  }
+</div>
+@if (asking()) {
+  <div
+    class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-lg absolute top-0 left-full z-10 ml-1 flex w-max max-w-64 flex-col border border-solid p-1 text-[13px]"
+    data-testid="map-editor-storey-begin"
+  >
+    <button
+      type="button"
+      class="hover:bg-ui-hover rounded-ui-sm m-0 border-0 bg-transparent px-2 py-1.5 text-left"
+      data-testid="map-editor-storey-copy"
+      (click)="add(true)"
+    >
+      {{ 'feature.mapEditor.storeys.copy' | transloco }}
+    </button>
+    <button
+      type="button"
+      class="hover:bg-ui-hover rounded-ui-sm m-0 border-0 bg-transparent px-2 py-1.5 text-left"
+      data-testid="map-editor-storey-bare"
+      (click)="add(false)"
+    >
+      {{ 'feature.mapEditor.storeys.bare' | transloco }}
+    </button>
+  </div>
+}

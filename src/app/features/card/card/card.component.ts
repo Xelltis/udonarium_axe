@@ -259,7 +259,7 @@ export class CardComponent {
     const piece = this.card();
     if (!piece) return false;
     this.objectChange.versionOf(piece.identifier)();
-    return this.visionService.isPieceHiddenByFog(piece, this.size);
+    return this.visionService.isPieceOutOfView(piece, this.size);
   });
   private positionBeforeDrag: { x: number; y: number } | null = null;
 

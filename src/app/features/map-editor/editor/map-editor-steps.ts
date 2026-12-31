@@ -1,8 +1,11 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
+import { STAIR_FACES, stepsOfFlight } from '@axe/domain/map-editor/block-stairs';
 import { isSpan, spanBetween, spansHeld, thingOfSpan } from '@axe/domain/map-editor/bridges';
 import { cellsUnderBrush } from '@axe/domain/map-editor/grid-cells';
 import {
   flightBetween,
+  GROUND_SHAPES,
   type GroundShape,
   levelledTo,
   rampLaid,
@@ -26,17 +29,21 @@ import {
   nearestCellIndexAt,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
-import { type GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
-import { GROUND_TREADS_PER_CELL, type GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
+import { GROUND_FACE_PICTURES } from '@axe/domain/tabletop/ground/ground-face-pictures';
+import { FLAT_GROUND, type GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { GROUND_FACES, GROUND_TREADS_PER_CELL, type GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
 import type { TreadPlace } from '@axe/domain/tabletop/ground/tread-laying';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { spanModelOf } from '@axe/domain/tabletop/span-models';
+import { SPAN_FACES, spanFaceOf, spanModelOf } from '@axe/domain/tabletop/span-models';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
 import { TranslocoService } from '@jsverse/transloco';
 
 /** How a hand marks out what is raised, dug or let go of: a rectangle drawn corner to corner, or along its own way. */
 export const STEP_WAYS = ['box', 'brush'] as const;
 export type StepWay = (typeof STEP_WAYS)[number];
+/** What is made with the tool on a storey over the ground. */
+const STOREY_SHAPES: readonly GroundShape[] = ['stairs', 'bridge'];
 
 /** How far ground is raised or dug at once, and how wide a flight is made, in cells. */
 export const RISE_CELLS = { least: 0.25, most: 6, step: 0.25 } as const;
@@ -53,6 +60,8 @@ interface Hold {
   /** What a bridge drawn now goes by, one from the press to the end of it. */
   readonly spanId: string;
   readonly own: readonly GroundChunkData[];
+  /** The cell the hand is over, where what is drawn is told by that; null where it is not. */
+  over: number | null;
   /** The layer of heights as it was; null where the ground itself is not shaped. */
   readonly kept: Pick<ReliefLayer, 'chunks' | 'paint' | 'treads'> | null;
   /** What was in hand before a layer was made for the ground; null where there was one already. */
@@ -74,13 +83,33 @@ export interface StepsTold {
 @Injectable()
 export class MapEditorSteps {
   private readonly state = inject(MapEditorState);
+  private readonly storeys = inject(MapEditorStoreys);
+  private readonly dungeonBuild = inject(DungeonBuildService);
   private readonly transloco = inject(TranslocoService);
 
-  readonly shape = signal<GroundShape>('terrace');
+  /** The shapes there are to be made: over a storey there is no ground to shape, and stairs and bridges are built there of what is set down. */
+  readonly shapes = computed<readonly GroundShape[]>(() => (this.state.storey() > 1 ? STOREY_SHAPES : GROUND_SHAPES));
+  readonly shape = linkedSignal<readonly GroundShape[], GroundShape>({
+    source: this.shapes,
+    computation: (shapes, before) => (before && shapes.includes(before.value) ? before.value : shapes[0]),
+  });
   readonly way = signal<StepWay>('box');
   /** How far ground is raised or dug from where the hand begins, in cells. */
   readonly rise = signal(1);
+  /** The storey over the one in hand, which stairs and slopes climb to unless told how high; null under none. */
+  readonly next = computed(() => (this.state.storey() < this.storeys.count() ? this.state.storey() + 1 : null));
+  /** Whether stairs and slopes climb to the storey over the one in hand, where there is one. */
+  readonly climbsToNext = signal(true);
   readonly face = signal<GroundFace>('rock');
+  /** What the shape in hand may be made of, and what it is made of of these. */
+  readonly faces = computed<readonly GroundFace[]>(() => {
+    if (this.shape() === 'bridge') return SPAN_FACES;
+    return this.state.storey() > 1 ? STAIR_FACES : GROUND_FACES;
+  });
+  readonly madeOf = computed<GroundFace>(() => {
+    if (this.shape() === 'bridge') return spanFaceOf(this.face());
+    return this.faces().includes(this.face()) ? this.face() : this.faces()[0];
+  });
   readonly flightWidth = signal(2);
   readonly brush = signal(1.5);
   /** What is being made; null between strokes. */
@@ -99,12 +128,13 @@ export class MapEditorSteps {
   /** Begins what a press at a point asks for; `free` draws without keeping to the cells. */
   down(at: MapSpot, free: boolean): void {
     const before = { count: this.state.current.layers.length, activeLayerId: this.state.activeLayerId() };
-    const layer = this.shape() === 'bridge' ? null : this.layer();
+    const isOver = this.state.storey() > 1;
+    const layer = isOver || this.shape() === 'bridge' ? null : this.layer();
     this.hold = {
       ...{ things: this.state.current.things, spanId: newId() },
       madeAfter: this.state.current.layers.length > before.count ? before : null,
-      ...{ from: at, way: [at], free },
-      ground: groundSurfaceOf(sceneReliefChunks(this.state.current)),
+      ...{ from: at, way: [at], free, over: null },
+      ground: isOver ? this.floorSurface() : groundSurfaceOf(sceneReliefChunks(this.state.current)),
       own: layer ? reliefChunksOf(layer) : [],
       kept: layer && {
         chunks: { ...layer.chunks },
@@ -121,8 +151,17 @@ export class MapEditorSteps {
     const last = this.hold.way.at(-1)!;
     if (Math.hypot(at.x - last.x, at.y - last.y) < 0.05) return true;
     this.hold.way.push(at);
+    // A rectangle of cells is the same one for as long as the hand is over one cell.
+    const over = this.isArea() && this.way() === 'box' && !this.hold.free ? this.nearestCell(at) : null;
+    if (over !== null && over === this.hold.over) return true;
+    this.hold.over = over;
     this.make(at);
     return true;
+  }
+
+  private nearestCell({ x, y }: MapSpot): number {
+    const grid = this.grid();
+    return nearestCellIndexAt(grid, x * grid.sizePx, y * grid.sizePx);
   }
 
   /** Keeps what was made as one step of the history. */
@@ -169,12 +208,47 @@ export class MapEditorSteps {
   private make(at: MapSpot): void {
     this.restore();
     if (this.shape() === 'bridge') this.span(at);
+    else if (this.state.storey() > 1) this.build(at);
     else {
       const changed = this.isArea() ? this.area(at) : this.flight(at);
       if (changed) keepRelief(this.layer(), changed);
       this.holdSpans(at);
     }
     this.state.bump();
+  }
+
+  /**
+   * How high the storey in hand is to whoever builds on it, in cells over its floor: level where there is floor, and past
+   * the edge of that as far down as the ground of the map lies.
+   */
+  private floorSurface(): GroundSurface {
+    const { floor, floorAt } = this.storeys.inHand();
+    const [ground, grid] = [this.storeys.ground(), this.grid()];
+    return {
+      ...FLAT_GROUND,
+      heightAt: (x, y) =>
+        floor.has(cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx)) ? 0 : ground.heightAt(x, y) - floorAt,
+    };
+  }
+
+  /** How high over the storey in hand the floor of the one over it is, for a stair or a slope to climb to; undefined where it is not to. */
+  private upTo(): number | undefined {
+    if (this.next() === null || !this.climbsToNext()) return undefined;
+    const laid = this.storeys.laid();
+    return laid[this.state.storey()].floorAt - this.storeys.inHand().floorAt;
+  }
+
+  /** Builds the stair drawn up to a point on the floor of a storey, in place of the one built at the point before. */
+  private build(at: MapSpot): void {
+    const { from, free, things, spanId } = this.hold!;
+    const look = { width: this.flightWidth(), rise: this.rise(), upTo: this.upTo(), free };
+    const flight = flightBetween(FLAT_GROUND, this.grid(), from, at, look);
+    this.told.set(flight && { shape: 'stairs', from: flight.low, to: flight.high });
+    if (!flight) return;
+    const picture = this.dungeonBuild.registerAsset(GROUND_FACE_PICTURES[this.madeOf()]);
+    const name = this.transloco.translate('feature.mapEditor.steps.shape_stairs');
+    const steps = stepsOfFlight(flight, { group: spanId, name, picture, idOf: newId });
+    this.state.current.things = [...(things ?? []), ...steps];
   }
 
   /** Lays the bridge drawn up to a point, in place of the one laid at the point before. */
@@ -185,7 +259,8 @@ export class MapEditorSteps {
     if (!span) return;
     const face = this.face();
     const name = this.transloco.translate(`feature.mapEditor.object.model_${spanModelOf(face)}`);
-    const laid = thingOfSpan(span, ground, this.grid(), { id: spanId, face, name });
+    const under = this.state.storey() > 1 ? FLAT_GROUND : ground;
+    const laid = thingOfSpan(span, under, this.grid(), { id: spanId, face, name });
     this.state.current.things = [...(things ?? []), laid];
   }
 
@@ -219,7 +294,7 @@ export class MapEditorSteps {
     const { ground, own, from, free } = this.hold!;
     const shape = this.shape();
     const grid = this.grid();
-    const look = { width: this.flightWidth(), rise: this.rise(), free };
+    const look = { width: this.flightWidth(), rise: this.rise(), upTo: this.upTo(), free };
     const flight = flightBetween(ground, grid, from, at, look);
     this.told.set(flight && { shape, from: flight.low, to: flight.high });
     if (!flight) return null;
@@ -255,7 +330,7 @@ export class MapEditorSteps {
       }
       return places;
     }
-    const [first, last] = [from, at].map(({ x, y }) => nearestCellIndexAt(grid, x * grid.sizePx, y * grid.sizePx));
+    const [first, last] = [from, at].map((spot) => this.nearestCell(spot));
     return treadsOfCells(new Set(cellsInBox(boxBetween(grid, first, last), grid)), grid);
   }
 

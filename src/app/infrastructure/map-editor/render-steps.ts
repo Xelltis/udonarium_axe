@@ -147,7 +147,8 @@ function drawEdges(ctx: CanvasRenderingContext2D, edges: readonly StepEdge[], ce
   lines(drops, 'rgba(24, 18, 12, 0.92)', thin * 2.2, 0);
 }
 
-function drawMark(ctx: CanvasRenderingContext2D, mark: StepMark, cellPx: number): void {
+/** Writes on levelled ground how high it is, or draws on a stair the way it climbs. */
+export function drawMark(ctx: CanvasRenderingContext2D, mark: StepMark, cellPx: number): void {
   const [x, y] = [mark.x * cellPx, mark.y * cellPx];
   if (mark.kind === 'climb') {
     const reach = (Math.min(mark.length, 3) * cellPx) / 2 - cellPx * 0.12;

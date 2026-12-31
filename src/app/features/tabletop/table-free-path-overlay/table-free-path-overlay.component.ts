@@ -44,7 +44,7 @@ export class TableFreePathOverlayComponent {
       this.objectChange.versionOf(cursor.identifier)();
       if (!cursor.movingPoints) continue;
       const piece = this.objectStore.get<GameCharacter>(cursor.movingCharacterIdentifier);
-      if (!(piece instanceof GameCharacter) || !this.vision.isTokenVisible(piece)) continue;
+      if (!(piece instanceof GameCharacter) || !this.vision.isTokenInView(piece)) continue;
       ways.push(cursor.movingPoints);
     }
     return ways;

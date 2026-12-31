@@ -176,6 +176,7 @@ function wearSettings(terrain: Terrain, spec: TerrainPaintSpec): void {
   terrain.modelFace = spec.modelFace;
   terrain.wallLook = spec.wallLook;
   terrain.paintedObject = spec.paintedObject ? '1' : '';
+  terrain.storey = spec.storey;
 }
 
 /**
@@ -246,6 +247,7 @@ export function terrainSpecOf(terrain: Terrain, placement: BlockPlacement | null
     name: terrain.name,
     imageIdentifier: terrain.faceImageIdentifier('imageIdentifier'),
     altitude: terrain.altitude * gridSize + terrain.posZ,
+    storey: terrain.storey,
     showsAltitude: terrain.isAltitudeIndicate,
     height: terrain.height,
     mode: terrain.mode,
@@ -359,6 +361,7 @@ function triggerSpecOf(trigger: TableTrigger): TriggerPaintSpec {
     warpHeight: trigger.warpHeight,
     tookSay: trigger.tookSay,
     rules: trigger.rules,
+    storey: trigger.storey,
     ...(trigger.pressSwitch ? { once: false, repeat: '', press: trigger.pressSwitch.definition } : { press: '' }),
   };
 }
@@ -612,6 +615,7 @@ export class FunctionalPaintService {
       trigger.warpHeight = block.spec.warpHeight;
       trigger.tookSay = block.spec.tookSay;
       trigger.rules = block.spec.rules;
+      trigger.storey = block.spec.storey;
       if (isPressMoment(block.spec.moment)) guardPressedGround(trigger);
       trigger.initialize();
       table.appendChild(trigger);

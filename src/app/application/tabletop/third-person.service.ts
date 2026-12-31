@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
@@ -65,6 +66,7 @@ export class ThirdPersonService {
   private readonly pick = inject(TablePickService);
   private readonly ground = inject(StandingGroundService);
   private readonly motion = inject(MotionService);
+  private readonly storeys = inject(StoreyViewService);
 
   private readonly followed = signal(readLocal(STORAGE_KEYS.tableFollow) ?? '');
   private readonly orbitNow = signal<ThirdPersonOrbit>(DEFAULT_THIRD_PERSON_ORBIT);
@@ -141,6 +143,7 @@ export class ThirdPersonService {
   );
 
   constructor() {
+    effect(() => this.storeys.follows.set(this.piece()?.identifier ?? null));
     effect(() => {
       const aim = this.aim();
       untracked(() => this.glideTo(aim));

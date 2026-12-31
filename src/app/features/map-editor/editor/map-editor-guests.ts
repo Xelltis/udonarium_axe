@@ -63,7 +63,7 @@ export class MapEditorGuests {
   /** The looks over the ground of the table that the map says nothing of: once it answers for looks, those it laid are its own. */
   private readonly looksOfTable = computed<readonly TableAmbience[]>(() => {
     this.state.sceneTick();
-    const isOfMap = sceneSpeaksForLooks(this.state.current);
+    const isOfMap = sceneSpeaksForLooks(this.state.whole);
     return this.ambiences.shown().filter((look) => !isOfMap || look.name.trim().length > 0);
   });
 

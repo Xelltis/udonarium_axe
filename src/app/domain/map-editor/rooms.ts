@@ -95,7 +95,7 @@ export function aroundCell(grid: CellGrid, cell: number): number[] {
 }
 
 /** What is built at the corners of a room on hexes, which touches none of its floor there and goes on to no other wall. */
-function cornersPast(border: ReadonlySet<number>, built: BuiltCells, grid: CellGrid): number[] {
+export function cornersPast(border: ReadonlySet<number>, built: BuiltCells, grid: CellGrid): number[] {
   const past = new Set([...border].flatMap((cell) => aroundCell(grid, cell)).filter((cell) => built.has(cell)));
   return [...past].filter(
     (cell) => !border.has(cell) && aroundCell(grid, cell).every((near) => !built.has(near) || border.has(near))

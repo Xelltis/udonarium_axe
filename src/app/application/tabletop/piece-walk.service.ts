@@ -4,6 +4,7 @@ import { MoveWardenService } from '@axe/application/tabletop/move-warden.service
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -33,6 +34,7 @@ export class PieceWalkService {
   private readonly objectStore = inject(ObjectStore);
   private readonly roomRules = inject(RoomRulesService);
   private readonly vision = inject(VisionService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly moveRange = inject(MoveRangeService);
   private readonly warden = inject(MoveWardenService);
   private readonly pieceStep = inject(PieceStepService);
@@ -100,7 +102,7 @@ export class PieceWalkService {
       widthPx: table.width * table.gridSize,
       heightPx: table.height * table.gridSize,
       gridSize: table.gridSize,
-      terrains: table.terrains,
+      terrains: this.storeys.builtAround(piece, table.terrains),
       others: this.othersOf(piece, table),
       raised: this.raisedGround.surface(),
     };
@@ -120,6 +122,7 @@ export class PieceWalkService {
     for (const other of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
       if (other.identifier === piece.identifier || !other.isVisibleOnTable || !standsInPlay(other)) continue;
       if (!this.vision.isTokenVisible(other)) continue;
+      if (this.storeys.storeyOf(other) !== this.storeys.storeyOf(piece)) continue;
       others.push(pieceCentreOf(other, table.gridSize));
     }
     return others;

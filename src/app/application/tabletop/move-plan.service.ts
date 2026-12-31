@@ -115,8 +115,8 @@ export interface MovePlan {
   cornersCut: number;
   /** Where the piece may still get to, from the last settled cell. */
   reach: CellBits;
-  /** The cells it may get to beneath what hangs over them alone, as under a bridge. */
-  beneath?: CellBits | null;
+  /** The cells it may get to on each level of the board, the ground first; missing on a board of one. */
+  onLevels?: readonly CellBits[] | null;
   /** Whether the piece is being taken over what it stands on rather than around it. */
   jumping: boolean;
   /** The cells the way is settled on, for showing where it has been. */
@@ -301,7 +301,7 @@ export class MovePlanService {
       budget: terms.walk,
       cornersCut: 0,
       reach: terms.cells,
-      beneath: terms.beneath,
+      onLevels: terms.onLevels,
       waypoints: [],
       jumping: false,
       unstoppable: false,
@@ -334,7 +334,7 @@ export class MovePlanService {
       budget: terms.walk,
       cornersCut: 0,
       reach: terms.cells,
-      beneath: terms.beneath,
+      onLevels: terms.onLevels,
       waypoints: [],
       jumping: false,
       landing: null,
@@ -366,7 +366,7 @@ export class MovePlanService {
       budget: terms.walk,
       cornersCut: 0,
       reach: terms.cells,
-      beneath: terms.beneath,
+      onLevels: terms.onLevels,
       waypoints: [],
       jumping: false,
       landing: null,
@@ -406,7 +406,7 @@ export class MovePlanService {
       cell,
       this.legRoom(plan.budget - plan.spent, plan.jumping),
       stops,
-      this.optionsOn(terms, plan)
+      { ...this.optionsOn(terms, plan), endsOn: this.moveRange.levelPointedAt(plan.grid, cell) }
     );
     const { landing, nowhere } = ahead
       ? this.landingAt(plan, cell, ahead[ahead.length - 2], x, y)

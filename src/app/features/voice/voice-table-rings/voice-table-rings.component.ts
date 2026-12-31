@@ -55,7 +55,7 @@ export class VoiceTableRingsComponent {
       if (!member.character || !speaking.has(member.peerId)) continue;
       this.objectChange.versionOf(member.character)();
       const piece = this.objectStore.get(member.character);
-      if (!(piece instanceof GameCharacter) || !piece.isVisibleOnTable || !this.vision.isTokenVisible(piece)) continue;
+      if (!(piece instanceof GameCharacter) || !piece.isVisibleOnTable || !this.vision.isTokenInView(piece)) continue;
       if (rings.some((ring) => ring.identifier === piece.identifier)) continue;
       const size = Math.max(piece.size, 0.5) * gridSize * RING_REACH;
       rings.push({ identifier: piece.identifier, ...this.place.standingCentreOf(piece), size });

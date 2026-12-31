@@ -2961,6 +2961,7 @@
           "copy": "复制所选物件",
           "group": "将所选物件编组·解组",
           "pickAll": "选择所有已放置的物件",
+          "storey": "移到上一层或下一层",
           "glide": "未选中任何物体时，按住即可移动视野（Shift加速）"
         },
         "cutInEditor": {
@@ -6779,7 +6780,10 @@
         "face_timber": "木板",
         "face_concrete": "混凝土",
         "face_ice": "冰",
-        "face_plating": "钢板"
+        "face_plating": "钢板",
+        "toStorey": "直到{{n}}楼",
+        "howOver_stairs": "朝拖动的方向放置通往上一层的楼梯，楼梯口的地板会自动打开",
+        "howOver_bridge": "从地板边缘拖到对面的地板或悬崖，即可在两者之间架桥"
       },
       "function": {
         "title": "陷阱·通行",
@@ -7712,6 +7716,8 @@
         "deed_bridge": "架桥",
         "deed_levelOff": "去除台阶",
         "deed_freely": "不对齐格子拖动",
+        "move_pageKeys": "PageUp·PageDown",
+        "deed_storey": "切换楼层",
         "move_shiftRightDrag": "Shift＋右键拖动",
         "deed_goOver": "水平移动",
         "long_shiftRightDrag": "在3D中沿地板水平移动"
@@ -7799,6 +7805,17 @@
         "failed": "无法读取模型，未能放置，请重试",
         "notAllowed": "在此房间中只有GM可以放置地形",
         "hintOnPhone": "选好后会回到桌面，再点按要放的位置"
+      },
+      "storeys": {
+        "title": "楼层",
+        "add": "添加楼层",
+        "name": "{{n}}楼",
+        "rise": "高度",
+        "riseHow": "从下层地板到本层地板的高度（格）",
+        "remove": "删除{{n}}楼",
+        "copy": "以下层的外墙和地板开始",
+        "bare": "从空楼层开始",
+        "floor": "{{n}}楼地板"
       },
       "pad": {
         "turnLeft": "向左转",
@@ -17801,6 +17818,12 @@
       "is": "这是长期房间，最后一人离开后保留{{days}}天。",
       "notices": "通知设置",
       "full": "长期房间的数量已达上限。仍可创建普通房间。"
+    },
+    "storeyView": {
+      "title": "查看楼层",
+      "auto": "自动",
+      "autoHint": "显示到所选棋子所在的楼层；未选择时以自己的棋子为准，两者都没有则显示到最上层。只影响自己的画面",
+      "storeyHint": "显示到这一层。只影响自己的画面"
     }
   },
   "app": {

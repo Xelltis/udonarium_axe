@@ -53,7 +53,7 @@ describe('LightSlotsService', () => {
   beforeEach(() => {
     scene.set(null);
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, { provide: VisionService, useValue: { scene } }],
+      providers: [...TEST_PROVIDERS, { provide: VisionService, useValue: { sceneFromAbove: scene } }],
     });
   });
 

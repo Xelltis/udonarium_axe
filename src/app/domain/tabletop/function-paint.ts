@@ -129,6 +129,8 @@ export interface TerrainPaintSpec {
   /** The picture the piece itself is known by, which is not one of its faces. */
   imageIdentifier: string;
   altitude: number;
+  /** Which storey of its map it is of, as `Terrain.storey` tells it; empty where it is of the ground, or of no map of storeys. */
+  storey: string;
   showsAltitude: boolean;
   /** How tall it stands, in cells. Nought is a floor with no wall over it. */
   height: number;
@@ -316,6 +318,8 @@ export interface TriggerPaintSpec {
    * pressed rather than walked on. Empty for every other moment.
    */
   press: string;
+  /** Which storey of its map it lies on, as `Terrain.storey` tells it; empty where it is of the ground, or of no map of storeys. */
+  storey: string;
 }
 
 /**
@@ -434,6 +438,7 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     name: '',
     imageIdentifier: '',
     altitude: 0,
+    storey: '',
     showsAltitude: false,
     height: 1,
     mode: 3,
@@ -538,6 +543,7 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     tookSay: '',
     rules: '',
     press: '',
+    storey: '',
   },
   ambience: {
     kind: DEFAULT_LOOK,
@@ -707,6 +713,7 @@ function sanitizeTerrain(value: unknown): TerrainPaintSpec {
     name: textIn(terrain, 'name', fallback.name),
     imageIdentifier: textIn(terrain, 'imageIdentifier', fallback.imageIdentifier),
     altitude: countIn(terrain, 'altitude', fallback.altitude, -999, 999),
+    storey: textIn(terrain, 'storey', fallback.storey),
     showsAltitude: flagIn(terrain, 'showsAltitude', fallback.showsAltitude),
     height: countIn(terrain, 'height', fallback.height, 0, 99),
     mode: countIn(terrain, 'mode', fallback.mode, 0, 3),
@@ -815,6 +822,7 @@ function sanitizeTrigger(value: unknown): TriggerPaintSpec {
     warpHeight: writeCarryHeight(readCarryHeight(textIn(trigger, 'warpHeight', fallback.warpHeight))),
     tookSay: textIn(trigger, 'tookSay', fallback.tookSay),
     rules: encodeTriggerRules(parseTriggerRules(textIn(trigger, 'rules', fallback.rules))),
+    storey: textIn(trigger, 'storey', fallback.storey),
     ...pressFields(trigger, fallback),
   };
 }

@@ -7,12 +7,13 @@ import {
 } from '@axe/domain/tabletop/function-paint';
 import { blockOrigin } from '@axe/domain/tabletop/map-grid';
 import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
+import { storeyFloorOf, type StoreyFloorSize, storeyOf, storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
 
 /**
  * What a thing set down on a map is, apart from where it stands: everything a block of the table is,
  * its height, its model and what it does to a piece among them.
  */
-export type ThingLook = Omit<TerrainPaintSpec, 'placement' | 'altitude'>;
+export type ThingLook = Omit<TerrainPaintSpec, 'placement' | 'altitude' | 'storey'>;
 
 /**
  * One thing set down on a map, picked and moved by itself: a tree, a table, a stretch of wall.
@@ -41,6 +42,14 @@ export interface SceneThing {
   readonly pinned?: true;
   /** Whether it came as its room was fitted out, and goes again as the room is fitted out anew. */
   readonly fitting?: true;
+  /** Whether it is a step of a stair, which the floor over it is left open for. */
+  readonly step?: true;
+  /**
+   * Which storey it is of, for one told as the table holds it (see `stoodOnTable`); a thing kept by a storey says none.
+   */
+  readonly storey?: number;
+  /** The size of the map it is a piece of the floor of a storey of, which the table alone holds as a thing. */
+  readonly slab?: StoreyFloorSize;
 }
 
 /** A thing as it was when it was last read from the table or laid on it, and the block it is there. */
@@ -89,14 +98,21 @@ function likenessOf({ col, row, width, height, surface, spec }: TerrainBlock): s
 /** Whether two things would be the same block of the table, whatever each is grouped with. */
 function sameOnTable(a: SceneThing, b: SceneThing): boolean {
   if (a === b) return true;
-  const told = ({ x, y, width, depth, turn, lift, surface, look }: SceneThing) =>
-    written([x, y, width, depth, turn, lift, surface ?? '', look]);
+  const told = ({ x, y, width, depth, turn, lift, surface, storey, slab, look }: SceneThing) =>
+    written([x, y, width, depth, turn, lift, surface ?? '', storey ?? 0, slab ?? null, look]);
   return told(a) === told(b);
+}
+
+/** Whether the table has a thing as it is now, by which block it was last laid as. */
+export function isAsLaid(thing: SceneThing, laid: LaidThings | undefined): boolean {
+  const was = laid?.[thing.id];
+  return was !== undefined && sameOnTable(was.as, thing);
 }
 
 /** The thing a block of the table is read as. */
 export function thingOfBlock(block: TerrainBlock, grid: CellGrid, id: string): SceneThing {
-  const { placement, altitude, ...look } = block.spec;
+  const { placement, altitude, storey: _storey, ...look } = block.spec;
+  const slab = storeyFloorOf(block.spec);
   const corner = placement ?? blockOrigin({ x: block.col, y: block.row, w: block.width, h: block.height }, grid);
   const width = placement ? placement.width : block.width;
   const depth = placement ? placement.depth : block.height;
@@ -109,6 +125,8 @@ export function thingOfBlock(block: TerrainBlock, grid: CellGrid, id: string): S
     turn: placement?.rotate ?? 0,
     lift: altitude / grid.sizePx,
     look,
+    ...(storeyOf(block.spec) > 1 ? { storey: storeyOf(block.spec) } : {}),
+    ...(slab ? { slab } : {}),
     ...(block.surface ? { surface: block.surface } : {}),
   };
 }
@@ -135,6 +153,7 @@ export function blockOfThing(
       ...thing.look,
       model: modelOf(thing.look.model),
       altitude: trued(thing.lift * grid.sizePx),
+      storey: storeyTold(thing.storey ?? 1, thing.slab),
       placement: stood.placement,
     },
     ...(thing.surface ? { surface: thing.surface } : {}),
@@ -275,8 +294,13 @@ export function laidFoundAgain(laid: LaidThings, blocks: readonly TerrainBlock[]
 }
 
 /** What a thing has in the map alone, which no block of the table tells of. */
-function ownOf({ group, pinned, fitting }: SceneThing): Pick<SceneThing, 'group' | 'pinned' | 'fitting'> {
-  return { ...(group ? { group } : {}), ...(pinned ? { pinned } : {}), ...(fitting ? { fitting } : {}) };
+function ownOf({ group, pinned, fitting, step }: SceneThing): Partial<SceneThing> {
+  return {
+    ...(group ? { group } : {}),
+    ...(pinned ? { pinned } : {}),
+    ...(fitting ? { fitting } : {}),
+    ...(step ? { step } : {}),
+  };
 }
 
 /**
@@ -343,6 +367,7 @@ export function sanitizeThing(value: unknown): SceneThing | null {
   const {
     placement: _placement,
     altitude: _altitude,
+    storey: _storey,
     ...look
   } = sanitizeFunctionSpec({ terrain: held['look'] }).terrain;
   return {
@@ -358,7 +383,16 @@ export function sanitizeThing(value: unknown): SceneThing | null {
     ...(typeof held['group'] === 'string' && held['group'] ? { group: held['group'] } : {}),
     ...(held['pinned'] === true ? { pinned: true } : {}),
     ...(held['fitting'] === true ? { fitting: true } : {}),
+    ...(held['step'] === true ? { step: true } : {}),
+    ...(typeof held['storey'] === 'number' && held['storey'] > 1 ? { storey: Math.floor(held['storey']) } : {}),
+    ...slabIn(held['slab']),
   };
+}
+
+/** Reads which map's floor a thing is a piece of; nothing for a thing that is none. */
+function slabIn(value: unknown): Pick<SceneThing, 'slab'> {
+  const { cols, rows } = record(value) ?? {};
+  return typeof cols === 'number' && typeof rows === 'number' ? { slab: { cols, rows } } : {};
 }
 
 /** Reads the things of a saved map, leaving out what is none and any whose id is taken already. */

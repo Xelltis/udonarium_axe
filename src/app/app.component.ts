@@ -37,6 +37,7 @@ import { MovePlannerService } from '@axe/application/tabletop/move-planner.servi
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
@@ -129,6 +130,7 @@ import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-
 import { ProgressClockWidgetComponent } from '@axe/features/widgets/progress-clock/progress-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
 import { SeatViewWidgetComponent } from '@axe/features/widgets/seat-view/seat-view-widget.component';
+import { StoreyViewWidgetComponent } from '@axe/features/widgets/storey-view/storey-view-widget.component';
 import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
 import { YokiDoorComponent } from '@axe/features/yoki/yoki-door/yoki-door.component';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
@@ -163,6 +165,7 @@ import { version as APP_VERSION } from '@pkg';
     StageBandComponent,
     CompassComponent,
     SeatViewWidgetComponent,
+    StoreyViewWidgetComponent,
     TurnBarComponent,
     VoteWidgetComponent,
     HotbarBarComponent,
@@ -311,6 +314,7 @@ export class AppComponent {
     () => this.panelDrag.carrying() !== null || this.panelDrag.dockAim() !== null || this.dock.docked()
   );
   protected readonly firstPerson = inject(FirstPersonService);
+  protected readonly storeys = inject(StoreyViewService);
   protected readonly thirdPerson = inject(ThirdPersonService);
 
   protected readonly isTableSplit = computed(() => this.mobile.isActive() && !this.visualNovel.active());

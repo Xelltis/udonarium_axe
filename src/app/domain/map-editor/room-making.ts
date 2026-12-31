@@ -48,7 +48,7 @@ const DOOR_THICK = 0.25;
 const ARCH_FOOT = 1.1;
 const LEAST_ARCH = 0.5;
 
-const { placement: _placement, altitude: _altitude, ...PLAIN } = DEFAULT_FUNCTION_SPEC.terrain;
+const { placement: _placement, altitude: _altitude, storey: _storey, ...PLAIN } = DEFAULT_FUNCTION_SPEC.terrain;
 
 /** What a plain stretch of wall of a style is. */
 export function wallOfStyle(style: RoomStyle, builder: Builder, height = style.height): ThingLook {

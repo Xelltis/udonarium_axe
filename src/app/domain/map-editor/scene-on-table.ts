@@ -1,5 +1,8 @@
 import type { MapScene } from '@axe/domain/map-editor/scene';
 import { thingsWaiting } from '@axe/domain/map-editor/scene-things';
+import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
+import { storeyOfSlab, thingsOfStoreys } from '@axe/domain/map-editor/storey-things';
+import { storeysLaid, triggersOver } from '@axe/domain/map-editor/storeys';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 
 /** What of a map a table has, as it was read from the table or last laid on it, but for the things standing there. */
@@ -8,6 +11,8 @@ export interface SceneOnTable {
   readonly floor: string;
   /** Each layer painted for what it does or raising the ground, told in full, by its id. */
   readonly painted: Readonly<Record<string, string>>;
+  /** The floor of each storey over the ground, told in full with how high and in which pieces it is laid, by the number of it. */
+  readonly storeys?: Readonly<Record<string, string>>;
 }
 
 /** What the table has of a map begun anew or opened from a file. */
@@ -20,9 +25,9 @@ export function floorOf({ cols, rows, cellPx, gridType, background, layers }: Ma
 }
 
 /** The layers of a map that do something on the table, told in full by id: neither what one is called nor whether it is shown is any of it. */
-export function paintedOf({ layers }: MapScene): Record<string, string> {
+export function paintedOf(scene: MapScene): Record<string, string> {
   const painted: Record<string, string> = {};
-  for (const layer of layers) {
+  for (const layer of [...scene.layers, ...triggersOver(scene)]) {
     if (layer.kind === 'function') {
       const cells = Object.keys(layer.cells);
       if (cells.length > 0) painted[layer.id] = JSON.stringify([layer.role, layer.spec, cells.sort()]);
@@ -34,9 +39,28 @@ export function paintedOf({ layers }: MapScene): Record<string, string> {
   return painted;
 }
 
+/** The floors of the storeys over the ground, each told in full with how high and in which pieces it is laid, by the number of it. */
+export function upperFloorsOf(scene: MapScene, ground = sceneGroundOf(scene)): Record<string, string> {
+  if (!scene.upper) return {};
+  const told = storeysLaid(scene, ground)
+    .slice(1)
+    .filter(({ slabs }) => slabs.length > 0);
+  return Object.fromEntries(
+    told.map(({ storey, scene: own, floorAt, slabs }) => [storey, JSON.stringify([floorOf(own), floorAt, slabs])])
+  );
+}
+
+/** Whether two floors of storeys told by {@link upperFloorsOf} are painted alike, however high and in whichever pieces each is laid. */
+export function arePaintedAlike(one: string | undefined, other: string | undefined): boolean {
+  const paintOf = (told: string) => (JSON.parse(told) as unknown[])[0];
+  return one !== undefined && other !== undefined && paintOf(one) === paintOf(other);
+}
+
 /** What a table has of a map once all of it is laid there. */
 export function allOnTable(scene: MapScene): SceneOnTable {
-  return { floor: floorOf(scene), painted: paintedOf(scene) };
+  const storeys = upperFloorsOf(scene);
+  const told = { floor: floorOf(scene), painted: paintedOf(scene) };
+  return Object.keys(storeys).length > 0 ? { ...told, storeys } : told;
 }
 
 /**
@@ -45,15 +69,25 @@ export function allOnTable(scene: MapScene): SceneOnTable {
  */
 export function changesWaiting(
   scene: MapScene,
-  { floor, painted }: SceneOnTable,
+  { floor, painted, storeys = {} }: SceneOnTable,
   stands: (identifier: string) => boolean
 ): number {
   const grid = cellGridOf(scene.cols, scene.rows, scene.cellPx, scene.gridType);
   const now = paintedOf(scene);
   const layers = [...new Set([...Object.keys(now), ...Object.keys(painted)])].filter((id) => now[id] !== painted[id]);
+  const ground = sceneGroundOf(scene);
+  const floors = upperFloorsOf(scene, ground);
+  // The pieces of a floor are counted with the floor of their storey.
+  const slabs = Object.entries(scene.laid ?? {}).filter(([id]) => storeyOfSlab(id) !== null);
+  const laid = Object.fromEntries(Object.entries(scene.laid ?? {}).filter(([id]) => storeyOfSlab(id) === null));
+  const broken = new Set(slabs.filter(([, was]) => !stands(was.identifier)).map(([id]) => `${storeyOfSlab(id)}`));
+  const relaid = [...new Set([...Object.keys(floors), ...Object.keys(storeys)])].filter(
+    (storey) => floors[storey] !== storeys[storey] || broken.has(storey)
+  );
   return (
-    thingsWaiting(scene.things ?? [], scene.laid ?? {}, grid, stands) +
+    thingsWaiting(thingsOfStoreys(scene, ground), laid, grid, stands) +
     layers.length +
+    relaid.length +
     (floorOf(scene) === floor ? 0 : 1)
   );
 }
@@ -64,19 +98,30 @@ export function changesWaiting(
  */
 export function onTableReadBack(was: SceneOnTable, putBy: MapScene, read: MapScene): SceneOnTable {
   const [before, now] = [paintedOf(putBy), paintedOf(read)];
-  const painted = Object.entries(was.painted).map(([id, told]) => [id, before[id] === told ? (now[id] ?? told) : told]);
   return {
     floor: floorOf(putBy) === was.floor ? floorOf(read) : was.floor,
-    painted: Object.fromEntries(painted) as Record<string, string>,
+    painted: readAgain(was.painted, before, now),
+    ...(was.storeys ? { storeys: readAgain(was.storeys, upperFloorsOf(putBy), upperFloorsOf(read)) } : {}),
   };
+}
+
+/** What a table has of each part of a map, told as the part reads now where the table had it as it was put by. */
+function readAgain(
+  was: Readonly<Record<string, string>>,
+  before: Readonly<Record<string, string>>,
+  now: Readonly<Record<string, string>>
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(was).map(([id, told]) => [id, before[id] === told ? (now[id] ?? told) : told])
+  );
 }
 
 /** Reads what {@link SceneOnTable} was written as; what is none tells of a table that has nothing of the map. */
 export function readSceneOnTable(written: string): SceneOnTable {
   try {
-    const { floor, painted } = JSON.parse(written) as Partial<SceneOnTable>;
+    const { floor, painted, storeys } = JSON.parse(written) as Partial<SceneOnTable>;
     if (typeof floor !== 'string' || typeof painted !== 'object' || painted === null) return NOTHING_ON_TABLE;
-    return { floor, painted };
+    return { floor, painted, ...(typeof storeys === 'object' && storeys !== null ? { storeys } : {}) };
   } catch {
     return NOTHING_ON_TABLE;
   }

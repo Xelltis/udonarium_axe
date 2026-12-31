@@ -38,6 +38,7 @@ export type DrawnBlock = Readonly<
     | 'modelWalk'
     | 'posZ'
     | 'rotate'
+    | 'storey'
     | 'tileCellsHigh'
     | 'tileCellsWide'
     | 'wallLook'
@@ -64,6 +65,7 @@ export function drawnBlockOf(block: TerrainBlock, identifier: string, grid: Cell
     altitude: grid.sizePx > 0 ? spec.altitude / grid.sizePx : 0,
     posZ: 0,
     rotate: placed ? placed.rotate : 0,
+    storey: spec.storey,
     hasWall: (spec.mode & TerrainViewState.WALL) !== 0,
     hasFloor: (spec.mode & TerrainViewState.FLOOR) !== 0,
     hasFaceImage: hasTerrainFaceImage(faceImageIdentifier),

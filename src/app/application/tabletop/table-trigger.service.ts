@@ -1,10 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { groundInSight } from '@axe/domain/tabletop/ground-in-sight';
+import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
 
@@ -23,6 +25,7 @@ export class TableTriggerService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly vision = inject(VisionService);
+  private readonly storeys = inject(StoreyViewService);
 
   /** Every piece of trigger ground on the table, whether or not this seat may see it. */
   all(): TableTrigger[] {
@@ -36,7 +39,7 @@ export class TableTriggerService {
   }
 
   /**
-   * The ones to draw: everything for the master, and whatever the rest have been shown.
+   * The ones to draw of the storeys this seat is shown: everything for the master, and whatever the rest have been shown.
    *
    * Pressed ground the master has put away is the master's alone to see again, and ground laid wholly
    * where the fog still lies over ground nobody has walked to is not shown however it was painted, as
@@ -44,7 +47,7 @@ export class TableTriggerService {
    */
   shown(): TableTrigger[] {
     this.objectChange.trackMyCursor();
-    const all = this.all();
+    const all = this.all().filter((trigger) => storeyOf(trigger) <= this.storeys.shown());
     if (this.rolePermission.canSeeHidden()) return all;
     const table = this.tableSelecter.viewTable;
     const grid =

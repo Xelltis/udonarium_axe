@@ -252,7 +252,7 @@ export class TableEffectOverlayComponent {
       const character = this.objectStore.get<GameCharacter>(identifier);
       if (!(character instanceof GameCharacter)) continue;
       this.objectChange.versionOf(identifier)();
-      if (!this.visionService.isTokenVisible(character)) hidden.add(identifier);
+      if (!this.visionService.isTokenInView(character)) hidden.add(identifier);
     }
     return hidden;
   }

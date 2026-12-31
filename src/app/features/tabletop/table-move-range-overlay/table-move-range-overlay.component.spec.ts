@@ -1,5 +1,6 @@
 import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -21,6 +22,7 @@ import {
   TableMoveRangeOverlayComponent,
 } from '@axe/features/tabletop/table-move-range-overlay/table-move-range-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 import { Z_OFFSET_RANGE_PX } from '@axe/ui/tabletop/z-offset';
 
 describe('TableMoveRangeOverlayComponent', () => {
@@ -387,6 +389,27 @@ describe('TableMoveRangeOverlayComponent', () => {
         `translateZ(${50 + Z_OFFSET_RANGE_PX}px)`,
       ]);
       for (const canvas of drawn) expect(painted.get(canvas)?.filled).toContain(MOVE_RANGE_FILL);
+    });
+
+    it('lays what is come to on the floor of a storey level over the board, apart from what is under it', async () => {
+      const table = tableOf();
+      layUpperFloor(table, { col: 0, row: 0, width: 3, height: 3 });
+      const [under, over] = [cellsAt(cellIndexOf(grid, 4, 4)), cellsAt(cellIndexOf(grid, 1, 1))];
+      const cells = under.copy();
+      cells.or(over);
+      carry({ characterIdentifier: 'piece', grid, cells, held: null, showsReach: true, onLevels: [under, over] });
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const laid = TestBed.inject(FloorCanvasesService).all();
+      expect(laid.map(({ heightPx, isLevel }) => [heightPx, isLevel ?? false])).toEqual([
+        [Z_OFFSET_RANGE_PX, false],
+        [100 + Z_OFFSET_RANGE_PX, true],
+      ]);
+      const [floor, upstairs] = canvases();
+      for (const canvas of [floor, upstairs]) expect(painted.get(canvas)?.filled).toContain(MOVE_RANGE_FILL);
     });
 
     it('keeps to the table where nothing of the reach is up on the blocks', async () => {

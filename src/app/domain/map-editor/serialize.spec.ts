@@ -1,6 +1,7 @@
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/map-editor/function-layer';
 import {
   CellLayer,
+  createLayer,
   createScene,
   FunctionLayer,
   ImageLayer,
@@ -9,6 +10,7 @@ import {
   ShapeLayer,
 } from '@axe/domain/map-editor/scene';
 import { deserializeScene, isMapScene, serializeScene } from '@axe/domain/map-editor/serialize';
+import { addStorey, STOREY_CELLS } from '@axe/domain/map-editor/storeys';
 import { GridType } from '@axe/domain/tabletop/game-table';
 
 function makeScene(): MapScene {
@@ -684,5 +686,43 @@ describe('the cells painted for what they do', () => {
     const layer = deserializeScene(json)?.layers[0] as FunctionLayer;
 
     expect(Object.keys(layer.cells)).toEqual(['4,5']);
+  });
+});
+
+describe('the storeys of a map written down', () => {
+  function tall(): MapScene {
+    const scene = makeScene();
+    addStorey(scene);
+    addStorey(scene);
+    const trap = createLayer('function', 'trap') as FunctionLayer;
+    trap.role = 'trigger';
+    trap.cells = { '1,1': true };
+    scene.upper![0].layers.push(trap);
+    return scene;
+  }
+
+  it('reads each back on the cells of the map, as high as it was and with all that is on it', () => {
+    const scene = tall();
+    const read = deserializeScene(serializeScene(scene))!;
+
+    expect(read.upper!.map(({ floorAt }) => floorAt)).toEqual(scene.upper!.map(({ floorAt }) => floorAt));
+    expect(read.upper![0]).toMatchObject({ cols: scene.cols, rows: scene.rows, cellPx: scene.cellPx });
+    expect((read.upper![0].layers[0] as FunctionLayer).cells).toEqual({ '1,1': true });
+  });
+
+  it('tells nothing of storeys of a map of one', () => {
+    expect(deserializeScene(serializeScene(makeScene()))).not.toHaveProperty('upper');
+  });
+
+  it('puts what was written badly in order: each over the one under it, on the same cells, and what is none left out', () => {
+    const scene = tall() as unknown as { upper: unknown[] };
+    const [second, third] = scene.upper as Record<string, unknown>[];
+    scene.upper = [{ ...second, floorAt: -4, cols: 3, upper: [third] }, null, 'loft', { ...third, floorAt: 'high' }];
+    const read = deserializeScene(JSON.stringify(scene))!;
+
+    const { least } = STOREY_CELLS;
+    expect(read.upper!.map(({ floorAt }) => floorAt)).toEqual([least, 2 * least]);
+    expect(read.upper![0].cols).toBe(read.cols);
+    expect(read.upper![0]).not.toHaveProperty('upper');
   });
 });

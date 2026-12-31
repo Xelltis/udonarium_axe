@@ -51,10 +51,12 @@ import { removeText, updateText } from '@axe/domain/map-editor/scene-ops';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { regularPolygonPoints, starPoints } from '@axe/domain/map-editor/shape-points';
 import { LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS } from '@axe/domain/map-editor/soft-paint';
+import { SLAB_COLOUR } from '@axe/domain/map-editor/storeys';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { thingAlong } from '@axe/domain/map-editor/thing-ray';
 import { cellCenterOf, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import type { GroundPoint } from '@axe/domain/tabletop/ground/ground-along';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import { MapEditorDraftsService } from '@axe/features/map-editor/editor/map-editor-drafts.service';
@@ -87,6 +89,8 @@ import {
 } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorStepToolComponent } from '@axe/features/map-editor/editor/map-editor-step-tool.component';
 import { MapEditorSteps } from '@axe/features/map-editor/editor/map-editor-steps';
+import { MapEditorStoreyPickerComponent } from '@axe/features/map-editor/editor/map-editor-storey-picker.component';
+import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
 import {
   MapEditorTextBoxComponent,
   MapEditorTextBoxEdit,
@@ -102,6 +106,7 @@ import {
   type View3dLight,
 } from '@axe/features/map-editor/editor/map-editor-view-3d.component';
 import { MapEditorViewPadComponent } from '@axe/features/map-editor/editor/map-editor-view-pad.component';
+import { FloorPainter } from '@axe/infrastructure/map-editor/floor-painter';
 import { renderDarkness, renderPatches, renderPieces } from '@axe/infrastructure/map-editor/render-guests';
 import { renderLooks } from '@axe/infrastructure/map-editor/render-looks';
 import {
@@ -112,6 +117,7 @@ import {
 } from '@axe/infrastructure/map-editor/render-overlay';
 import { renderRoomMarks, type RoomMarks } from '@axe/infrastructure/map-editor/render-rooms';
 import { renderScene } from '@axe/infrastructure/map-editor/render-scene';
+import { drawStoreyFloor, veilUnder } from '@axe/infrastructure/map-editor/render-storeys';
 import { renderThingMarks, renderThings } from '@axe/infrastructure/map-editor/render-things';
 import type { Table3dFloorCanvas, Table3dLightMap } from '@axe/infrastructure/table-3d/table-3d-port';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
@@ -181,6 +187,10 @@ const CARRIED_PX = 6;
 /** How large the longer side of what is laid over the floor in three dimensions is at most, in pixels, and how far over it it lies. */
 const LONGEST_OVER_PX = 2048;
 const OVER_FLOOR_PX = 0.6;
+/** How much higher than the floor of a storey, which stands over the tops of the walls under it, what is laid over it is, in cells. */
+const OVER_SLAB = 0.03;
+/** How long the map is left alone after a change before its layers are drawn small, in milliseconds. */
+const REST_MS = 250;
 /** How large the longer side of the darkness laid over the map is at most, in pixels: it is soft all over. */
 const LONGEST_DARKNESS_PX = 1024;
 /** Where a pointer over the sky is taken to be: off the map, where no tool has anything to do. */
@@ -291,6 +301,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorGuests,
     MapEditorScene3d,
     MapEditorSteps,
+    MapEditorStoreys,
     ModelPreviews,
   ],
   imports: [
@@ -307,6 +318,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorShelfComponent,
     MapEditorLookToolComponent,
     MapEditorStepToolComponent,
+    MapEditorStoreyPickerComponent,
     MapEditorViewPadComponent,
     MapEditorRoomBarComponent,
     MapEditorRoomCardComponent,
@@ -325,6 +337,7 @@ export class MapEditorPanelComponent {
   protected readonly rooms = inject(MapEditorRooms);
   protected readonly looks = inject(MapEditorLooks);
   protected readonly steps = inject(MapEditorSteps);
+  protected readonly storeys = inject(MapEditorStoreys);
   private readonly files = inject(MapEditorFilesService);
   protected readonly scene3d = inject(MapEditorScene3d);
   protected readonly drafts = inject(MapEditorDraftsService);
@@ -487,7 +500,7 @@ export class MapEditorPanelComponent {
   ];
 
   /** The tools as they stand on the rail, those of one kind of work together under one name. */
-  protected readonly toolGroups: readonly ToolGroup[] = [
+  private readonly allGroups: readonly ToolGroup[] = [
     { id: 'place', icon: 'chair', labelKey: 'feature.mapEditor.tools.select', tools: ['select'] },
     {
       id: 'building',
@@ -517,11 +530,17 @@ export class MapEditorPanelComponent {
     },
     { id: 'settings', icon: 'settings', labelKey: 'feature.mapEditor.tools.settings', tools: ['settings'] },
   ];
+  /** The groups there is anything to do with on the storey in hand, each with the tools of it there is. */
+  protected readonly toolGroups = computed<readonly ToolGroup[]>(() =>
+    this.allGroups
+      .map((group) => ({ ...group, tools: group.tools.filter((tool) => this.state.mayUse(tool)) }))
+      .filter(({ tools }) => tools.length > 0)
+  );
   /** The tool of each group last in hand, which the group's own button takes up again. */
   private readonly lastOfGroup = new Map<string, EditorTool>();
 
   protected readonly groupInHand = computed<ToolGroup>(
-    () => this.toolGroups.find(({ tools }) => tools.includes(this.state.tool())) ?? this.toolGroups[0]
+    () => this.toolGroups().find(({ tools }) => tools.includes(this.state.tool())) ?? this.toolGroups()[0]
   );
 
   /** The tools of the group in hand to choose among; none for a group of one, or whose own settings choose. */
@@ -539,7 +558,8 @@ export class MapEditorPanelComponent {
   protected readonly fileMenuOpen = signal(false);
 
   protected takeUpGroup({ id, tools }: ToolGroup): void {
-    this.setTool(this.lastOfGroup.get(id) ?? tools[0]);
+    const last = this.lastOfGroup.get(id);
+    this.setTool(last && tools.includes(last) ? last : tools[0]);
   }
 
   protected toolKeysOf({ tools }: ToolGroup): string {
@@ -658,16 +678,21 @@ export class MapEditorPanelComponent {
     return { cols: s.cols, rows: s.rows, cellPx: s.cellPx };
   });
 
+  /** The layers as small pictures, made afresh once the map has been left alone for a moment. */
   protected readonly layerThumbnails = computed<Map<string, string>>(() => {
-    this.state.sceneTick();
+    this.rested();
     this.images.tick();
-    const map = new Map<string, string>();
-    for (const layer of this.state.layersTopFirst()) {
-      const url = this.renderLayerThumb(layer);
-      if (url) map.set(layer.id, url);
-    }
-    return map;
+    return untracked(() => {
+      const map = new Map<string, string>();
+      for (const layer of this.state.layersTopFirst()) {
+        const url = this.renderLayerThumb(layer);
+        if (url) map.set(layer.id, url);
+      }
+      return map;
+    });
   });
+  /** How often the map came to rest after it was changed. */
+  private readonly rested = signal(0);
 
   protected readonly canvasCursor = computed(() => {
     if (this.spacePan()) return this.panning() ? 'grabbing' : 'grab';
@@ -687,6 +712,11 @@ export class MapEditorPanelComponent {
   constructor() {
     askPanelNarrowBelow(() => SIDE_BY_SIDE_FROM_PX);
     this.destroyRef.onDestroy(() => this.glide.stop());
+    effect((onCleanup) => {
+      this.state.sceneTick();
+      const resting = setTimeout(() => this.rested.update((times) => times + 1), REST_MS);
+      onCleanup(() => clearTimeout(resting));
+    });
     inject(ShortcutScopeService).hold('mapEditor', this.destroyRef);
     this.state.layerNameOf = (kind, role) => {
       if (role === 'ambience') return this.t(`feature.ambience.kind.${this.looks.kind()}`);
@@ -854,6 +884,18 @@ export class MapEditorPanelComponent {
     perfCounters.bump(PERF_MAP_EDITOR_DRAW);
     const helpers = this.images.helpersFor(ctx);
     const options = { hideTextId: this.editingText()?.itemId ?? undefined, drawFunctionLayers: true };
+    const { storey, floor } = this.storeys.inHand();
+    if (storey > 1) {
+      this.drawUnder(ctx, storey);
+      const painted = { ...scene, background: SLAB_COLOUR, layers: scene.layers.filter(isNoLook) };
+      drawStoreyFloor(ctx, scene, floor, this.rooms.grid(), () => renderScene(ctx, painted, helpers, options));
+      this.drawOnTable(ctx, () => {
+        this.drawThings(ctx);
+        renderRoomMarks(ctx, this.roomMarks(), this.rooms.grid());
+      });
+      this.drawOverlay(ctx);
+      return;
+    }
     renderScene(ctx, { ...scene, layers: scene.layers.filter(isNoLook) }, helpers, options);
     const guests = this.guests.fromAbove();
     this.drawOnTable(ctx, () => {
@@ -866,6 +908,21 @@ export class MapEditorPanelComponent {
       renderRoomMarks(ctx, this.roomMarks(), this.rooms.grid());
     });
     this.drawOverlay(ctx);
+  }
+
+  /** Draws the storeys under one, each as it is seen from above, and all of it dark, for the one over it to stand out. */
+  private drawUnder(ctx: CanvasRenderingContext2D, storey: number): void {
+    const helpers = this.images.helpersFor(ctx);
+    for (const { storey: at, scene, floor } of this.storeys.laid().slice(0, storey - 1)) {
+      const painted = { ...scene, layers: scene.layers.filter(isNoLook) };
+      const draw = (background: string) =>
+        renderScene(ctx, { ...painted, background }, helpers, { drawFunctionLayers: at === 1 });
+      if (at === 1) draw(scene.background);
+      else drawStoreyFloor(ctx, scene, floor, this.rooms.grid(), () => draw(SLAB_COLOUR));
+      const things = scene.things ?? [];
+      this.drawOnTable(ctx, () => renderThings(ctx, things, scene.cellPx, this.images.thingPictures, scene.gridType));
+    }
+    veilUnder(ctx, this.state.whole);
   }
 
   /**
@@ -885,23 +942,50 @@ export class MapEditorPanelComponent {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-    const shown = this.scene3d.isFloorShown();
+    const { storey, floor, floorAt } = this.storeys.inHand();
     // What is laid over the ground is seen there as it is, and needs nothing to stand for it.
-    const layers = scene.layers.filter((layer) => isNoLook(layer) && (!shown || layer.kind === 'function'));
-    const background = shown ? 'transparent' : this.scene3d.boardColour();
-    renderScene(ctx, { ...scene, layers, background }, this.images.helpersFor(ctx), { drawFunctionLayers: true });
+    const layers = scene.layers.filter(isNoLook);
+    const painted = this.scene3d.isFloorShown() ? null : this.floorPainted(scene, layers);
+    const paint = () => {
+      const workings = {
+        ...scene,
+        layers: layers.filter((layer) => layer.kind === 'function'),
+        background: 'transparent',
+      };
+      ctx.clearRect(0, 0, w, h);
+      if (painted) ctx.drawImage(painted, 0, 0, w, h);
+      renderScene(ctx, workings, this.images.helpersFor(ctx), { drawFunctionLayers: true, over: true });
+    };
+    // Of a storey over the ground only its own floor is ruled, and nothing past the edge of it.
+    if (storey > 1) drawStoreyFloor(ctx, scene, floor, this.rooms.grid(), paint, false);
+    else paint();
     const marks = { picked: this.things.picked(), held: null, reach: this.things.reach(), band: this.hands.band() };
     this.drawOnTable(ctx, () => {
       renderThingMarks(ctx, marks, scene.cellPx, this.images.thingPictures);
       renderRoomMarks(ctx, this.roomMarks(), this.rooms.grid());
     });
     this.drawOverlay(ctx);
-    if (!shown) this.scene3d.floorChanged();
+    if (painted) this.scene3d.floorChanged();
     const corner = this.state.tableCorner();
     const box = { x: 0 - corner.x, y: 0 - corner.y, width: w, height: h };
     const revision = (before?.revision ?? 0) + 1;
-    this.over3d.set({ id: 'map-editor', canvas, box, heightPx: OVER_FLOOR_PX, revision });
+    const heightPx = OVER_FLOOR_PX + (storey > 1 ? (floorAt + OVER_SLAB) * scene.cellPx : 0);
+    this.over3d.set({ id: 'map-editor', canvas, box, heightPx, revision, ...(storey > 1 ? { isLevel: true } : {}) });
   }
+
+  /** The floor of the map as it is now, for as long as the board wears it as it was before, only what was changed drawn anew. */
+  private floorPainted(scene: MapScene, layers: readonly MapLayer[]): HTMLCanvasElement | null {
+    const floor = layers.filter(({ kind }) => kind !== 'function' && kind !== 'relief');
+    const background = this.state.storey() > 1 ? SLAB_COLOUR : this.scene3d.boardColour();
+    const helpersFor = (on: CanvasRenderingContext2D) => this.images.helpersFor(on);
+    return this.floorPainter.painted(
+      { ...scene, layers: floor, background },
+      helpersFor,
+      LONGEST_OVER_PX,
+      this.images.tick()
+    );
+  }
+  private readonly floorPainter = new FloorPainter();
 
   /** Draws what stands on the table over the picture of the map, told from the corner of the table. */
   private drawOnTable(ctx: CanvasRenderingContext2D, draw: () => void): void {
@@ -1028,6 +1112,7 @@ export class MapEditorPanelComponent {
   }
 
   protected setTool(tool: EditorTool): void {
+    if (!this.state.mayUse(tool)) return;
     if (this.editingText()) this.commitTextEdit();
     this.pointer.cancelDraft();
     this.state.tool.set(tool);
@@ -1127,7 +1212,7 @@ export class MapEditorPanelComponent {
   private toScene(event: PointerEvent): { x: number; y: number } {
     if (this.in3d()) {
       const view = this.view3d();
-      const at = this.level ? view?.levelUnder(event, this.level()) : view?.groundUnder(event);
+      const at = this.level ? view?.levelUnder(event, this.level()) : this.floorUnder(event);
       const corner = this.state.tableCorner();
       return at ? { x: at.x + corner.x, y: at.y + corner.y } : OFF_THE_MAP;
     }
@@ -1135,6 +1220,14 @@ export class MapEditorPanelComponent {
     const rect = canvas.getBoundingClientRect();
     const zoom = this.state.zoom();
     return { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
+  }
+
+  /** Where a pointer lands in three dimensions on the storey worked on: on the ground as it is shaped, or on the floor of a storey over it. */
+  private floorUnder(event: MouseEvent): GroundPoint | null {
+    const view = this.view3d();
+    if (!view) return null;
+    const { storey, floorAt } = this.storeys.inHand();
+    return storey > 1 ? view.levelUnder(event, floorAt * this.state.current.cellPx) : view.groundUnder(event);
   }
 
   /**
@@ -1159,6 +1252,7 @@ export class MapEditorPanelComponent {
     if (this.in3d() === on) return;
     this.commitTextEdit();
     this.hands.up();
+    this.scene3d.forgetShown();
     this.glide.stop();
     this.in3d.set(on);
   }
@@ -1345,7 +1439,7 @@ export class MapEditorPanelComponent {
     const { cellPx } = this.state.current;
     const sight = view.sightOf(event);
     const liftOf = this.scene3d.liftOf();
-    const ground = view.groundUnder(event)?.along;
+    const ground = this.floorUnder(event)?.along;
     const met = thingAlong(
       this.scene3d.reachable(),
       sight,
@@ -1605,6 +1699,7 @@ export class MapEditorPanelComponent {
       hasThings: this.things.picked().length > 0,
       hasRoom: this.rooms.room() !== null,
       holdsThing: this.things.inHand() !== null,
+      hasStoreys: this.storeys.count() > 1,
       toolKeys: this.toolKeys,
     });
     if (!action) return;
@@ -1638,6 +1733,9 @@ export class MapEditorPanelComponent {
         return;
       case 'changeView':
         this.see3d(!this.in3d());
+        return;
+      case 'changeStorey':
+        this.state.toStorey(this.state.storey() + (action.by ?? 0));
         return;
       case 'glide': {
         const by = event.shiftKey ? 2 : 1;
@@ -1734,17 +1832,17 @@ export class MapEditorPanelComponent {
 
   protected readonly canvasBackground = computed(() => {
     this.state.sceneTick();
-    return this.state.current.background === 'transparent'
+    return this.state.whole.background === 'transparent'
       ? 'repeating-conic-gradient(#e5e7eb 0% 25%, #ffffff 0% 50%) 0 0 / 16px 16px'
       : null;
   });
 
   protected backgroundTransparent(): boolean {
-    return this.state.current.background === 'transparent';
+    return this.state.whole.background === 'transparent';
   }
 
   protected backgroundColorValue(): string {
-    const bg = this.state.current.background;
+    const bg = this.state.whole.background;
     return bg === 'transparent' ? this.lastBackgroundColor() : bg;
   }
 
@@ -1755,7 +1853,7 @@ export class MapEditorPanelComponent {
 
   protected toggleBackgroundTransparent(transparent: boolean): void {
     if (transparent) {
-      const bg = this.state.current.background;
+      const bg = this.state.whole.background;
       if (bg !== 'transparent') this.lastBackgroundColor.set(bg);
       this.state.setBackground('transparent');
     } else {

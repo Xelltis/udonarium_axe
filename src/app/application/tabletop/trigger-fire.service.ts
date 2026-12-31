@@ -4,6 +4,7 @@ import { TableHistoryService } from '@axe/application/tabletop/history/table-his
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import type { TriggerSpringService } from '@axe/application/tabletop/trigger-spring.service';
 import { emitPieceStepped } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -16,6 +17,7 @@ import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
 import { setDownHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { cellHolding, isSquareGrid, moveGridOf, tableCellsOf } from '@axe/domain/tabletop/move/move-grid';
 import { pieceCellOf, pieceCornerInSquare, pieceCornerOn, standsAt } from '@axe/domain/tabletop/move/piece-on-grid';
+import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { triggerCatches, TriggerMoment } from '@axe/domain/tabletop/trigger-event';
@@ -61,6 +63,7 @@ export class TriggerFireService {
   private readonly objectStore = inject(ObjectStore);
   private readonly tableBgm = inject(TableBgmService);
   private readonly links = inject(PieceLinksService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly history = inject(TableHistoryService);
   private readonly injector = inject(Injector);
 
@@ -278,8 +281,8 @@ export class TriggerFireService {
   }
 
   /**
-   * Whether a piece of ground over the cells answers to `wants` and has a go left for the piece this
-   * round, what it asks of the piece aside. Asked again for each piece of ground as the ground over a
+   * Whether a piece of ground over the cells, on the storey the piece is on, answers to `wants` and has a go left for
+   * the piece this round, what it asks of the piece aside. Asked again for each piece of ground as the ground over a
    * cell is sprung: ground with one go in it is spent by the first cell of it.
    */
   private answers(
@@ -293,7 +296,8 @@ export class TriggerFireService {
       trigger.hasGoFor(piece.identifier, round) &&
       under.some(({ col, row }) => trigger.covers(col, row)) &&
       wants(trigger) &&
-      triggerCatches(trigger.catches, piece.isNpc)
+      triggerCatches(trigger.catches, piece.isNpc) &&
+      storeyOf(trigger) === this.storeys.storeyOf(piece)
     );
   }
 
@@ -428,9 +432,12 @@ export class TriggerFireService {
       : pieceCornerOn(grid, carried, table.gridSize, to);
     const there = keeps ? standsAt(carried, corner) : pieceCellOf(grid, carried, table.gridSize) === to;
     const half = (Math.max(1, carried.size) * table.gridSize) / 2;
+    // Nobody is carried up through the floor over them by not being told how high.
+    const storey = floors ? 1 : this.storeys.storeyOf(carried);
+    const under = table.terrains.filter((terrain) => storeyOf(terrain) <= storey);
     const z =
       height === null
-        ? setDownHeightAt(table.terrains, table.gridSize, corner.x + half, corner.y + half, table.gridType)
+        ? setDownHeightAt(under, table.gridSize, corner.x + half, corner.y + half, table.gridType)
         : height * table.gridSize;
     if (!floors && there) {
       if (carried.posZ !== z) {

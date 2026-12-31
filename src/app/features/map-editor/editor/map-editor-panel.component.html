@@ -266,14 +266,14 @@
       role="toolbar"
       data-testid="map-editor-rail"
     >
-      @for (group of toolGroups; track group.id) {
+      @for (group of toolGroups(); track group.id) {
         <button
           class="hover:bg-ui-hover rounded-ui-sm flex w-full min-w-0 flex-col items-center gap-0.5 border border-solid px-0 py-1.5"
-          [class.bg-ui-accent-bg]="groupInHand() === group"
-          [class.text-ui-accent]="groupInHand() === group"
-          [class.border-ui-accent]="groupInHand() === group"
-          [class.border-transparent]="groupInHand() !== group"
-          [attr.aria-pressed]="groupInHand() === group"
+          [class.bg-ui-accent-bg]="groupInHand().id === group.id"
+          [class.text-ui-accent]="groupInHand().id === group.id"
+          [class.border-ui-accent]="groupInHand().id === group.id"
+          [class.border-transparent]="groupInHand().id !== group.id"
+          [attr.aria-pressed]="groupInHand().id === group.id"
           [attr.data-testid]="'map-editor-group-' + group.id"
           [title]="(group.labelKey | transloco) + (toolKeysOf(group) ? ' (' + toolKeysOf(group) + ')' : '')"
           (click)="takeUpGroup(group)"
@@ -929,6 +929,7 @@
           [areas]="scene3d.areas()"
           [light]="light()"
           (turnedTo)="scene3d.turned.set($event)"
+          (pictureShown)="scene3d.pictureShown($event)"
           [wheelTaken]="things.inHand() !== null"
           (pointerdown)="onPress3d($event)"
           (pointermove)="onHover3d($event)"
@@ -967,28 +968,16 @@
           />
         }
       }
-      <div
-        class="pointer-events-none absolute z-20 flex w-62 max-w-[calc(100%-1rem)] flex-col gap-2 *:pointer-events-auto"
-        data-testid="map-editor-aside"
-        [class.right-2]="!asideLeft()"
-        [class.left-2]="asideLeft()"
-        [class.top-14]="asideLeft() && (drafts.resumed() || drafts.offered())"
-        [class.top-2]="!(asideLeft() && (drafts.resumed() || drafts.offered()))"
-        [class.bottom-12]="asideLeft()"
-        [class.bottom-2]="!asideLeft() && !in3d()"
-        [class.bottom-30]="!asideLeft() && in3d()"
-      >
-        @if (!body().narrow) {
-          <ng-container [ngTemplateOutlet]="aboutThings" />
-        }
-        @if (showsLayers() && layersOpen()) {
-          <div
-            class="border-ui-border-panel rounded-ui shadow-ui-md flex max-h-full min-h-0 flex-col overflow-hidden border border-solid"
-          >
-            <map-editor-layer-drawer [thumbnails]="layerThumbnails()" />
-          </div>
-        }
-      </div>
+      @if (!asideLeft()) {
+        <div
+          class="pointer-events-none absolute top-2 right-2 z-20 flex w-62 max-w-[calc(100%-1rem)] flex-col gap-2 *:pointer-events-auto"
+          [class.bottom-2]="!in3d()"
+          [class.bottom-30]="in3d()"
+          data-testid="map-editor-aside"
+        >
+          <ng-container [ngTemplateOutlet]="beside" />
+        </div>
+      }
       @if (in3d()) {
         <map-editor-view-pad class="absolute! right-2 bottom-2 z-20" [glide]="glide" (grabbed)="grabFloor($event)" />
       }
@@ -1071,68 +1060,93 @@
         </div>
       }
       <div
-        class="pointer-events-none absolute top-2 left-2 z-20 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1 *:pointer-events-auto"
-        data-testid="map-editor-notices"
+        class="pointer-events-none absolute top-2 left-2 z-20 flex max-w-[calc(100%-1rem)] flex-col items-start gap-2"
+        [class.bottom-12]="asideLeft()"
       >
-        @if (drafts.resumed(); as draft) {
-          <div
-            class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md flex flex-wrap items-center gap-2 border border-solid py-1 pr-1 pl-3"
-          >
-            <span>{{ 'feature.mapEditor.kept.resumed' | transloco: { at: draftTime(draft) } }}</span>
-            <button
-              class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1"
-              [disabled]="busy()"
-              (click)="importTable()"
-            >
-              {{ 'feature.mapEditor.kept.readTable' | transloco }}
-            </button>
-            <button
-              class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 items-center justify-center"
-              [title]="'common.button.close' | transloco"
-              (click)="drafts.resumed.set(null)"
-            >
-              <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
-            </button>
-          </div>
-        }
-        @if (drafts.offered(); as draft) {
-          <div
-            class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md flex flex-wrap items-center gap-2 border border-solid py-1 pr-1 pl-3"
-          >
-            <span>{{ 'feature.mapEditor.kept.offered' | transloco: { at: draftTime(draft) } }}</span>
-            <button class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-1" (click)="takeOffered()">
-              {{ 'feature.mapEditor.kept.goOn' | transloco }}
-            </button>
-            <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="drafts.dropOffered()">
-              {{ 'feature.mapEditor.kept.discard' | transloco }}
-            </button>
-          </div>
-        }
-        @if (notice() || offersTakeBack()) {
-          <div
-            class="bg-ui-panel text-ui-accent border-ui-accent rounded-ui shadow-ui-md flex items-center gap-2 border border-solid px-3 py-1.5"
-            role="status"
-          >
-            {{ notice() || ('feature.mapEditor.actions.putOutDone' | transloco) }}
-            @if (offersTakeBack()) {
-              <button
-                class="bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm px-2 py-0.5"
-                (click)="takeBackPutOut()"
+        <div class="flex shrink-0 items-start gap-1">
+          <map-editor-storey-picker class="pointer-events-auto shrink-0" />
+          <div class="flex flex-col items-start gap-1 *:pointer-events-auto" data-testid="map-editor-notices">
+            @if (drafts.resumed(); as draft) {
+              <div
+                class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md flex flex-wrap items-center gap-2 border border-solid py-1 pr-1 pl-3"
               >
-                {{ 'feature.mapEditor.kept.takeBack' | transloco }}
-              </button>
+                <span>{{ 'feature.mapEditor.kept.resumed' | transloco: { at: draftTime(draft) } }}</span>
+                <button
+                  class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1"
+                  [disabled]="busy()"
+                  (click)="importTable()"
+                >
+                  {{ 'feature.mapEditor.kept.readTable' | transloco }}
+                </button>
+                <button
+                  class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 items-center justify-center"
+                  [title]="'common.button.close' | transloco"
+                  (click)="drafts.resumed.set(null)"
+                >
+                  <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+                </button>
+              </div>
+            }
+            @if (drafts.offered(); as draft) {
+              <div
+                class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md flex flex-wrap items-center gap-2 border border-solid py-1 pr-1 pl-3"
+              >
+                <span>{{ 'feature.mapEditor.kept.offered' | transloco: { at: draftTime(draft) } }}</span>
+                <button class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-1" (click)="takeOffered()">
+                  {{ 'feature.mapEditor.kept.goOn' | transloco }}
+                </button>
+                <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="drafts.dropOffered()">
+                  {{ 'feature.mapEditor.kept.discard' | transloco }}
+                </button>
+              </div>
+            }
+            @if (notice() || offersTakeBack()) {
+              <div
+                class="bg-ui-panel text-ui-accent border-ui-accent rounded-ui shadow-ui-md flex items-center gap-2 border border-solid px-3 py-1.5"
+                role="status"
+              >
+                {{ notice() || ('feature.mapEditor.actions.putOutDone' | transloco) }}
+                @if (offersTakeBack()) {
+                  <button
+                    class="bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm px-2 py-0.5"
+                    (click)="takeBackPutOut()"
+                  >
+                    {{ 'feature.mapEditor.kept.takeBack' | transloco }}
+                  </button>
+                }
+              </div>
+            }
+            @if (errorNotice()) {
+              <div class="rounded-ui shadow-ui-md bg-(--ui-danger-bg) px-3 py-1.5 text-(--ui-danger)" role="alert">
+                {{ errorNotice() }}
+              </div>
             }
           </div>
-        }
-        @if (errorNotice()) {
-          <div class="rounded-ui shadow-ui-md bg-(--ui-danger-bg) px-3 py-1.5 text-(--ui-danger)" role="alert">
-            {{ errorNotice() }}
+        </div>
+        @if (asideLeft()) {
+          <div
+            class="flex min-h-0 w-62 max-w-full flex-1 flex-col gap-2 *:pointer-events-auto"
+            data-testid="map-editor-aside"
+          >
+            <ng-container [ngTemplateOutlet]="beside" />
           </div>
         }
       </div>
     </div>
   </div>
 }
+<ng-template #beside>
+  @if (!body().narrow) {
+    <ng-container [ngTemplateOutlet]="aboutThings" />
+  }
+  @if (showsLayers() && layersOpen()) {
+    <div
+      class="border-ui-border-panel rounded-ui shadow-ui-md flex max-h-full min-h-0 flex-col overflow-hidden border border-solid"
+    >
+      <map-editor-layer-drawer [thumbnails]="layerThumbnails()" />
+    </div>
+  }
+</ng-template>
 <ng-template #aboutThings>
   @if (showsRoom() && !(body().narrow && listOpen())) {
     <div

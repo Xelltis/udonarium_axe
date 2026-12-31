@@ -6,6 +6,7 @@ import { MapEditorLooks } from '@axe/features/map-editor/editor/map-editor-looks
 import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorSteps } from '@axe/features/map-editor/editor/map-editor-steps';
+import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -26,6 +27,7 @@ export class MapEditorHintsComponent {
   private readonly rooms = inject(MapEditorRooms);
   private readonly looks = inject(MapEditorLooks);
   private readonly steps = inject(MapEditorSteps);
+  private readonly storeys = inject(MapEditorStoreys);
   private readonly viewport = inject(ViewportService);
 
   readonly in3d = input(false);
@@ -40,6 +42,7 @@ export class MapEditorHintsComponent {
       byBox: this.looks.way() === 'box',
       ground: this.steps.shape(),
       in3d: this.in3d(),
+      storeys: this.storeys.count() > 1,
       byTouch: !this.viewport.canHover(),
     })
   );

@@ -1,10 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { clamp } from '@axe/core/util/clamp';
-import { GROUND_SHAPES } from '@axe/domain/map-editor/ground-shapes';
 import { GROUND_FACE_PICTURES } from '@axe/domain/tabletop/ground/ground-face-pictures';
-import { GROUND_FACES, type GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
-import { SPAN_FACES, spanFaceOf } from '@axe/domain/tabletop/span-models';
+import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import {
   FLIGHT_CELLS,
   MapEditorSteps,
@@ -27,15 +25,13 @@ const RISES = [0.5, 1, 1.5, 2, 3];
 })
 export class MapEditorStepToolComponent {
   protected readonly steps = inject(MapEditorSteps);
-  protected readonly shapes = GROUND_SHAPES;
+  protected readonly state = inject(MapEditorState);
   protected readonly ways = STEP_WAYS;
-  /** What the shape in hand may be made of. */
-  protected readonly faces = computed<readonly GroundFace[]>(() =>
-    this.steps.shape() === 'bridge' ? SPAN_FACES : GROUND_FACES
+  /** The storey the shape in hand climbs to unless told how high, for the reader to choose between; null for one that climbs to none. */
+  protected readonly climbsTo = computed(() =>
+    ['stairs', 'ramp'].includes(this.steps.shape()) ? this.steps.next() : null
   );
-  protected readonly madeOf = computed<GroundFace>(() =>
-    this.steps.shape() === 'bridge' ? spanFaceOf(this.steps.face()) : this.steps.face()
-  );
+  protected readonly climbsByNumber = computed(() => this.climbsTo() === null || !this.steps.climbsToNext());
   protected readonly pictures = GROUND_FACE_PICTURES;
   protected readonly rises = RISES;
   protected readonly riseCells = RISE_CELLS;
@@ -43,6 +39,8 @@ export class MapEditorStepToolComponent {
   protected readonly brushCells = STEP_BRUSH_CELLS;
 
   protected setRise(rise: number): void {
-    if (Number.isFinite(rise)) this.steps.rise.set(clamp(rise, RISE_CELLS.least, RISE_CELLS.most));
+    if (!Number.isFinite(rise)) return;
+    this.steps.rise.set(clamp(rise, RISE_CELLS.least, RISE_CELLS.most));
+    if (this.climbsTo() !== null) this.steps.climbsToNext.set(false);
   }
 }

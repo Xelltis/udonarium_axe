@@ -3,6 +3,7 @@ import { CharacterMacroService } from '@axe/application/chat/character-macro.ser
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -37,6 +38,7 @@ import { switchSheetValueOf } from '@axe/domain/tabletop/board-switch/switch-she
 import { cellColRow, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { cellsInSight } from '@axe/domain/tabletop/ground-in-sight';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
+import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -144,6 +146,7 @@ export class SwitchPressService {
   private readonly macro = inject(CharacterMacroService);
   private readonly speaker = inject(ChatSpeakerService);
   private readonly vision = inject(VisionService);
+  private readonly storeys = inject(StoreyViewService);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
@@ -253,9 +256,10 @@ export class SwitchPressService {
     const cell = cellIndexAt(grid, x, y);
     if (cell < 0 || !this.vision.isCellShown(grid, cell)) return null;
     const { col, row } = cellColRow(grid, cell);
+    const storey = this.storeys.storeySeenAt(x, y);
     const ground = this.triggers
       .shown()
-      .filter((trigger) => trigger.pressSwitch?.isPressable && trigger.covers(col, row))
+      .filter((trigger) => trigger.pressSwitch?.isPressable && storeyOf(trigger) === storey && trigger.covers(col, row))
       .pop();
     return ground?.pressSwitch ?? null;
   }

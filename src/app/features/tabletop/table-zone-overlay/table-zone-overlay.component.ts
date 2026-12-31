@@ -35,7 +35,7 @@ export class TableZoneOverlayComponent {
   protected readonly model = computed(() =>
     zoneOverlayModelOf(this.zones.state(), this.rolePermission.canSeeHidden(), (id) => {
       const piece = this.objectStore.get<GameCharacter>(id);
-      return piece instanceof GameCharacter && this.vision.isTokenVisible(piece);
+      return piece instanceof GameCharacter && this.vision.isTokenInView(piece);
     })
   );
 

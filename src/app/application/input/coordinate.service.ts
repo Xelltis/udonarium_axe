@@ -2,7 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
-import { pageOfTablePoint, tablePointOfPage } from '@axe/domain/tabletop/camera/table-camera';
+import { pageOfTablePoint, tablePointOfPage, tableRayOfPage } from '@axe/domain/tabletop/camera/table-camera';
+import { levelPointAlong } from '@axe/domain/tabletop/ground/ground-along';
 
 /**
  * Takes points between the page and the faces of the table, worked out from the table's camera.
@@ -46,6 +47,14 @@ export class CoordinateService {
     if (!inverse) return { x: pageX, y: pageY, z: 0 };
     const onBoard = tablePointOfPage(inverse, pageX, pageY);
     return { x: onBoard.x, y: onBoard.y, z: onBoard.z };
+  }
+
+  /** The point a height over the board a point of the page lies over, in the board's space; null where the line of sight meets none. */
+  boardPointAtHeight(pageX: number, pageY: number, height: number): { x: number; y: number } | null {
+    const inverse = this.tableCamera.inverseSceneMatrix();
+    const view = this.tableCamera.view;
+    if (!inverse || !view) return null;
+    return levelPointAlong(tableRayOfPage(inverse, pageX, pageY, !view.orthographic), height);
   }
 
   /** Where a point of the board, lifted `z` off the floor, shows on the page. */

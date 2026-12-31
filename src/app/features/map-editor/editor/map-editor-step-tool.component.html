@@ -4,7 +4,7 @@
   data-testid="map-editor-step-shapes"
   [attr.aria-label]="'feature.mapEditor.tools.steps' | transloco"
 >
-  @for (shape of shapes; track shape) {
+  @for (shape of steps.shapes(); track shape) {
     <button
       type="button"
       class="bg-ui-elevated hover:border-ui-accent rounded-ui-sm m-0 flex min-w-0 flex-col items-center gap-0.5 border border-solid px-0 py-1 text-[11px]"
@@ -46,7 +46,10 @@
   }
 </div>
 <p class="text-ui-muted narrow:hidden m-0 shrink-0 text-[12px]" data-testid="map-editor-step-how">
-  {{ 'feature.mapEditor.steps.how_' + steps.shape() | transloco }}
+  {{
+    (state.storey() > 1 ? 'feature.mapEditor.steps.howOver_' : 'feature.mapEditor.steps.how_') + steps.shape()
+      | transloco
+  }}
 </p>
 @if (steps.isArea()) {
   <div
@@ -75,14 +78,27 @@
     <span class="text-ui-muted w-full">{{
       (steps.isArea() ? 'feature.mapEditor.steps.rise' : 'feature.mapEditor.steps.riseAlone') | transloco
     }}</span>
+    @if (climbsTo(); as storey) {
+      <button
+        type="button"
+        class="hover:bg-ui-hover rounded-ui-sm px-1.5 py-1"
+        data-testid="map-editor-step-to-storey"
+        [class.bg-ui-accent-bg]="steps.climbsToNext()"
+        [class.text-ui-accent]="steps.climbsToNext()"
+        [attr.aria-pressed]="steps.climbsToNext()"
+        (click)="steps.climbsToNext.set(true)"
+      >
+        {{ 'feature.mapEditor.steps.toStorey' | transloco: { n: storey } }}
+      </button>
+    }
     @for (rise of rises; track rise) {
       <button
         type="button"
         class="hover:bg-ui-hover rounded-ui-sm min-w-8 px-1.5 py-1"
-        [class.bg-ui-accent-bg]="steps.rise() === rise"
-        [class.text-ui-accent]="steps.rise() === rise"
-        [attr.aria-pressed]="steps.rise() === rise"
-        (click)="steps.rise.set(rise)"
+        [class.bg-ui-accent-bg]="climbsByNumber() && steps.rise() === rise"
+        [class.text-ui-accent]="climbsByNumber() && steps.rise() === rise"
+        [attr.aria-pressed]="climbsByNumber() && steps.rise() === rise"
+        (click)="setRise(rise)"
       >
         {{ rise }}
       </button>
@@ -152,15 +168,15 @@
       (steps.isArea() ? 'feature.mapEditor.steps.face' : 'feature.mapEditor.steps.faceAlone') | transloco
     "
   >
-    @for (face of faces(); track face) {
+    @for (face of steps.faces(); track face) {
       <button
         type="button"
         class="rounded-ui-sm narrow:w-14 narrow:shrink-0 relative m-0 aspect-square overflow-hidden border-2 border-solid bg-cover bg-center p-0"
-        [class.border-ui-accent]="madeOf() === face"
-        [class.border-ui-border-panel]="madeOf() !== face"
+        [class.border-ui-accent]="steps.madeOf() === face"
+        [class.border-ui-border-panel]="steps.madeOf() !== face"
         [style.background-image]="'url(' + pictures[face] + ')'"
         [title]="'feature.mapEditor.steps.face_' + face | transloco"
-        [attr.aria-pressed]="madeOf() === face"
+        [attr.aria-pressed]="steps.madeOf() === face"
         [attr.data-testid]="'map-editor-step-face-' + face"
         (click)="steps.face.set(face)"
       >

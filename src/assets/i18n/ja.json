@@ -2961,6 +2961,7 @@
           "copy": "選んだ物を複製する",
           "group": "選んだ物を組にする・解く",
           "pickAll": "置いた物をすべて選ぶ",
+          "storey": "上の階・下の階へ移る",
           "glide": "何も選んでいないとき、押している間だけ見る場所を動かす（Shiftで速く）"
         },
         "cutInEditor": {
@@ -6779,7 +6780,10 @@
         "face_timber": "板",
         "face_concrete": "コンクリート",
         "face_ice": "氷",
-        "face_plating": "鋼板"
+        "face_plating": "鋼板",
+        "toStorey": "{{n}}階まで",
+        "howOver_stairs": "引いた向きに、上の階の床まで登る階段を置きます。上がった所の床は自動で開きます",
+        "howOver_bridge": "床の端から向こうの床や崖へ引くと、間に橋が架かります"
       },
       "function": {
         "title": "罠・通行",
@@ -7712,6 +7716,8 @@
         "deed_bridge": "橋を架ける",
         "deed_levelOff": "段を消す",
         "deed_freely": "マスに寄せずに引く",
+        "move_pageKeys": "PageUp・PageDown",
+        "deed_storey": "階を移る",
         "move_shiftRightDrag": "Shift＋右ドラッグ",
         "deed_goOver": "水平に動く",
         "long_shiftRightDrag": "3Dで、床に沿って水平に動く"
@@ -7799,6 +7805,17 @@
         "failed": "モデルを読み込めず、置けませんでした。もう一度試してください",
         "notAllowed": "この部屋では、地形を置けるのはGMだけです",
         "hintOnPhone": "選ぶと卓に戻ります。置きたい所を押してください"
+      },
+      "storeys": {
+        "title": "階",
+        "add": "階を足す",
+        "name": "{{n}}階",
+        "rise": "高さ",
+        "riseHow": "下の階の床から、この階の床までの高さ（マス）",
+        "remove": "{{n}}階を消す",
+        "copy": "下の階の外壁と床を写して始める",
+        "bare": "何もない階から始める",
+        "floor": "{{n}}階の床"
       },
       "pad": {
         "turnLeft": "左に回す",
@@ -17801,6 +17818,12 @@
       "is": "置き卓です。最後の人が抜けてから{{days}}日残ります。",
       "notices": "通知の設定",
       "full": "置き卓の数が上限に達しています。ふつうの部屋は作れます。"
+    },
+    "storeyView": {
+      "title": "見る階",
+      "auto": "自動",
+      "autoHint": "選んだコマのいる階までを見せます。選んでいなければ自分のコマ、どちらもなければいちばん上までです。自分の画面だけが変わります",
+      "storeyHint": "この階までを見せます。自分の画面だけが変わります"
     }
   },
   "app": {
