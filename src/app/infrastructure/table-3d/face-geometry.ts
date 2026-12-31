@@ -31,12 +31,13 @@ export function groundGeometry(ground: GroundMesh): BufferGeometry {
 
 /**
  * The board's own part of ground some of which is levelled: the tops that wear its picture, and how light each point
- * of them is, as `shade`. Ground levelled nowhere is the board's all over.
+ * of them is, as `shade`. Ground levelled nowhere is the board's all over. It faces up, for the light that falls on it from
+ * above to be on the side it is seen from, as on a flat board.
  */
 export function boardOverGround(ground: GroundMesh): BufferGeometry {
   const geometry = groundGeometry(ground);
+  geometry.setIndex(new BufferAttribute(facingUp(ground.stepped?.bare ?? ground.triangles), 1));
   if (!ground.stepped) return geometry;
-  geometry.setIndex(new BufferAttribute(ground.stepped.bare, 1));
   geometry.setAttribute('shade', new Float32BufferAttribute(ground.stepped.shade, 1));
   const { normals } = ground.stepped;
   const looks = new Float32Array(normals.length);
@@ -47,6 +48,17 @@ export function boardOverGround(ground: GroundMesh): BufferGeometry {
   }
   geometry.setAttribute('normal', new Float32BufferAttribute(looks, 3));
   return geometry;
+}
+
+/** Triangles laid out on the board from above as they are to be wound for their upper side to be the front of them. */
+function facingUp(triangles: Uint32Array): Uint32Array {
+  const turned = new Uint32Array(triangles.length);
+  for (let at = 0; at < triangles.length; at += 3) {
+    turned[at] = triangles[at];
+    turned[at + 1] = triangles[at + 2];
+    turned[at + 2] = triangles[at + 1];
+  }
+  return turned;
 }
 
 /**

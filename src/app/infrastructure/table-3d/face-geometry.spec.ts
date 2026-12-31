@@ -1,10 +1,12 @@
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { FLAT_GROUND, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { layTreads } from '@axe/domain/tabletop/ground/tread-laying';
 import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
 import { squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import {
   boardGeometry,
+  boardOverGround,
   boxOverGround,
   capGeometry,
   griddedTops,
@@ -13,6 +15,7 @@ import {
   mergedFaces,
   wallGeometry,
 } from '@axe/infrastructure/table-3d/face-geometry';
+import { Vector3 } from 'three/webgpu';
 
 /** The heights (the scene's y) of a geometry's corners, at each place along the floor they stand. */
 function heightsByPlace(positions: ArrayLike<number>): Map<string, number[]> {
@@ -302,5 +305,22 @@ describe('the picture tiled on a side', () => {
 
     expect(new Set(uvs.filter((_, at) => at % 2 === 0))).toEqual(new Set([0, 2]));
     expect(new Set(uvs.filter((_, at) => at % 2 === 1))).toEqual(new Set([0, 2]));
+  });
+
+  it.each([
+    ['hills', undefined],
+    ['terraces', 1],
+  ] as const)('faces the board up over %s, for the light from above to fall on it as on a flat board', (_, height) => {
+    const box = { x: 0, y: 0, width: 400, height: 400 };
+    const heights = new Int16Array(GROUND_CHUNK_SAMPLE_COUNT).fill(height === undefined ? 40 : 0);
+    const treads = height && layTreads([], [[4, 4]], () => ({ height, face: 'rock', dressed: false }))[0].treads;
+    const ground = groundSurfaceOf([{ cx: 0, cy: 0, heights, paint: null, treads: treads || null }]);
+    const geometry = boardOverGround(squareGroundMesh(box, ground, 50));
+
+    const [points, index] = [geometry.getAttribute('position'), geometry.getIndex()!];
+    for (let at = 0; at < index.count; at += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(points, index.getX(at + k)));
+      expect(b.sub(a).cross(c.sub(a)).y).toBeGreaterThan(0);
+    }
   });
 });
