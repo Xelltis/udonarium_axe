@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { cellsOfGarden, gardenOf } from '@axe/domain/map-editor/garden-making';
 import type { CellLayer } from '@axe/domain/map-editor/scene';
+import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
-import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { MapEditorGardens } from '@axe/features/map-editor/editor/map-editor-gardens';
 import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
@@ -152,6 +153,32 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])('MapEditorGardens on a g
     expect(gardens.garden()).toMatchObject({ kind: 'raked', box: { col: 4, row: 4, width: 11, height: 11 } });
     gardens.relay();
     expect(laidOn()).toHaveLength(ownCells());
+  });
+
+  it('has the paper doors of the house beside it open onto it, wherever they looked out before, as part of the one step', () => {
+    const rooms = TestBed.inject(MapEditorRooms);
+    state.tool.set('room');
+    rooms.takeStyle('mattedHouse');
+    rooms.down(spot(6, 6), BARE_HAND);
+    rooms.move(spot(16, 14), BARE_HAND);
+    rooms.up();
+    rooms.kindId.set('parlour');
+    expect(rooms.fit()).toBe(true);
+    const windowRows = () => {
+      const { grid } = gardens;
+      const windows = things().filter(({ look }) => look.wallLook === 'window');
+      return new Set(windows.map(({ x, y }) => Math.floor(cellIndexAt(grid(), x * 50, y * 50) / 40)));
+    };
+    expect([...windowRows()]).toEqual([6]);
+    state.tool.set('garden');
+    draw([6, 15], [16, 25]);
+    expect(gardens.garden()!.front).toBe('n');
+    expect([...windowRows()]).toEqual([14]);
+    // Its floor goes on before them as boards, out over the ground of the garden.
+    const { x, y } = spot(11, 14);
+    expect(sceneGroundOf(state.current).heightAt(x, y + 0.3)).toBe(0.5);
+    state.undo();
+    expect([...windowRows()]).toEqual([6]);
   });
 
   it('is laid to be looked at from the house it is drawn beside, up to the wall of that, and leaves its rooms alone', () => {

@@ -30,6 +30,12 @@ function gardenLayerFor(scene: MapScene, name: string): CellLayer {
   return made;
 }
 
+/** Whether a cell of a map is laid with the ground of a garden. */
+export function isGardenGround(scene: MapScene, cell: number, grid: CellGrid): boolean {
+  const { col, row } = cellColRow(grid, cell);
+  return cellKey(col, row) in (gardenLayerOf(scene)?.cells ?? {});
+}
+
 /** Lays the ground of a garden, cell by cell; answers the layer it is laid on. */
 export function layGardenFloor(
   scene: MapScene,

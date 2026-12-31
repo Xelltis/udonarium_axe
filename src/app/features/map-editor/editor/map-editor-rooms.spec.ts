@@ -401,6 +401,27 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(rooms.room()!.cells.size).toBeLessThan(left);
     });
 
+    it('shares the wall of the room it is drawn right beside, but where Alt leaves the hand free', () => {
+      drag([2, 2], [8, 9]);
+      const walls = rooms['built']().size;
+      rooms.unpick();
+      drag([9, 2], [15, 9]);
+      expect(rooms.roomBox()).toEqual({ col: 8, row: 2, width: 8, height: 8 });
+      const shared = rooms['built']().size;
+      state.undo();
+      expect(rooms['built']().size).toBe(walls);
+      rooms.unpick();
+      rooms.down(spot(9, 2), { shift: false, alt: true });
+      rooms.move(spot(15, 9), { shift: false, alt: true });
+      rooms.up();
+      expect(rooms.roomBox()).toMatchObject({ col: 9, width: 7 });
+      expect(rooms['built']().size).toBeGreaterThan(shared);
+      // One drawn further off is left where it is.
+      rooms.unpick();
+      drag([2, 11], [8, 16]);
+      expect(rooms.roomBox()).toMatchObject({ row: 11, height: 6 });
+    });
+
     it('draws a wall along the way of the hand and takes it away again', () => {
       state.tool.set('wall');
       drag([3, 5], [12, 5]);

@@ -1,4 +1,5 @@
 import { seededRandom } from '@axe/core/util/seeded-random';
+import { doorAcross } from '@axe/domain/map-editor/doors';
 import { wallsOver } from '@axe/domain/map-editor/room-making';
 import {
   aroundCell,
@@ -10,7 +11,7 @@ import {
 } from '@axe/domain/map-editor/rooms';
 import type { FillStyle } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { bundledThing, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
 import { type MapSpot, wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import type { TextureId } from '@axe/domain/media/texture-catalog';
 import { type Side, SIDE_STEPS, SIDES, TURN_TO_FACE } from '@axe/domain/tabletop/cell-steps';
@@ -40,6 +41,8 @@ export interface Gardener {
   readonly grid: CellGrid;
   readonly newId: () => string;
   readonly nameOf: (model: PlaceableModel) => string;
+  /** The gate of a garden walked through, as it is taken in hand. */
+  readonly gate: ThingInHand;
 }
 
 /** A garden laid out: what stands in it, and what each of its cells is laid with. */
@@ -334,10 +337,20 @@ function setRoji(layout: Layout, isLeft: boolean, isByHouse: boolean): void {
   const end = isHoused
     ? { u: hutAt.u + 0.45, v: hutAt.v - hut.b - 0.1 }
     : { u: isLeft ? wide * 0.68 : wide * 0.32, v: deep - (isByHouse ? 0.6 : 1.6) };
+  // Straight in at the gate for one run of stones, and only then aside.
+  const goIn = Math.min(STEPS_LONG, end.v - 1);
+  const run = (from: { u: number; v: number }, to: { u: number; v: number }, middle: { u: number; v: number }) =>
+    layout.stands.push({
+      model: 'prop_steppingStones',
+      u: middle.u,
+      v: middle.v,
+      turn: turnTowards(to.u - from.u, to.v - from.v),
+    });
+  run({ u: gate, v: 0 }, { u: gate, v: goIn }, { u: gate, v: goIn - STEPS_LONG / 2 });
+  for (let v = 0; v < goIn; v += 0.5) layout.keep(gate, v, STEPS_ASIDE);
   const way = wayThrough([
-    { u: gate, v: 0.2 },
-    { u: gate - side * 0.35, v: end.v * 0.34 },
-    { u: (gate + end.u) / 2 + side * 0.3, v: end.v * 0.66 },
+    { u: gate, v: goIn },
+    { u: (gate + end.u) / 2 - side * 0.3, v: goIn + (end.v - goIn) * 0.4 },
     end,
   ]);
   for (let far = 0; far < way.long; far += 0.5) {
@@ -345,15 +358,9 @@ function setRoji(layout: Layout, isLeft: boolean, isByHouse: boolean): void {
     layout.keep(u, v, STEPS_ASIDE);
   }
   const runs = Math.max(1, Math.round(way.long / STEPS_LONG));
-  for (let run = 0; run < runs; run++) {
-    const [from, to] = [run, run + 1].map((at) => way.spotAt((way.long * at) / runs));
-    const middle = way.spotAt((way.long * (run + 0.5)) / runs);
-    layout.stands.push({
-      model: 'prop_steppingStones',
-      u: middle.u,
-      v: middle.v,
-      turn: turnTowards(to.u - from.u, to.v - from.v),
-    });
+  for (let at = 0; at < runs; at++) {
+    const [from, to] = [at, at + 1].map((one) => way.spotAt((way.long * one) / runs));
+    run(from, to, way.spotAt((way.long * (at + 0.5)) / runs));
   }
   // The basin is stooped to from the way, on whichever side of it there is more room.
   const by = [0.5, 0.42, 0.6, 0.34].flatMap((share) => {
@@ -461,7 +468,7 @@ const ROUND: Readonly<Record<GardenKind, string | null>> = { raked: 'clay_fence'
 /** Lays a garden out on a map, over everything but the houses there: the very same from the same plan. */
 export function gardenLaid(plan: GardenPlan, built: BuiltCells, gardener: Gardener): GardenLaid {
   const { kind, front, seed, box } = plan;
-  const { grid, newId, nameOf } = gardener;
+  const { grid, newId, nameOf, gate: wicket } = gardener;
   const { edge, inside } = cellsOfBox(box, grid);
   const cells = [...edge, ...inside];
   const taken = takenIn(box, built, grid);
@@ -513,8 +520,11 @@ export function gardenLaid(plan: GardenPlan, built: BuiltCells, gardener: Garden
     const spot = ground.at(u, v);
     return [{ ...bundledThing(made, nameOf(made)), id: newId(), ...spot, turn: wholeTurn(ground.turn + turn) }];
   });
+  const gates = opened
+    .filter((cell) => kind === 'roji' && !taken.has(cell))
+    .map((cell) => doorAcross(cell, isAcross(front) ? 0 : 90, wicket.look, { grid, newId }));
   const group = groupOf(plan, newId);
-  return { things: [...walls, ...stood].map((thing) => ({ ...thing, group })), floors };
+  return { things: [...walls, ...gates, ...stood].map((thing) => ({ ...thing, group })), floors };
 }
 
 const GROUP = 'garden';

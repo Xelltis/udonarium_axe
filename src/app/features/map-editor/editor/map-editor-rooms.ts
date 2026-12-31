@@ -3,6 +3,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { clamp } from '@axe/core/util/clamp';
 import { doorTurnedRound } from '@axe/domain/map-editor/doors';
+import { isGardenGround } from '@axe/domain/map-editor/garden-floor';
 import { raisedCellsOf } from '@axe/domain/map-editor/raised-floor';
 import { type Fitter, roomBared, roomFitted } from '@axe/domain/map-editor/room-fitting';
 import {
@@ -49,9 +50,11 @@ import {
   roomStyleOf,
   styleOfWall,
 } from '@axe/domain/map-editor/room-styles';
+import { windowsTurnedToGarden } from '@axe/domain/map-editor/room-windows';
 import {
   besideCell,
   boxBetween,
+  boxLeantOn,
   boxOfRoom,
   type BuiltCells,
   builtKindOf,
@@ -281,6 +284,7 @@ export class MapEditorRooms {
         door: (prop) => held(DUNGEON_PROP_ASSET_URLS[prop]),
       },
       isStepped: (cell) => this.partitions().get(cell) === 'window',
+      isGarden: (cell) => isGardenGround(this.state.current, cell, this.grid()),
     };
   });
 
@@ -383,9 +387,15 @@ export class MapEditorRooms {
     else {
       const cell = this.nearestCell(at);
       if (hold.kind === 'wall') this.wallTo(hold, cell, keys.shift);
-      else this.draft.set(cell === hold.from ? null : boxBetween(this.grid(), hold.from, cell));
+      else this.draft.set(cell === hold.from ? null : this.drawnTo(hold.from, cell, keys.alt));
     }
     return true;
+  }
+
+  /** The room drawn from one cell to another, leaning on the walls it runs right beside unless the hand is free. */
+  private drawnTo(from: number, to: number, isFree: boolean): CellBox {
+    const box = boxBetween(this.grid(), from, to);
+    return isFree ? box : boxLeantOn(box, this.built(), this.grid());
   }
 
   /** Ends what was begun: builds the room drawn, or leaves what was moved or walled as it is; null where nothing was begun. */
@@ -675,6 +685,31 @@ export class MapEditorRooms {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Turns the windows of the rooms beside a garden laid just now to look out on it, with the veranda before them. It
+   * goes with whatever laid the garden, and is no step of the history by itself.
+   */
+  lookOnto(garden: ReadonlySet<number>): void {
+    const [grid, built, builder] = [this.grid(), this.built(), this.builder()];
+    const seen = new Set<number>();
+    const before = this.standing();
+    let things = this.things();
+    for (const cell of garden) {
+      for (const wall of besideCell(grid, cell).filter((near) => built.has(near))) {
+        for (const past of besideCell(grid, wall)) {
+          if (past < 0 || garden.has(past) || seen.has(past)) continue;
+          const room = roomAt(built, grid, past);
+          for (const one of room?.cells ?? [past]) seen.add(one);
+          if (room) things = windowsTurnedToGarden(things, room, builder);
+        }
+      }
+    }
+    if (things === this.things()) return;
+    this.state.current.things = things;
+    this.settle(before);
+    this.state.bump();
   }
 
   /** Takes what the room picked was fitted out with out of it again. */

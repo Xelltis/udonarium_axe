@@ -135,6 +135,7 @@ export const FURNISHING_MODEL_IDS = [
   'door_fusuma',
   'door_classroom',
   'door_lattice',
+  'door_wicket',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -198,6 +199,7 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_fusuma: 'door_fusuma',
   door_classroom: 'door_classroom',
   door_lattice: 'door_lattice',
+  door_wicket: 'door_wicket',
 };
 
 /**
@@ -224,9 +226,16 @@ export const DOOR_KINDS = [
   'door_fusuma',
   'door_classroom',
   'door_lattice',
+  'door_wicket',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
+
+/** The gates hung in a fence rather than in a wall, each as tall as it is made, in cells. */
+export const GATES_TALL: Readonly<Partial<Record<DoorKind, number>>> = { door_wicket: 0.8 };
+
+/** The doors hung in the walls of rooms. */
+export const WALL_DOOR_KINDS: readonly DoorKind[] = DOOR_KINDS.filter((kind) => !(kind in GATES_TALL));
 
 /** How each kind of door opens when it is chosen: a grate and a shutter go up, a slab of stone sinks, the rest swing. */
 export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
@@ -243,6 +252,7 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_fusuma: 'slide',
   door_classroom: 'slide',
   door_lattice: 'slide',
+  door_wicket: 'swing',
 };
 
 /**
@@ -259,4 +269,4 @@ export const DOORS_HUNG_WHOLE: readonly DungeonPropId[] = [
 ];
 
 /** The doors that hang at waist height, which what stands on either side sees over. */
-export const DOORS_SEEN_OVER: readonly DungeonPropId[] = ['door_saloon'];
+export const DOORS_SEEN_OVER: readonly DungeonPropId[] = ['door_saloon', 'door_wicket'];

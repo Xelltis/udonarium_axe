@@ -1,6 +1,8 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { clamp } from '@axe/core/util/clamp';
+import { doorInHand } from '@axe/domain/map-editor/doors';
 import {
   cellsApart,
   gardensAmong,
@@ -24,10 +26,12 @@ import { boxBetween, builtOn, type CellBox } from '@axe/domain/map-editor/rooms'
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
+import { DUNGEON_PROP_ASSET_URLS } from '@axe/domain/media/texture-catalog';
 import { type Side } from '@axe/domain/tabletop/cell-steps';
 import { type CellGrid, cellGridOf, cellIndexAt, nearestCellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { placeableModelLabelKey } from '@axe/domain/tabletop/placeable-models';
+import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 
 /** What came of a garden drawn: it was laid, there was no room for one, or nothing was begun. */
@@ -60,6 +64,8 @@ const ROUND: readonly Side[] = ['s', 'w', 'n', 'e'];
 @Injectable()
 export class MapEditorGardens {
   private readonly state = inject(MapEditorState);
+  private readonly dungeonBuild = inject(DungeonBuildService);
+  private readonly rooms = inject(MapEditorRooms);
   private readonly t = inject(TRANSLATE_FN);
 
   /** The kind the next garden is laid out as. */
@@ -79,6 +85,15 @@ export class MapEditorGardens {
     const { cols, rows, cellPx, gridType } = this.state.current;
     return cellGridOf(cols, rows, cellPx, gridType);
   });
+
+  /** The gate of a garden walked through, its picture held in the room from now on. */
+  private readonly gate = computed(() =>
+    doorInHand(
+      'door_wicket',
+      this.t('feature.tabletop.dungeonGenerator.doorKind.door_wicket'),
+      this.dungeonBuild.registerAsset(DUNGEON_PROP_ASSET_URLS.door_wicket)
+    )
+  );
 
   /** The gardens of the map by their groups, each as it was laid out. */
   private readonly laid = computed<ReadonlyMap<string, GardenPlan>>(() => {
@@ -168,6 +183,7 @@ export class MapEditorGardens {
     const plan = this.planFor(draft);
     if (!plan) return 'tooSmall';
     this.lay({ ...plan, seed: seedNow() }, null);
+    this.rooms.lookOnto(cellsOfGarden(plan, this.grid()));
     this.state.endGesture();
     return 'done';
   }
@@ -282,6 +298,7 @@ export class MapEditorGardens {
       grid,
       newId,
       nameOf: ({ id }) => this.t(placeableModelLabelKey(id)),
+      gate: this.gate(),
     });
     if (before) liftGardenFloor(scene, this.groundOf(before, instead), grid);
     layGardenFloor(scene, floors, this.t('feature.mapEditor.garden.floorLayer'), grid);

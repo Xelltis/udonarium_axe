@@ -77,7 +77,7 @@ import {
   MIN_CORRIDOR_WIDTH,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { dungeonKitPictureUrl } from '@axe/domain/tabletop/dungeon/dungeon-models';
-import { DOOR_KINDS, type DoorKind } from '@axe/domain/tabletop/dungeon/furnishing-models';
+import { type DoorKind, WALL_DOOR_KINDS } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { MAX_DUNGEON_TRAPS } from '@axe/domain/tabletop/dungeon/trap-placing';
 import {
   clampFieldDensity,
@@ -220,7 +220,7 @@ export class DungeonGeneratorComponent {
   private readonly entranceOverride = signal<DungeonEntranceStyle | null>(null);
   /** The kind of door hung in every doorway, or null for the one the place hangs. */
   protected readonly doorKind = signal<DoorKind | null>(null);
-  protected readonly doorKinds = DOOR_KINDS;
+  protected readonly doorKinds = WALL_DOOR_KINDS;
   private readonly corridorOverride = signal<CorridorWidths | null>(null);
   private readonly doorOverride = signal<DoorWidths | null>(null);
   private readonly doubleDoorOverride = signal<number | null>(null);

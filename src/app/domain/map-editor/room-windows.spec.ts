@@ -1,10 +1,12 @@
 import { roomBuilt } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { windowsLetIn } from '@axe/domain/map-editor/room-windows';
+import { windowsLetIn, windowsTurnedToGarden } from '@axe/domain/map-editor/room-windows';
 import { builtOn, roomAt } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { cellColRow, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { cellCenterOf, cellColRow, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { roomBuilder } from '@axe/testing/room-builder';
 
 const BOX = { col: 4, row: 4, width: 9, height: 7 };
@@ -45,6 +47,39 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(papered.length).toBeGreaterThan(0);
       expect(papered.every(({ look }) => look.blocksSight && !look.blocksLight)).toBe(true);
       expect(lit(once, 'mattedHouse', 'parlour')).toEqual(once);
+    });
+
+    it('are turned to a garden laid beside it, the tall furniture before them put across the room and the rest left be', () => {
+      const bare = roomBuilt([], BOX, roomStyleOf('mattedHouse'), 2, builder);
+      const { x, y } = cellCenterOf(grid, cellIndexOf(grid, 8, 9));
+      const stood = { x: x / grid.sizePx, y: y / grid.sizePx, turn: 180, fitting: true } as const;
+      const piece = (id: string, model: string, more: Partial<SceneThing>): SceneThing => ({
+        ...bundledThing(placeableModelOf(model)!, model),
+        id,
+        ...stood,
+        ...more,
+      });
+      const alcove = piece('alcove', 'prop_tokonoma', {});
+      const table = piece('table', 'prop_zataku', { x: stood.x - 2.6 });
+      const own = piece('own', 'prop_byobu', { x: stood.x + 2.6, fitting: undefined });
+      const across = cellCenterOf(grid, cellIndexOf(grid, 8, 5));
+      const lamp = piece('lamp', 'prop_andon', { y: across.y / grid.sizePx, turn: 0 });
+      const inside = [...lit(bare, 'mattedHouse', 'parlour'), alcove, table, own, lamp];
+      const room = roomAt(builtOn(inside, grid), grid, cellIndexOf(grid, 8, 7))!;
+      const isGarden = (cell: number) => cellColRow(grid, cell).row > 10;
+      const turned = windowsTurnedToGarden(inside, room, { ...builder, isGarden });
+
+      expect(windowsOf(turned).every(({ row }) => row >= 9)).toBe(true);
+      expect(windowsOf(turned).length).toBeGreaterThan(3);
+      const [now] = turned.filter(({ id }) => id === 'alcove');
+      expect(now.turn).toBe(0);
+      expect(now.y).toBeLessThan(alcove.y - 2);
+      // The lamp that stood there stands where that did.
+      expect(turned.find(({ id }) => id === 'lamp')).toMatchObject({ x: alcove.x, y: alcove.y });
+      expect([table, own].every((one) => turned.includes(one))).toBe(true);
+      const again = roomAt(builtOn(turned, grid), grid, cellIndexOf(grid, 8, 7))!;
+      expect(windowsTurnedToGarden(turned, again, { ...builder, isGarden })).toBe(turned);
+      expect(windowsTurnedToGarden(inside, room, builder)).toBe(inside);
     });
 
     it('are none in a room kept for things, nor in the wall it shares with another room', () => {

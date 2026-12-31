@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MapEditorGardenBarComponent } from '@axe/features/map-editor/editor/map-editor-garden-bar.component';
 import { MapEditorGardenToolComponent } from '@axe/features/map-editor/editor/map-editor-garden-tool.component';
 import { MapEditorGardens } from '@axe/features/map-editor/editor/map-editor-gardens';
+import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -11,7 +12,7 @@ describe('what a garden is laid out and changed with', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [MapEditorGardenBarComponent, MapEditorGardenToolComponent],
-      providers: [...TEST_PROVIDERS, MapEditorState, MapEditorGardens],
+      providers: [...TEST_PROVIDERS, MapEditorState, MapEditorGardens, MapEditorRooms],
     });
     const state = TestBed.inject(MapEditorState);
     gardens = TestBed.inject(MapEditorGardens);

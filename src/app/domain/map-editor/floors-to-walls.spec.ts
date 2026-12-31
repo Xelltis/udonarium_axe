@@ -1,3 +1,4 @@
+import { doorInHand } from '@axe/domain/map-editor/doors';
 import { floorChangedIn, floorSeen } from '@axe/domain/map-editor/floor-changes';
 import { floorsToWalls } from '@axe/domain/map-editor/floors-to-walls';
 import { layGardenFloor } from '@axe/domain/map-editor/garden-floor';
@@ -74,7 +75,11 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])('the ground of a garden,
 
   it('ends at the fence round it, and at the gate in that as the fence would run on, and none of it lies past them', () => {
     const scene = createScene(24, 24, 50, gridType);
-    const { things, floors } = gardenLaid(plan, builtOn([], grid), { ...builder, nameOf: ({ id }) => id });
+    const { things, floors } = gardenLaid(plan, builtOn([], grid), {
+      ...builder,
+      nameOf: ({ id }) => id,
+      gate: doorInHand('door_wicket', 'gate', ''),
+    });
     scene.things = things;
     layGardenFloor(scene, floors, 'garden', grid);
     const layer = floorsToWalls(scene).layers.find((one): one is CellLayer => one.kind === 'cell' && !!one.split)!;

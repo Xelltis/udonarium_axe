@@ -270,7 +270,8 @@
       "moss_ground": "Moss",
       "black_pebbles": "Black pebbles",
       "garden_gutter": "Kerb and pebble gutter",
-      "shrine_paving": "Shrine approach paving"
+      "shrine_paving": "Shrine approach paving",
+      "door_wicket": "Bamboo wicket gate"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -4580,7 +4581,8 @@
           "door_segment": "Blast shutters",
           "door_fusuma": "Fusuma doors",
           "door_classroom": "Classroom doors",
-          "door_lattice": "Lattice doors"
+          "door_lattice": "Lattice doors",
+          "door_wicket": "Bamboo wicket gate"
         },
         "kind": {
           "battlefield": "Battlefield",
@@ -7856,7 +7858,7 @@
         "long_heldWheel": "Changes the size of what is held",
         "long_rightDrag": "Slides the view in 2D, looks round in 3D",
         "long_middleDrag": "Move level over the map",
-        "long_altDrag": "Copies a thing and moves the copy",
+        "long_altDrag": "Copies a thing and moves the copy; draws a room without leaning it on the wall beside",
         "long_alt": "Keeps things off the grid while held",
         "long_shiftPress": "Adds to what is picked, or takes away",
         "long_pinch": "Zooms",
@@ -7889,7 +7891,8 @@
         "long_shiftRightDrag": "In 3D, move level over the floor",
         "deed_garden": "lay out a garden",
         "deed_pickGarden": "pick a garden",
-        "deed_moveGarden": "move the garden"
+        "deed_moveGarden": "move the garden",
+        "deed_roomApart": "keep off the wall beside"
       },
       "shown": {
         "title": "View",

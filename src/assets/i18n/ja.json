@@ -270,7 +270,8 @@
       "moss_ground": "苔",
       "black_pebbles": "黒い玉石",
       "garden_gutter": "縁石と玉石の溝",
-      "shrine_paving": "参道の石敷き"
+      "shrine_paving": "参道の石敷き",
+      "door_wicket": "枝折戸"
     },
     "reorder": {
       "toTop": "いちばん上へ",
@@ -4580,7 +4581,8 @@
           "door_segment": "装甲シャッター",
           "door_fusuma": "襖",
           "door_classroom": "教室の引き戸",
-          "door_lattice": "格子戸"
+          "door_lattice": "格子戸",
+          "door_wicket": "枝折戸"
         },
         "kind": {
           "battlefield": "戦場",
@@ -7856,7 +7858,7 @@
         "long_heldWheel": "持っている物の大きさを変える",
         "long_rightDrag": "2Dでは見る場所を動かし、3Dでは回り込む",
         "long_middleDrag": "見る場所を水平に動かす",
-        "long_altDrag": "置いてある物を複製して動かす",
+        "long_altDrag": "置いてある物を複製して動かす。部屋は隣の壁に寄せずに作る",
         "long_alt": "押している間、マスに寄せない",
         "long_shiftPress": "選ぶ物を足す・外す",
         "long_pinch": "寄る・引く",
@@ -7889,7 +7891,8 @@
         "long_shiftRightDrag": "3Dで、床に沿って水平に動く",
         "deed_garden": "庭を作る",
         "deed_pickGarden": "庭を選ぶ",
-        "deed_moveGarden": "庭ごと動かす"
+        "deed_moveGarden": "庭ごと動かす",
+        "deed_roomApart": "隣の壁に寄せない"
       },
       "shown": {
         "title": "表示",

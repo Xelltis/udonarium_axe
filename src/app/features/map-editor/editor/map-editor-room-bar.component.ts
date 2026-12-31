@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { wallsPictureUrl } from '@axe/domain/map-editor/room-styles';
-import { DOOR_KINDS } from '@axe/domain/tabletop/dungeon/furnishing-models';
+import { WALL_DOOR_KINDS } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { placeableModelIconUrl } from '@axe/domain/tabletop/placeable-models';
 import {
@@ -116,7 +116,7 @@ export class MapEditorRoomBarComponent {
     const hung = rooms.doorKind();
     if (hung === undefined) return [];
     const style = rooms.wallStyle();
-    return [null, ...DOOR_KINDS].map((kind) => ({
+    return [null, ...WALL_DOOR_KINDS].map((kind) => ({
       id: kind ?? 'door_own',
       picture: kind ? placeableModelIconUrl(kind) : style && wallsPictureUrl(style),
       icon: 'auto_awesome',

@@ -1,3 +1,4 @@
+import { doorInHand } from '@axe/domain/map-editor/doors';
 import {
   cellsOfGarden,
   frontOf,
@@ -13,7 +14,7 @@ import { roomBuilt } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
 import { builtKindOf, builtOn } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
+import { bundledNameOf, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import { type Side, SIDES } from '@axe/domain/tabletop/cell-steps';
 import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
@@ -24,7 +25,7 @@ const GRIDS = [GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL];
 describe.each(GRIDS)('a garden laid out, on a grid of kind %s', (gridType) => {
   const builder = roomBuilder(gridType, 40, 40);
   const { grid, newId } = builder;
-  const gardener = { grid, newId, nameOf: ({ id }: { id: string }) => id };
+  const gardener = { grid, newId, nameOf: ({ id }: { id: string }) => id, gate: doorInHand('door_wicket', 'gate', '') };
   const EMPTY = builtOn([], grid);
   const lay = (plan: GardenPlan, built = EMPTY) => gardenLaid(plan, built, gardener);
   const boxFor = (kind: GardenKind, front: Side, more = 0) => {
@@ -104,6 +105,9 @@ describe.each(GRIDS)('a garden laid out, on a grid of kind %s', (gridType) => {
       );
       const steps = named(things, 'prop_steppingStones');
       expect(steps.length).toBeGreaterThan(1);
+      const [gate, ...more] = things.filter((thing) => isWallDoor(thing));
+      expect([more, bundledNameOf(gate.look.model), gate.look.height]).toEqual([[], 'door_wicket', 0.8]);
+      expect(Math.min(...steps.map((step) => Math.hypot(step.x - gate.x, step.y - gate.y)))).toBeLessThan(2.2);
       const [basin] = named(things, 'prop_tsukubai');
       const [lantern] = named(things, 'prop_stoneLantern');
       if (basin) expect(Math.hypot(basin.x - lantern.x, basin.y - lantern.y)).toBeLessThan(1.7);

@@ -10,6 +10,7 @@ import {
   type DoorKind,
   doorModelTurn,
   DOORS_SEEN_OVER,
+  GATES_TALL,
 } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { cellCenterOf, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
@@ -56,9 +57,10 @@ export function doorLook(hung: DoorHung, name: string, height: number, face: str
   };
 }
 
-/** A kind of door as it is taken off the shelf. */
+/** A kind of door as it is taken off the shelf, a gate as tall as the fence it is made for. */
 export function doorInHand(kind: DoorKind, name: string, face: string): ThingInHand {
-  return { width: 1, depth: DOOR_THICK, turn: 0, lift: 0, look: doorLook(doorOfKind(kind), name, DOOR_TALL, face) };
+  const look = doorLook(doorOfKind(kind), name, GATES_TALL[kind] ?? DOOR_TALL, face);
+  return { width: 1, depth: DOOR_THICK, turn: 0, lift: 0, look };
 }
 
 /** Which way the model of a door is turned within its block, drawn as itself in one made deep rather than wide. */

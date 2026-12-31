@@ -138,6 +138,7 @@ door_segment e060f68a2483d637
 door_shutter a9f7d680398e7d07
 door_steel f7498b44a6de9e68
 door_stone 957d9db6838ef034
+door_wicket e09229b64e39eefe
 door_wood 7357a63d5bd04c4d
 fountain 9c1e040c0955e73d
 grove_quad f6442846631eb670

@@ -54,6 +54,8 @@ export interface Builder {
   };
   /** Whether a cell of wall lies between a floor on posts and one of earth, come through as from out of doors; none does where it is not told. */
   readonly isStepped?: (cell: number) => boolean;
+  /** Whether a cell is of the ground of a garden, which a room beside it looks out on; none is where it is not told. */
+  readonly isGarden?: (cell: number) => boolean;
 }
 
 /** The most cells one stretch of wall is built over, as a generated dungeon's are. */

@@ -185,6 +185,39 @@ export function boxBetween(grid: CellGrid, from: number, to: number): CellBox {
   return { col, row, width: Math.abs(a.col - b.col) + 1, height: Math.abs(a.row - b.row) + 1 };
 }
 
+/** How much of a side of a rectangle has to run right beside walls for it to lean on them: so many cells at least, and so much of it. */
+const LEANS_FROM = 3;
+const LEANS_SHARE = 0.4;
+
+/**
+ * A rectangle a room is drawn over with each side that runs right beside a wall there already laid on that wall, for the
+ * two rooms to share it rather than to stand with two walls side by side. A side that is on walls as it is stays there.
+ */
+export function boxLeantOn(box: CellBox, built: BuiltCells, grid: CellGrid): CellBox {
+  if (built.size < 1) return box;
+  let { col: left, row: top } = box;
+  let [right, foot] = [box.col + box.width - 1, box.row + box.height - 1];
+  const wallsAlong = (isColumn: boolean, at: number) => {
+    const [from, to] = isColumn ? [top + 1, foot] : [left + 1, right];
+    let count = 0;
+    for (let along = from; along < to; along++) {
+      if (built.has(isColumn ? cellIndexOf(grid, at, along) : cellIndexOf(grid, along, at))) count++;
+    }
+    return { count, share: count / Math.max(1, to - from) };
+  };
+  const leant = (isColumn: boolean, at: number, out: number): number => {
+    if (wallsAlong(isColumn, at).share >= LEANS_SHARE) return at;
+    const [found] = [at + out, at - out].filter((beside) => {
+      const { count, share } = wallsAlong(isColumn, beside);
+      return count >= LEANS_FROM && share >= LEANS_SHARE;
+    });
+    return found ?? at;
+  };
+  [left, right] = [leant(true, left, -1), leant(true, right, 1)];
+  [top, foot] = [leant(false, top, -1), leant(false, foot, 1)];
+  return { col: left, row: top, width: right - left + 1, height: foot - top + 1 };
+}
+
 /** All of the cells of a rectangle that are on the board, row by row. */
 export function cellsInBox({ col, row, width, height }: CellBox, grid: CellGrid): number[] {
   return Array.from({ length: width * height }, (_, at) =>

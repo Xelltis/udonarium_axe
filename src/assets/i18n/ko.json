@@ -270,7 +270,8 @@
       "moss_ground": "이끼",
       "black_pebbles": "검은 조약돌",
       "garden_gutter": "연석과 자갈 도랑",
-      "shrine_paving": "참배길 돌바닥"
+      "shrine_paving": "참배길 돌바닥",
+      "door_wicket": "대나무 쪽문"
     },
     "reorder": {
       "toTop": "맨 위로",
@@ -4580,7 +4581,8 @@
           "door_segment": "방폭 셔터",
           "door_fusuma": "맹장지문",
           "door_classroom": "교실 미닫이문",
-          "door_lattice": "격자문"
+          "door_lattice": "격자문",
+          "door_wicket": "대나무 쪽문"
         },
         "kind": {
           "battlefield": "전장",
@@ -7856,7 +7858,7 @@
         "long_heldWheel": "들고 있는 물건의 크기 바꾸기",
         "long_rightDrag": "2D에서는 보는 곳을 옮기고, 3D에서는 둘러보기",
         "long_middleDrag": "보는 곳을 수평으로 이동",
-        "long_altDrag": "놓인 물건을 복제해서 옮기기",
+        "long_altDrag": "놓인 물건을 복제해서 옮기기. 방은 옆 벽에 붙이지 않고 만들기",
         "long_alt": "누르는 동안 칸에 맞추지 않기",
         "long_shiftPress": "고른 물건에 더하기·빼기",
         "long_pinch": "확대·축소",
@@ -7889,7 +7891,8 @@
         "long_shiftRightDrag": "3D에서 바닥을 따라 수평으로 이동",
         "deed_garden": "정원 만들기",
         "deed_pickGarden": "정원 고르기",
-        "deed_moveGarden": "정원째 옮기기"
+        "deed_moveGarden": "정원째 옮기기",
+        "deed_roomApart": "옆 벽에 붙이지 않기"
       },
       "shown": {
         "title": "표시",

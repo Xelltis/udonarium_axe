@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DOOR_KINDS } from '@axe/domain/tabletop/dungeon/furnishing-models';
+import { WALL_DOOR_KINDS } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { MapEditorRoomBarComponent } from '@axe/features/map-editor/editor/map-editor-room-bar.component';
 import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
@@ -40,7 +40,7 @@ describe('MapEditorRoomBarComponent', () => {
     expect(deed('door_iris')).toBeNull();
     expect(deed('round')!.disabled).toBe(true);
     await press('door');
-    expect(DOOR_KINDS.every((kind) => deed(kind)?.querySelector('img'))).toBe(true);
+    expect(WALL_DOOR_KINDS.every((kind) => deed(kind)?.querySelector('img'))).toBe(true);
     expect(deed('door_own')!.getAttribute('aria-pressed')).toBe('true');
     expect(deed('round')!.disabled).toBe(false);
 

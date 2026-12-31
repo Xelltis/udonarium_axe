@@ -270,7 +270,8 @@
       "moss_ground": "苔蘚",
       "black_pebbles": "黑色卵石",
       "garden_gutter": "緣石與卵石溝",
-      "shrine_paving": "參道石板"
+      "shrine_paving": "參道石板",
+      "door_wicket": "竹編柴扉"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -4580,7 +4581,8 @@
           "door_segment": "防爆閘門",
           "door_fusuma": "襖門",
           "door_classroom": "教室推拉門",
-          "door_lattice": "格子門"
+          "door_lattice": "格子門",
+          "door_wicket": "竹編柴扉"
         },
         "kind": {
           "battlefield": "戰場",
@@ -7856,7 +7858,7 @@
         "long_heldWheel": "改變手中物件的大小",
         "long_rightDrag": "2D中移動視野，3D中環視",
         "long_middleDrag": "水平移動檢視位置",
-        "long_altDrag": "複製已放置的物件並移動",
+        "long_altDrag": "複製已放置的物件並移動。畫房間時不貼靠相鄰的牆",
         "long_alt": "按住時不對齊格子",
         "long_shiftPress": "增選或取消選擇",
         "long_pinch": "縮放",
@@ -7889,7 +7891,8 @@
         "long_shiftRightDrag": "在3D中沿地板水平移動",
         "deed_garden": "造庭園",
         "deed_pickGarden": "選擇庭園",
-        "deed_moveGarden": "移動整個庭園"
+        "deed_moveGarden": "移動整個庭園",
+        "deed_roomApart": "不貼靠相鄰的牆"
       },
       "shown": {
         "title": "顯示",
