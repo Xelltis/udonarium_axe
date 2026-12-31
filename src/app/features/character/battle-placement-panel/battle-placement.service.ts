@@ -4,6 +4,7 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
+import { StoreyRoomService } from '@axe/application/tabletop/storey-room.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -12,7 +13,6 @@ import { Config } from '@axe/domain/peer/config';
 import { cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { gatherSpotsAround } from '@axe/domain/tabletop/move/gather-cells';
 import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
-import { occupiedCells } from '@axe/domain/tabletop/move/occupied-cells';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
@@ -44,6 +44,7 @@ export class BattlePlacementService {
   }
   private readonly zones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
+  private readonly room = inject(StoreyRoomService);
   private readonly chat = inject(ChatMessageService);
 
   /** The distances the room writes for two sides to start at. */
@@ -147,31 +148,30 @@ export class BattlePlacementService {
       .map((entry) => entry.piece)
       .filter((piece) => !anchors.has(piece) && anchors.has(anchorOf.get(piece.identifier) ?? piece));
     const moving = new Set([...anchors, ...carried].map((piece) => piece.identifier));
-    const taken = occupiedCells(
-      grid,
-      everyone.map((entry) => entry.piece).filter((piece) => !moving.has(piece.identifier)),
-      ''
-    );
-    const spots = [
-      ...gatherSpotsAround(grid, table.gridSize, startA, groupA, taken),
-      ...gatherSpotsAround(grid, table.gridSize, startB, groupB, taken),
-    ];
+    const standing = everyone.map((entry) => entry.piece).filter((piece) => !moving.has(piece.identifier));
+    // Each side stands on the storey its leader does, or on the highest under that where it ends off the edge of the floor.
+    const storey = this.room.storeyOf(leader);
+    const gathered = (at: number, group: readonly GameCharacter[], on: number) => {
+      const taken = this.room.takenOn(on, table, grid, standing);
+      return this.room.spotsOn(on, table, gatherSpotsAround(grid, table.gridSize, at, group, taken));
+    };
+    const spots = [...gathered(startA, groupA, storey), ...gathered(startB, groupB, this.room.storeyUnder(to, storey))];
     GameObject.batch(() => {
-      for (const spot of spots) {
-        spot.character.location.x = spot.x;
-        spot.character.location.y = spot.y;
-        spot.character.posZ = 0;
-        spot.character.engagementZone = '';
-        spot.character.zoneLeaveRound = '';
-        spot.character.update();
+      for (const { carrier, x, y, z } of spots) {
+        carrier.location.x = x;
+        carrier.location.y = y;
+        carrier.posZ = z ?? 0;
+        carrier.engagementZone = '';
+        carrier.zoneLeaveRound = '';
+        carrier.update();
       }
       for (const piece of carried) {
         piece.engagementZone = '';
         piece.zoneLeaveRound = '';
       }
     });
-    for (const spot of spots) this.links.carryBound(spot.character);
-    for (const spot of spots) this.objectChange.notifyChanged(spot.character.identifier);
+    for (const { carrier } of spots) this.links.carryBound(carrier);
+    for (const { carrier } of spots) this.objectChange.notifyChanged(carrier.identifier);
     if (spots.length > 0) SoundEffect.play(PresetSound.piecePut);
     return spots.length > 0;
   }

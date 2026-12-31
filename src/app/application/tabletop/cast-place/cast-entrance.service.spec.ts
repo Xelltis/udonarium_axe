@@ -5,8 +5,10 @@ import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-plac
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { locationFor } from '@axe/domain/tabletop/cast-place/bench-standing';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { type CastPlaceRoom, castPlaceRoom } from '@axe/testing/cast-place-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 describe('CastEntranceService', () => {
   let room: CastPlaceRoom;
@@ -44,6 +46,22 @@ describe('CastEntranceService', () => {
     expect([apart(hero, friend), apart(goblin, foe)]).toEqual([1, 1]);
     expect([hero, goblin].map((piece) => castPlaces.isInScene(piece))).toEqual([true, true]);
     expect([hero, goblin].map((piece) => piece.location.bench)).toEqual([undefined, undefined]);
+  });
+
+  it('brings a piece in on the storey those of its side are on', () => {
+    const bench = room.place('bench', 0, 21, 6);
+    layUpperFloor(TableSelecter.instance.viewTable!, { col: 2, row: 2, width: 3, height: 3 });
+    const friend = room.piece('friend', 3, 3);
+    const hero = room.piece('hero', 0, 21, 1, bench);
+    const cellPx = TableSelecter.instance.viewTable!.gridSize;
+
+    entrance.enter([hero]);
+    expect([apart(hero, friend), hero.posZ]).toEqual([1, 0]);
+
+    entrance.leave([hero]);
+    friend.posZ = 2 * cellPx;
+    entrance.enter([hero]);
+    expect([apart(hero, friend), hero.posZ]).toEqual([1, 2 * cellPx]);
   });
 
   it('brings several in on the stage, each in a cell of its own', () => {

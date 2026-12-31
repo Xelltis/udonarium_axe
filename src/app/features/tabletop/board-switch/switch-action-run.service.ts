@@ -11,6 +11,7 @@ import { BoardSceneLoader } from '@axe/application/tabletop/board-scene-loader';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
+import { StoreyRoomService } from '@axe/application/tabletop/storey-room.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { copyPartsAlong } from '@axe/application/ui/tabletop-context-menu-actions';
@@ -59,7 +60,6 @@ import { MAX_SWITCH_TIMERS, switchActionAt, switchActionPath } from '@axe/domain
 import { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { gatherSpotsAround } from '@axe/domain/tabletop/move/gather-cells';
-import { occupiedCells } from '@axe/domain/tabletop/move/occupied-cells';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
@@ -139,6 +139,7 @@ export class SwitchActionRunService {
   private readonly rolls = inject(RollAnswerService);
   private readonly choices = inject(SwitchChoiceService);
   private readonly tableActions = inject(SwitchTableActionsService);
+  private readonly room = inject(StoreyRoomService);
   private readonly roomActions = inject(SwitchRoomActionsService);
   private readonly timers = inject(SwitchTimerService);
   private readonly t = inject(TRANSLATE_FN);
@@ -626,15 +627,35 @@ export class SwitchActionRunService {
       copy.location = { name: 'table', x: copy.location.x, y: copy.location.y };
       return copy;
     });
-    const spots = gatherSpotsAround(grid, grid.sizePx, start, copies, occupiedCells(grid, characters, ''));
+    const storey = this.storeyToGatherOn(action.place, context);
+    this.setOutCopies(template, copies, { grid, table, start, storey }, characters, context);
+  }
+
+  /** Stands copies of a piece round a cell of a storey, nearest first, and does away with those there is no room for. */
+  private setOutCopies(
+    of: GameCharacter,
+    copies: readonly GameCharacter[],
+    at: { readonly grid: CellGrid; readonly table: GameTable; readonly start: number; readonly storey: number },
+    standing: readonly GameCharacter[],
+    context: SwitchPressContext
+  ): void {
+    const { grid, table, start, storey } = at;
+    const taken = this.room.takenOn(storey, table, grid, standing);
     const placed = new Set<GameCharacter>();
-    for (const spot of spots) {
-      spot.character.location = { name: 'table', x: spot.x, y: spot.y };
-      placed.add(spot.character);
-      copyPartsAlong(template, spot.character);
+    const found = gatherSpotsAround(grid, grid.sizePx, start, copies, taken);
+    for (const { carrier: copy, x, y, z } of this.room.spotsOn(storey, table, found)) {
+      copy.location = { name: 'table', x, y };
+      copy.posZ = z ?? 0;
+      placed.add(copy);
+      copyPartsAlong(of, copy);
     }
     for (const copy of copies) if (!placed.has(copy)) copy.destroy();
     context.made.push(...placed);
+  }
+
+  /** The storey copies are set down on: that of the switch, or of the presser's piece where they gather round that. */
+  private storeyToGatherOn(place: SwitchSpawnPlace, { character, host }: SwitchPressContext): number {
+    return place === 'presser' && character?.location.name === 'table' ? this.room.storeyOf(character) : host.storey;
   }
 
   /** The cell copies gather round: the middle of what the switch sits on, or the presser's piece. */
@@ -706,6 +727,8 @@ export class SwitchActionRunService {
     action: SwitchReveal,
     context: SwitchPressContext
   ): void {
+    const table = this.tableSelecter.viewTable;
+    if (!table) return;
     const characters = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     const start =
       action.place === 'origin' ? pieceCellOf(grid, piece, grid.sizePx) : this.gatherStart(grid, action.place, context);
@@ -715,15 +738,8 @@ export class SwitchActionRunService {
       const copy = this.concealment.copyOut(piece);
       if (copy instanceof GameCharacter) copies.push(copy);
     }
-    const spots = gatherSpotsAround(grid, grid.sizePx, start, copies, occupiedCells(grid, characters, ''));
-    const placed = new Set<GameCharacter>();
-    for (const spot of spots) {
-      spot.character.location = { name: 'table', x: spot.x, y: spot.y };
-      placed.add(spot.character);
-      copyPartsAlong(piece, spot.character);
-    }
-    for (const copy of copies) if (!placed.has(copy)) copy.destroy();
-    context.made.push(...placed);
+    const storey = action.place === 'origin' ? this.room.storeyOf(piece) : this.storeyToGatherOn(action.place, context);
+    this.setOutCopies(piece, copies, { grid, table, start, storey }, characters, context);
   }
 
   /**

@@ -4,22 +4,26 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { BattlePlacementService } from '@axe/features/character/battle-placement-panel/battle-placement.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 const GRID = 50;
 
 describe('BattlePlacementService', () => {
   let service: BattlePlacementService;
+  let table: GameTable;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     Config.instance.zoneEnabled = true;
-    const table = new GameTable();
+    table = new GameTable();
     table.width = 40;
     table.height = 40;
     table.gridSize = GRID;
     table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
     service = TestBed.inject(BattlePlacementService);
   });
 
@@ -64,6 +68,18 @@ describe('BattlePlacementService', () => {
     );
     expect([resting.location.x, resting.location.y]).toEqual([20 * GRID, 20 * GRID]);
     expect(service.distanceM(leader, other)).toBe(10);
+  });
+
+  it('keeps each side on the storey of its leader, or on the ground where it ends off the edge of the floor', () => {
+    layUpperFloor(table, { col: 0, row: 0, width: 20, height: 20 });
+    const [leader, ally, other] = [pieceAt(5, 5), pieceAt(30, 30), pieceAt(1, 1, true)];
+    leader.posZ = 2 * GRID;
+
+    service.place(leader, other, 0, 10);
+    expect([leader, ally, other].map(({ posZ }) => posZ)).toEqual([2 * GRID, 2 * GRID, 2 * GRID]);
+
+    service.place(leader, other, 0, 30);
+    expect([leader, ally, other].map(({ posZ }) => posZ)).toEqual([2 * GRID, 2 * GRID, 0]);
   });
 
   it('sets out a piece riding another, or held on to by another, with that one', () => {

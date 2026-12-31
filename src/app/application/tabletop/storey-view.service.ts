@@ -166,10 +166,10 @@ export class StoreyViewService {
     return this.isPieceShown(piece) && this.isPointInView(this.pointOf(piece));
   }
 
-  /** Which storey the seat sees of the table at a point of it: the highest it is shown with a floor there, else the ground. */
-  storeySeenAt(x: number, y: number): number {
+  /** Which storey the seat sees of the table at a point of it: the highest it is shown, or no higher than told, with a floor there, else the ground. */
+  storeySeenAt(x: number, y: number, upTo = this.level()): number {
     const floors = this.floors();
-    return floors ? floorSeenAt(floors, x, y, this.level()).storey : 1;
+    return floors ? floorSeenAt(floors, x, y, upTo).storey : 1;
   }
 
   /** How high over the board the floor of a storey is walked, in table pixels: none for the ground. */

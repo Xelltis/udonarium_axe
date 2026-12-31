@@ -67,6 +67,7 @@ import {
 } from '@axe/features/tabletop/board-switch/switch-table-actions.service';
 import { SwitchTimerService } from '@axe/features/tabletop/board-switch/switch-timer.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 import type { MockInstance } from 'vitest';
 
 const GRID = 50;
@@ -942,6 +943,21 @@ describe('SwitchPressService', () => {
       expect(new Set(cells).size).toBe(3);
       expect(cells).not.toContain('5,5');
       expect(goblin.location.name).toBe('graveyard');
+    });
+
+    it('sets copies down on the storey of the switch', async () => {
+      layUpperFloor(TableSelecter.instance.viewTable!, { col: 4, row: 4, width: 3, height: 3 });
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      goblin.location = { name: 'graveyard', x: 0, y: 0 } as never;
+      copiesOf(goblin);
+      const target = { identifier: goblin.identifier, name: 'ゴブリン' };
+      const actions = [{ kind: 'spawn', target, count: 2, place: 'host', delayMs: 0, extra: {} }] as never;
+
+      const press = chestAt(5, 5, { actions });
+      (press.parent as Terrain).storey = '2';
+      await presses.press(press);
+
+      expect(onTable('ゴブリン').map(({ posZ }) => posZ)).toEqual([2 * GRID, 2 * GRID]);
     });
 
     it('sets a creature of many parts out whole, each part copied once the last is out of the graveyard and stood on its middle', async () => {

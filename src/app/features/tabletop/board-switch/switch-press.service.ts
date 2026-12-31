@@ -42,6 +42,7 @@ import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import type {
   SwitchActionRunService,
@@ -109,6 +110,8 @@ export interface SwitchHost {
   name: string;
   /** The cells it stands over on the table being looked at (see `switchHostCells`), none where it stands off it. */
   cells: ReadonlySet<number>;
+  /** The storey it is on, counted from the ground up. */
+  storey: number;
 }
 
 /**
@@ -169,10 +172,16 @@ export class SwitchPressService {
   hostOf(target: BoardSwitch): SwitchHost {
     const host: ObjectNode | null = target.parent;
     const grid = this.grid();
-    if (!host) return { name: '', cells: NO_CELLS };
+    if (!host) return { name: '', cells: NO_CELLS, storey: 1 };
     const name = switchHostSaidNameOf(host);
     const placed = host instanceof TableTrigger || host instanceof TabletopObject;
-    return { name, cells: grid && placed ? switchHostCells(host, grid) : NO_CELLS };
+    return { name, cells: grid && placed ? switchHostCells(host, grid) : NO_CELLS, storey: this.storeyOfHost(host) };
+  }
+
+  /** The storey what a switch sits on is of, as it says, or stands on, as a piece does. */
+  private storeyOfHost(host: ObjectNode): number {
+    if (host instanceof TableTrigger || host instanceof Terrain) return storeyOf(host);
+    return host instanceof TabletopObject ? this.storeys.storeyOf(host) : 1;
   }
 
   /** Why this seat may not press the switch just now, or null where it may. */

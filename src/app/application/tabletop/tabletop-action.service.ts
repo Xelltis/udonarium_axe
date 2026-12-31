@@ -5,6 +5,7 @@ import { PointerCoordinate } from '@axe/application/input/pointer-device.service
 import { PartyService } from '@axe/application/party/party.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PartySetOutService } from '@axe/application/tabletop/party-set-out.service';
+import { StoreyRoomService } from '@axe/application/tabletop/storey-room.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import {
   bundledTerrainImage,
@@ -42,7 +43,6 @@ import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { gatherSpotsAround } from '@axe/domain/tabletop/move/gather-cells';
 import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
-import { occupiedCells } from '@axe/domain/tabletop/move/occupied-cells';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import type { SolidKind } from '@axe/domain/tabletop/solid/solid-kind';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
@@ -68,6 +68,7 @@ export class TabletopActionService {
   private readonly partyService = inject(PartyService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly setOut = inject(PartySetOutService);
+  private readonly room = inject(StoreyRoomService);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
@@ -418,7 +419,7 @@ export class TabletopActionService {
   }
 
   /**
-   * Standing a party's pieces around one spot, the nearest ground first.
+   * Standing a party's pieces around one spot, on the storey seen there, the nearest ground first.
    *
    * The spot itself is taken and the rest are laid around it, so a party gathered on a doorway
    * stands in the doorway rather than in a row running off it. Ground anybody else is standing
@@ -449,11 +450,10 @@ export class TabletopActionService {
     const carriers = this.setOut.carriersOf(chains);
     const moving = this.setOut.movingWith(carriers, gathering);
     const standing = this.partyService.characters().filter((character) => !moving.has(character));
-    const spots = gatherSpotsAround(grid, table.gridSize, start, carriers, occupiedCells(grid, standing, ''));
-    const moved = this.setOut.setOut(
-      spots.map((spot) => ({ carrier: spot.character, x: spot.x, y: spot.y })),
-      chains
-    );
+    const storey = this.room.storeyAt(position);
+    const taken = this.room.takenOn(storey, table, grid, standing);
+    const spots = gatherSpotsAround(grid, table.gridSize, start, carriers, taken);
+    const moved = this.setOut.setOut(this.room.spotsOn(storey, table, spots), chains);
     for (const piece of moved) this.objectChange.notifyChanged(piece.identifier);
     if (spots.length > 0) SoundEffect.play(PresetSound.piecePut);
     const placed = new Set(spots.map((spot) => spot.character));
