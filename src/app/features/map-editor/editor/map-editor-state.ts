@@ -192,10 +192,17 @@ export class MapEditorState {
   /** The storey worked on, counted from the ground up, which is the first. */
   readonly storey = this.storeyInHand.asReadonly();
 
+  /**
+   * Puts back what a hand is in the middle of, set by whoever follows the hand: called before anything else is taken up
+   * in place of what it works on, as another storey or a step of the history, for it not to go on in that.
+   */
+  leaveOff: () => void = () => undefined;
+
   /** Takes another storey in hand to be worked on; what was picked on the one before is let go of. */
   toStorey(storey: number): void {
     const to = clamp(storey, 1, storeysOf(this.scene).length);
     if (to === this.storeyInHand()) return;
+    this.leaveOff();
     this.storeyInHand.set(to);
     if (!this.mayUse(this.tool())) this.tool.set('select');
     if (to > 1) this.functionRole.set('trigger');
@@ -277,6 +284,7 @@ export class MapEditorState {
 
   /** Takes the scene back one recorded step; does nothing at the oldest step kept. */
   undo(): void {
+    this.leaveOff();
     const snapshot = this.history.undo();
     if (!snapshot) return;
     this.takeUp(snapshot);
@@ -286,6 +294,7 @@ export class MapEditorState {
 
   /** Puts back the step last undone; does nothing when there is none. */
   redo(): void {
+    this.leaveOff();
     const snapshot = this.history.redo();
     if (!snapshot) return;
     this.takeUp(snapshot);

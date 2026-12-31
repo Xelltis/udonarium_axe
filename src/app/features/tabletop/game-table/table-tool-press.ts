@@ -44,6 +44,8 @@ export class TableToolPress {
     return () => {
       for (const [type, hear] of heard) window.removeEventListener(type, hear, true);
       this.handedOver.clear();
+      // One still down is let go of unheard, and would keep the tool from every press after it.
+      this.forget();
     };
   }
 

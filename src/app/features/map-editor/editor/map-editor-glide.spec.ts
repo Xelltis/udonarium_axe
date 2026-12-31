@@ -48,6 +48,22 @@ describe('ViewGlide', () => {
     expect(went('ahead')).toBeCloseTo(-went('right'), 3);
   });
 
+  it('goes on where it is held again right after a tap, for as long as it is', () => {
+    glide.hold('pad ahead', { ahead: 1 });
+    vi.advanceTimersByTime(50);
+    glide.letGo('pad ahead');
+    vi.advanceTimersByTime(50);
+    glide.hold('pad ahead', { ahead: 1 });
+    vi.advanceTimersByTime(1000);
+    expect(went('ahead')).toBeGreaterThan(700);
+
+    glide.letGo('pad ahead');
+    vi.advanceTimersByTime(2000);
+    const count = steps.length;
+    vi.advanceTimersByTime(500);
+    expect(steps.length).toBe(count);
+  });
+
   it('stops at once where told to, whatever is held', () => {
     glide.hold('pad turnLeft', { turn: 1 });
     vi.advanceTimersByTime(300);

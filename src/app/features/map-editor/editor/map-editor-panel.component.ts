@@ -742,6 +742,7 @@ export class MapEditorPanelComponent {
       return width;
     });
     this.destroyRef.onDestroy(stopMeasuring);
+    this.state.leaveOff = () => this.leaveOff();
     this.destroyRef.onDestroy(() => {
       this.following?.abort();
       this.fingers.destroy();
@@ -1150,9 +1151,10 @@ export class MapEditorPanelComponent {
         carried ||= Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > CARRIED_PX;
         if (carried) this.things.bring(this.isOverStage(event) ? this.toSpot(event) : null, event.altKey);
       },
-      () => {
+      (event) => {
         if (!carried) return;
-        this.things.setDown();
+        // Taken away from the hand rather than let go of, as by the page being swiped, it is set down nowhere.
+        if (event.type === 'pointerup') this.things.setDown();
         this.things.hold(null);
       }
     );
@@ -1167,15 +1169,13 @@ export class MapEditorPanelComponent {
       const foot = (thing.lift + this.scene3d.liftOf()(thing)) * this.state.current.cellPx;
       this.level = () => foot;
     }
-    this.follow(
-      press,
-      (event) => this.things.face(this.toSpot(event), event.altKey),
-      () => {
-        this.things.letGo();
-        this.handling.set(false);
-        this.level = null;
-      }
-    );
+    this.ending = () => {
+      this.ending = null;
+      this.things.letGo();
+      this.handling.set(false);
+      this.level = null;
+    };
+    this.follow(press, (event) => this.things.face(this.toSpot(event), event.altKey), this.ending);
   }
 
   /** What stops the pointer being followed that is followed now. */
@@ -1251,11 +1251,22 @@ export class MapEditorPanelComponent {
     return () => heightPx + liftNow() - lifted;
   }
 
+  /** Ends what the hand on the map is in the middle of; null while it is at nothing. */
+  private ending: (() => void) | null = null;
+
+  /** Has the hand let go where it is of what it is in the middle of, for it not to go on in what is taken up in its place. */
+  private leaveOff(): void {
+    const { ending } = this;
+    if (!ending) return;
+    this.following?.abort();
+    ending();
+  }
+
   /** Puts the map to be seen in three dimensions, or from straight above, with the tool and what is picked as they are. */
   protected see3d(on: boolean): void {
     if (this.in3d() === on) return;
     this.commitTextEdit();
-    this.hands.up();
+    this.leaveOff();
     this.scene3d.forgetShown();
     this.glide.stop();
     this.in3d.set(on);
@@ -1330,6 +1341,7 @@ export class MapEditorPanelComponent {
       this.commitTextEdit();
       return;
     }
+    this.ending = () => this.endPress(event.pointerType === 'touch');
     if (this.isBuilding()) return this.pressRooms(event);
     if (this.state.tool() === 'look') {
       this.handling.set(true);
@@ -1498,6 +1510,12 @@ export class MapEditorPanelComponent {
       this.gesture.panLast = null;
       return;
     }
+    this.endPress(event.pointerType === 'touch');
+  }
+
+  /** Ends what a press with the tool in hand began, as the hand lets go of the map. */
+  private endPress(byTouch: boolean): void {
+    this.ending = null;
     this.handling.set(false);
     this.level = null;
     this.pressedAt = null;
@@ -1508,7 +1526,7 @@ export class MapEditorPanelComponent {
     if (this.state.tool() === 'look') return this.looks.up();
     if (this.state.tool() === 'steps') return this.steps.up();
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
-    if (event.pointerType === 'touch' && this.things.inHand()) this.things.hold(null);
+    if (byTouch && this.things.inHand()) this.things.hold(null);
     if (this.hands.up()) return;
     this.pointer.up();
   }

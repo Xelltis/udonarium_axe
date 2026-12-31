@@ -500,6 +500,67 @@ describe('MapEditorPanelComponent', () => {
     expect(component['state'].current.layers.some((layer) => layer.kind === 'relief')).toBe(false);
   });
 
+  it('sets a thing carried off the shelf down where it is let go of, and nowhere where it is taken away from the hand', () => {
+    const { things } = component as unknown as { things: MapEditorThings };
+    const setDown = vi.spyOn(things, 'setDown').mockReturnValue(true as never);
+    (component as unknown as { stage: () => unknown }).stage = () => ({ nativeElement: document.body });
+    const press = { button: 0, pointerId: 1, clientX: 0, clientY: 0 } as PointerEvent;
+    const send = (type: string) => {
+      const event = new PointerEvent(type, { bubbles: true, pointerId: 1 });
+      Object.defineProperty(event, 'clientX', { value: 90 });
+      document.body.dispatchEvent(event);
+    };
+    for (const [end, times] of [
+      ['pointercancel', 0],
+      ['pointerup', 1],
+    ] as const) {
+      component['carryFromShelf'](press);
+      send('pointermove');
+      send(end);
+      expect(setDown).toHaveBeenCalledTimes(times);
+    }
+  });
+
+  describe('as something else is taken up in the middle of a drag', () => {
+    const at = (x: number, y: number) =>
+      ({ button: 0, buttons: 1, pointerId: 1, clientX: x, clientY: y, preventDefault: () => {} }) as PointerEvent;
+
+    /** Draws a terrace as far as a corner, without letting go of it. */
+    function drawsTerrace(): void {
+      const { cellPx } = component['state'].current;
+      (component as unknown as { board: () => unknown }).board = () => boardAtTopLeft();
+      component['setTool']('steps');
+      TestBed.tick();
+      component['onPointerDown'](at(1.5 * cellPx, 1.5 * cellPx));
+      component['onPointerMove'](at(7.5 * cellPx, 7.5 * cellPx));
+      expect(component['handling']()).toBe(true);
+    }
+    const raised = () => component['state'].whole.layers.filter(({ kind }) => kind === 'relief').length;
+
+    it('has the hand let go of it first, whatever it is that is taken up', () => {
+      const { state } = component as unknown as { state: MapEditorState };
+      state.addStorey();
+      state.toStorey(1);
+      for (const takeUp of [() => state.toStorey(2), () => component['see3d'](true)]) {
+        drawsTerrace();
+        takeUp();
+        expect([component['handling'](), component['steps'].move({ x: 9, y: 9 }), raised()]).toEqual([false, false, 1]);
+        component['see3d'](false);
+        state.toStorey(1);
+        state.undo();
+        expect(raised()).toBe(0);
+      }
+    });
+
+    it('takes back what was being drawn, and nothing before it, with a step taken back', () => {
+      const { state } = component as unknown as { state: MapEditorState };
+      state.applyCommitted((scene) => void (scene.gridVisible = false));
+      drawsTerrace();
+      state.undo();
+      expect([raised(), state.current.gridVisible, component['handling']()]).toEqual([0, false, false]);
+    });
+  });
+
   it('names the same cell while the pointer crosses one, and another when it leaves', () => {
     // The stamp tool is the shortest way through the move: it marks a draft and comes back.
     component['state'].tool.set('stamp');

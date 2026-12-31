@@ -32,6 +32,8 @@ const AT_REST = 0.004;
 export class ViewGlide {
   private readonly held = new Map<string, GlideWay>();
   private readonly begun = new Map<string, number>();
+  /** What is let go of a little after it was, by what it was held by. */
+  private readonly ending = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly going = { right: 0, ahead: 0, turn: 0, nearer: 0 };
   private frame: number | null = null;
   private last = 0;
@@ -40,7 +42,8 @@ export class ViewGlide {
 
   /** Goes a way for as long as what it is held by is; `faster` is how many times as fast. */
   hold(by: string, way: GlideWay): void {
-    if (!this.held.has(by)) this.begun.set(by, performance.now());
+    // Held again before it was let go of for good, it goes on.
+    if (this.keepOn(by) || !this.held.has(by)) this.begun.set(by, performance.now());
     this.held.set(by, way);
     if (this.frame !== null) return;
     this.last = performance.now();
@@ -55,11 +58,24 @@ export class ViewGlide {
     if (left <= 0) {
       this.held.delete(by);
       this.begun.delete(by);
-    } else setTimeout(() => this.letGo(by), left);
+    } else if (!this.ending.has(by)) {
+      const end = () => {
+        this.ending.delete(by);
+        this.letGo(by);
+      };
+      this.ending.set(by, setTimeout(end, left));
+    }
+  }
+
+  /** Calls off the letting go of what was held; whether there was any. */
+  private keepOn(by: string): boolean {
+    clearTimeout(this.ending.get(by));
+    return this.ending.delete(by);
   }
 
   /** Stops at once, whatever is held. */
   stop(): void {
+    for (const by of [...this.ending.keys()]) this.keepOn(by);
     this.held.clear();
     this.begun.clear();
     for (const way of WAYS) this.going[way] = 0;

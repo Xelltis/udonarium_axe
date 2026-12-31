@@ -58,6 +58,18 @@ describe('TableToolPress', () => {
     expect(heardByTable).toHaveBeenCalledTimes(4);
   });
 
+  it('takes the next press after it was put away with a finger still down, and taken up again', () => {
+    const finger = (pointerId: number) => ({ pointerId, pointerType: 'touch' });
+    send('pointerdown', '[data-board]', finger(1));
+    stop();
+    send('pointerup', '[data-board]', finger(1));
+    stop = presses.listen();
+    send('pointerdown', '[data-board]', finger(2));
+
+    expect(host.begin).toHaveBeenCalledTimes(2);
+    expect(host.cancel).not.toHaveBeenCalled();
+  });
+
   it('hands both fingers to the view when a second comes down, and takes no press until all of them are lifted', () => {
     const adopted = vi.fn<(touch: AdoptedTouch) => void>();
     page.addEventListener(ADOPT_TOUCH_EVENT, (event) => adopted((event as CustomEvent<AdoptedTouch>).detail));
