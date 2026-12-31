@@ -34,6 +34,7 @@ import { PERF_MAP_EDITOR_DRAW, perfCounters } from '@axe/core/util/perf-counters
 import { formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
 import { fitImageSize } from '@axe/domain/map-editor/editor-hit-test';
 import { DEFAULT_FUNCTION_ROLE, functionRoleLabelKey } from '@axe/domain/map-editor/function-layer';
+import { LEAST_GARDEN } from '@axe/domain/map-editor/garden-making';
 import { pointToCell, WIDEST_BRUSH } from '@axe/domain/map-editor/grid-cells';
 import { RELIEF_BRUSH_KINDS, ReliefBrush } from '@axe/domain/map-editor/relief';
 import { type CellBox, cellsInBox, cellsOfBox } from '@axe/domain/map-editor/rooms';
@@ -68,6 +69,9 @@ import {
 } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { type FingersMove, MapEditorFingers } from '@axe/features/map-editor/editor/map-editor-fingers';
 import { MapEditorFunctionPaintComponent } from '@axe/features/map-editor/editor/map-editor-function-paint.component';
+import { MapEditorGardenBarComponent } from '@axe/features/map-editor/editor/map-editor-garden-bar.component';
+import { MapEditorGardenToolComponent } from '@axe/features/map-editor/editor/map-editor-garden-tool.component';
+import { MapEditorGardens } from '@axe/features/map-editor/editor/map-editor-gardens';
 import { MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-gesture';
 import { ViewGlide } from '@axe/features/map-editor/editor/map-editor-glide';
 import { LIGHTS_TO_SEE_IN, MapEditorGuests, type SeenIn } from '@axe/features/map-editor/editor/map-editor-guests';
@@ -303,6 +307,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorState,
     MapEditorThings,
     MapEditorRooms,
+    MapEditorGardens,
     MapEditorLooks,
     MapEditorFilesService,
     MapEditorDraftsService,
@@ -328,6 +333,8 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorStepToolComponent,
     MapEditorStoreyPickerComponent,
     MapEditorViewPadComponent,
+    MapEditorGardenBarComponent,
+    MapEditorGardenToolComponent,
     MapEditorRoomBarComponent,
     MapEditorRoomCardComponent,
     MapEditorRoomToolComponent,
@@ -343,6 +350,7 @@ export class MapEditorPanelComponent {
   protected readonly state = inject(MapEditorState);
   protected readonly things = inject(MapEditorThings);
   protected readonly rooms = inject(MapEditorRooms);
+  protected readonly gardens = inject(MapEditorGardens);
   protected readonly looks = inject(MapEditorLooks);
   protected readonly steps = inject(MapEditorSteps);
   protected readonly storeys = inject(MapEditorStoreys);
@@ -480,6 +488,7 @@ export class MapEditorPanelComponent {
     { tool: 'select', icon: '', key: 'V', svg: this.sanitizer.bypassSecurityTrustHtml(SELECT_SVG) },
     { tool: 'room', icon: 'meeting_room', key: 'D' },
     { tool: 'wall', icon: 'border_outer', key: 'W' },
+    { tool: 'garden', icon: 'park', key: 'N' },
     { tool: 'cellPaint', icon: 'edit', key: 'B' },
     {
       tool: 'cellErase',
@@ -514,7 +523,7 @@ export class MapEditorPanelComponent {
       id: 'building',
       icon: 'meeting_room',
       labelKey: 'feature.mapEditor.tools.building',
-      tools: ['room', 'wall'],
+      tools: ['room', 'wall', 'garden'],
     },
     {
       id: 'floor',
@@ -705,6 +714,7 @@ export class MapEditorPanelComponent {
   protected readonly canvasCursor = computed(() => {
     if (this.spacePan()) return this.panning() ? 'grabbing' : 'grab';
     if (this.state.tool() === 'select') return 'default';
+    if (this.state.tool() === 'garden') return this.gardens.garden() ? 'move' : 'crosshair';
     const under = this.rooms.under();
     if (this.state.tool() !== 'room' || !under) return 'crosshair';
     return under === 'room' ? 'move' : 'pointer';
@@ -773,6 +783,7 @@ export class MapEditorPanelComponent {
         if (tool !== 'select') this.hands.callOff();
         if (tool !== 'room' && tool !== 'wall') this.rooms.over.set(null);
         this.rooms.callOff();
+        this.gardens.callOff();
         this.looks.callOff();
         this.steps.callOff();
         this.takeUpRole(tool);
@@ -1036,6 +1047,7 @@ export class MapEditorPanelComponent {
   private readonly roomMarks = computed<RoomMarks>(() => {
     const { rooms, looks } = this;
     if (this.state.tool() === 'look') return lookMarksOf(looks.draft(), looks.picked(), looks.grid());
+    if (this.state.tool() === 'garden') return this.gardenMarks();
     const [box, room, wall] = [rooms.draft(), rooms.room(), rooms.wall()];
     const draft = box && {
       ...cellsOfBox(box, rooms.grid()),
@@ -1046,6 +1058,18 @@ export class MapEditorPanelComponent {
     const over = this.handling() || rooms.under() === 'room' ? null : rooms.over();
     return { draft, picked, over };
   });
+
+  /** The garden being drawn, with how large it is, and the one picked. */
+  private gardenMarks(): RoomMarks {
+    const { gardens } = this;
+    const box = gardens.draft();
+    const draft = box && {
+      ...cellsOfBox(box, gardens.grid()),
+      size: `${box.width}×${box.height}`,
+      isTooSmall: gardens.isDraftTooSmall(),
+    };
+    return { draft, picked: gardens.cells(), over: null };
+  }
 
   private drawOverlay(ctx: CanvasRenderingContext2D): void {
     renderOverlay(ctx, this.state.current, this.overlayState());
@@ -1354,6 +1378,10 @@ export class MapEditorPanelComponent {
     }
     this.ending = () => this.endPress(event.pointerType === 'touch');
     if (this.isBuilding()) return this.pressRooms(event);
+    if (this.state.tool() === 'garden') {
+      this.handling.set(true);
+      return this.gardens.down(this.toSpot(event), event.shiftKey);
+    }
     if (this.state.tool() === 'look') {
       this.handling.set(true);
       return this.looks.down(this.toSpot(event), event.altKey);
@@ -1500,6 +1528,10 @@ export class MapEditorPanelComponent {
     const scene = this.state.current;
     this.cursorCell.set(pointToCell(scene.gridType, pos.x, pos.y, scene.cellPx));
     if (this.isBuilding()) return this.moveRooms(event);
+    if (this.state.tool() === 'garden') {
+      this.gardens.move(this.toSpot(event));
+      return;
+    }
     if (this.state.tool() === 'look') {
       this.gesture.lastMove = pos;
       this.looks.move(this.toSpot(event));
@@ -1534,12 +1566,21 @@ export class MapEditorPanelComponent {
       if (this.rooms.up() === 'tooSmall') this.notice.show(this.t('feature.mapEditor.room.tooSmall'));
       return;
     }
+    if (this.state.tool() === 'garden') return this.endGarden();
     if (this.state.tool() === 'look') return this.looks.up();
     if (this.state.tool() === 'steps') return this.steps.up();
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
     if (byTouch && this.things.inHand()) this.things.hold(null);
     if (this.hands.up()) return;
     this.pointer.up();
+  }
+
+  /** Lays the garden drawn out, or says how much ground one of its kind needs. */
+  private endGarden(): void {
+    if (this.gardens.up() !== 'tooSmall') return;
+    const kind = this.gardens.kind();
+    const told = { kind: this.t(`feature.mapEditor.garden.kind_${kind}`), ...LEAST_GARDEN[kind] };
+    this.notice.show(this.t('feature.mapEditor.garden.tooSmall', told));
   }
 
   protected setReliefBrush(change: Partial<ReliefBrush>): void {
@@ -1617,11 +1658,15 @@ export class MapEditorPanelComponent {
 
   /** Whether anything at all is picked, for it to be taken off the map. */
   protected readonly hasPicked = computed(
-    () => this.state.selection() !== null || this.things.picked().length > 0 || this.rooms.isPicked()
+    () =>
+      this.state.selection() !== null ||
+      this.things.picked().length > 0 ||
+      this.rooms.isPicked() ||
+      this.gardens.garden() !== null
   );
 
   protected deleteSelection(): void {
-    if (this.rooms.remove() || this.things.remove() || !this.state.selection()) return;
+    if (this.rooms.remove() || this.gardens.remove() || this.things.remove() || !this.state.selection()) return;
     this.state.deleteSelection();
     this.bumpDraft();
   }
@@ -1730,7 +1775,7 @@ export class MapEditorPanelComponent {
       alt: event.altKey,
       hasSelection: this.hasPicked(),
       hasThings: this.things.picked().length > 0,
-      hasRoom: this.rooms.room() !== null,
+      hasRoom: this.rooms.room() !== null || this.gardens.garden() !== null,
       holdsThing: this.things.inHand() !== null,
       hasStoreys: this.storeys.count() > 1,
       toolKeys: this.toolKeys,
@@ -1776,7 +1821,7 @@ export class MapEditorPanelComponent {
         return;
       }
       case 'nudgeRoom':
-        this.rooms.nudge(action.x ?? 0, action.y ?? 0);
+        if (!this.gardens.nudge(action.x ?? 0, action.y ?? 0)) this.rooms.nudge(action.x ?? 0, action.y ?? 0);
         return;
       case 'nudgeThings':
         this.things.nudge(action.x ?? 0, action.y ?? 0);
@@ -1785,6 +1830,7 @@ export class MapEditorPanelComponent {
         this.fileMenuOpen.set(false);
         this.hands.callOff();
         this.rooms.callOff();
+        this.gardens.callOff();
         this.looks.callOff();
         this.steps.callOff();
         this.handling.set(false);

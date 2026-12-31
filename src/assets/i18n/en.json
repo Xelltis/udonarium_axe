@@ -258,7 +258,7 @@
       "red_desert": "Red desert",
       "wall_ship_hull": "Ship hull",
       "tatami": "Tatami",
-      "raked_gravel": "Raked gravel",
+      "raked_gravel": "Raked white gravel",
       "gym_floor": "Gymnasium floor",
       "school_corridor": "School corridor",
       "school_yard": "School yard",
@@ -266,7 +266,11 @@
       "door_fusuma": "Fusuma doors",
       "door_classroom": "Classroom doors",
       "veranda_boards": "Veranda boards",
-      "door_lattice": "Lattice doors"
+      "door_lattice": "Lattice doors",
+      "moss_ground": "Moss",
+      "black_pebbles": "Black pebbles",
+      "garden_gutter": "Kerb and pebble gutter",
+      "shrine_paving": "Shrine approach paving"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -6819,10 +6823,11 @@
         "draw": "Draw",
         "room": "Room",
         "wall": "Wall",
-        "building": "Rooms",
+        "building": "Rooms, walls and gardens",
         "look": "Water, effects",
         "steps": "Steps, stairs",
-        "ground": "Ground height"
+        "ground": "Ground height",
+        "garden": "Garden"
       },
       "relief": {
         "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you put the map on it. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
@@ -7637,7 +7642,17 @@
         "model_shoji_wall": "Shoji wall",
         "model_school_wall": "Classroom wall",
         "model_prop_stepStone": "Stepping-up stone",
-        "model_prop_tileEaves": "Tiled eaves"
+        "model_prop_tileEaves": "Tiled eaves",
+        "model_prop_stonesThree": "Three stones in raked gravel",
+        "model_prop_stonesLow": "Low stone in raked gravel",
+        "model_prop_stonesPair": "Two stones in raked gravel",
+        "model_prop_pineIsland": "Old pine in raked gravel",
+        "model_prop_tsukubai": "Tsukubai wash basin",
+        "model_prop_teaHouse": "Tea house",
+        "model_prop_chozuya": "Shrine wash pavilion",
+        "model_prop_haiden": "Shrine hall",
+        "model_clay_fence": "Clay wall with a tiled top",
+        "model_bamboo_fence": "Open bamboo fence"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -7871,7 +7886,10 @@
         "deed_storey": "Change storey",
         "move_shiftRightDrag": "Shift + right-drag",
         "deed_goOver": "Move level",
-        "long_shiftRightDrag": "In 3D, move level over the floor"
+        "long_shiftRightDrag": "In 3D, move level over the floor",
+        "deed_garden": "lay out a garden",
+        "deed_pickGarden": "pick a garden",
+        "deed_moveGarden": "move the garden"
       },
       "shown": {
         "title": "View",
@@ -7992,6 +8010,23 @@
         "nearer": "Move closer",
         "further": "Move away",
         "grab": "Drag to move level over the floor"
+      },
+      "garden": {
+        "how": "Drag across the map from corner to corner to lay out a garden. Press one to pick it and change it, or drag it to move it. Drawn beside a house, it is laid to be looked at from there",
+        "kinds": "Kinds of garden",
+        "kind_raked": "Raked gravel garden",
+        "kind_roji": "Tea garden",
+        "kind_shrine": "Shrine grounds",
+        "about_raked": "White gravel and stones, looked at from a veranda",
+        "about_roji": "Moss and stepping stones that lead to a tea house",
+        "about_shrine": "A paved way runs straight from the torii to the hall",
+        "least": "From {{wide}}×{{deep}} cells",
+        "named": "{{kind}} {{cols}}×{{rows}}",
+        "relay": "Lay out again",
+        "turnRound": "Turn to another side",
+        "remove": "Remove the garden",
+        "tooSmall": "{{kind}}: needs at least {{wide}}×{{deep}} cells",
+        "floorLayer": "Garden ground"
       }
     },
     "mapImport": {

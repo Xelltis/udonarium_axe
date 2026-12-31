@@ -1,9 +1,11 @@
 import { floorChangedIn, floorSeen } from '@axe/domain/map-editor/floor-changes';
 import { floorsToWalls } from '@axe/domain/map-editor/floors-to-walls';
+import { layGardenFloor } from '@axe/domain/map-editor/garden-floor';
+import { gardenLaid } from '@axe/domain/map-editor/garden-making';
 import { layRoomFloor } from '@axe/domain/map-editor/room-floor';
 import { roomBuilt } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { cellsOfBox } from '@axe/domain/map-editor/rooms';
+import { builtOn, cellsOfBox } from '@axe/domain/map-editor/rooms';
 import { type CellLayer, createScene, type FillStyle, type MapScene } from '@axe/domain/map-editor/scene';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
 import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -64,3 +66,27 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
     });
   }
 );
+
+describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])('the ground of a garden, on a grid of kind %s', (gridType) => {
+  const builder = roomBuilder(gridType, 24, 24);
+  const { grid } = builder;
+  const plan = { kind: 'roji', front: 's', seed: 3, box: { col: 4, row: 4, width: 11, height: 11 } } as const;
+
+  it('ends at the fence round it, and at the gate in that as the fence would run on, and none of it lies past them', () => {
+    const scene = createScene(24, 24, 50, gridType);
+    const { things, floors } = gardenLaid(plan, builtOn([], grid), { ...builder, nameOf: ({ id }) => id });
+    scene.things = things;
+    layGardenFloor(scene, floors, 'garden', grid);
+    const layer = floorsToWalls(scene).layers.find((one): one is CellLayer => one.kind === 'cell' && !!one.split)!;
+    const { edge } = cellsOfBox(plan.box, grid);
+    expect(Object.keys(layer.split!)).toHaveLength(edge.length);
+    for (const [key, parts] of Object.entries(layer.split!)) {
+      const laid = parts.filter(({ fill }) => fill !== null).flatMap(({ corners }) => corners);
+      const all = parts.flatMap(({ corners }) => corners);
+      expect([key, laid.length < all.length]).toEqual([key, true]);
+    }
+    expect(deserializeScene(serializeScene(scene))!.layers.some((one) => one.kind === 'cell' && one.gardens)).toBe(
+      true
+    );
+  });
+});

@@ -110,6 +110,10 @@ describe('the texture catalog', () => {
       'school_corridor',
       'school_yard',
       'veranda_boards',
+      'moss_ground',
+      'black_pebbles',
+      'garden_gutter',
+      'shrine_paving',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

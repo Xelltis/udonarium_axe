@@ -1,4 +1,4 @@
-import { WALL_THICK, type WallCell } from '@axe/domain/map-editor/wall-plan';
+import { WALL_THICK, type WallCell, wallThickOf } from '@axe/domain/map-editor/wall-plan';
 import { traceShape } from '@axe/domain/tabletop/shape-path';
 
 /** How broad a pillar standing alone is drawn, in cells. */
@@ -33,9 +33,9 @@ function stoneOf(ctx: CanvasRenderingContext2D, cap: CanvasImageSource | null, c
 /** The outline of the walls given, laid `out` further than they are, all in map pixels. */
 function traceBands(ctx: CanvasRenderingContext2D, cells: readonly WallCell[], cellPx: number, out: number): void {
   ctx.beginPath();
-  for (const { x, y, look, runs } of cells) {
+  for (const { x, y, kit, look, runs } of cells) {
     const alone = look === 'pier' || look === 'stump';
-    const half = ((alone ? PILLAR : WALL_THICK) * cellPx) / 2 + out;
+    const half = ((alone ? PILLAR : wallThickOf(kit)) * cellPx) / 2 + out;
     const [cx, cy] = [x * cellPx, y * cellPx];
     ctx.rect(cx - half, cy - half, half * 2, half * 2);
     for (const run of runs) {

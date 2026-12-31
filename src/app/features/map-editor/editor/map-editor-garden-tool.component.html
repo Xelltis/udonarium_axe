@@ -1,0 +1,35 @@
+<p class="text-ui-muted narrow:hidden m-0 shrink-0 text-[12px]">{{ 'feature.mapEditor.garden.how' | transloco }}</p>
+<div
+  class="narrow:flex narrow:overflow-x-auto grid min-h-0 grow auto-rows-max content-start gap-1.5 overflow-y-auto"
+  role="group"
+  data-testid="map-editor-garden-kinds"
+  [attr.aria-label]="'feature.mapEditor.garden.kinds' | transloco"
+>
+  @for (kind of kinds; track kind.id) {
+    <button
+      type="button"
+      class="bg-ui-elevated hover:border-ui-accent rounded-ui-sm narrow:w-56 m-0 flex min-w-0 shrink-0 items-stretch gap-2 overflow-hidden border border-solid p-0 text-left"
+      [class.border-ui-accent]="gardens.kind() === kind.id"
+      [class.bg-ui-accent-bg!]="gardens.kind() === kind.id"
+      [class.border-ui-border-panel]="gardens.kind() !== kind.id"
+      [attr.data-testid]="'map-editor-garden-kind-' + kind.id"
+      [attr.aria-pressed]="gardens.kind() === kind.id"
+      (click)="gardens.takeKind(kind.id)"
+    >
+      <span
+        class="flex w-20 shrink-0 items-center justify-center bg-[radial-gradient(circle_at_50%_42%,#8a94a4,#4b5463)]"
+      >
+        <img class="size-20 object-contain" [src]="kind.picture" alt="" loading="lazy" draggable="false" />
+      </span>
+      <span class="flex min-w-0 flex-col justify-center gap-0.5 py-1 pr-1.5">
+        <span class="text-[13px] font-semibold">{{ 'feature.mapEditor.garden.kind_' + kind.id | transloco }}</span>
+        <span class="text-ui-muted text-[11px]/tight">{{
+          'feature.mapEditor.garden.about_' + kind.id | transloco
+        }}</span>
+        <span class="text-ui-muted text-[11px]/tight">{{
+          'feature.mapEditor.garden.least' | transloco: { wide: kind.wide, deep: kind.deep }
+        }}</span>
+      </span>
+    </button>
+  }
+</div>

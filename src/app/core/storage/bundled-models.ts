@@ -110,6 +110,7 @@ aged_wardrobe a045f413a8df5453
 aged_wardrobe_open 9522318d33692d5f
 aged_weaponRack 2b311754ac40d692
 aged_writingDesk 73bc4a09fe73d620
+bamboo_fence cc24c7cbce60b1f4
 banner df66e10493d43e05
 bench eb141564ea43cc1e
 bridge_wood 938962d67f64737f
@@ -120,6 +121,7 @@ cactus_saguaro 0086dd56f513b389
 cactus_tall ccc52f260f0763d7
 cart 99fee1e59cdcc241
 church_steeple a35f7d502e573264
+clay_fence 6401e4455d872552
 crop_corn ca521c63eee15732
 crop_rice 8559bdd1f0a4b674 59e81a5a0dbf5933
 crop_vegetable 210e16416ce5c127
@@ -233,6 +235,7 @@ prop_catapult c7cd7aad89e63b74
 prop_cauldron 3a7150043048d613
 prop_chairWood 8262dd7f3bd15af9
 prop_chestWood 2716a61ab2a8fbba
+prop_chozuya 8c81d403ac3938cc
 prop_cobweb e5858759072ae661
 prop_coffin 715048be01f7bb1c
 prop_containerBlue ec2ecaf27fde52c8
@@ -286,6 +289,7 @@ prop_gravestone 87c9a320a5d49de7
 prop_graveyardGate 50d6b10facd8a140
 prop_greatBell bdb0387f4517275e
 prop_guideLights 11c3ccfc36992a70
+prop_haiden 8553e7f01cea7407
 prop_handWash 0de6140cf9e33402
 prop_hangingChains a09d4b1946619979
 prop_harp 0cfb5a535f0ae728
@@ -335,6 +339,7 @@ prop_petals f6ea9663d3dc0f07
 prop_pew 4352b4a78778c466
 prop_pillory f51d6a33d961740e
 prop_pilotSeat 99fc3aa0981e61e7
+prop_pineIsland 82d537c75f57a91d
 prop_pipe f1d2ea6821cc3df3
 prop_pipeElbow 4049605446395e5a
 prop_pipeEnd 5b1b01cb26fc79ed
@@ -391,6 +396,9 @@ prop_stepStone 3d193ade6a85878e
 prop_still 8ab161a6654c72d4
 prop_stoneHeap 6b6b8a7df0ed9e11
 prop_stoneLantern a4e03c46353615f1
+prop_stonesLow 40c9945cd2ce1884
+prop_stonesPair c9bdd4d9e9b21edb
+prop_stonesThree 4a070014675517a6
 prop_stool 190e0f3ebf610b52
 prop_storageJars 6d7c30f0e6b73441
 prop_strawLitter 395d3a839ddfa491
@@ -404,6 +412,7 @@ prop_tansu ee54b7305cb5ce63
 prop_tavernCounter f29d4ca50ad2b7d0
 prop_taxi 7259d3a910bf6754
 prop_teacherDesk 76cd8423bb9ab26b
+prop_teaHouse b7fd4125a16fba7c
 prop_telescope 52166920f636142a
 prop_television 5f27109bd24130f3
 prop_tent 7431e0db17d3ae0e
@@ -422,6 +431,7 @@ prop_treasureChest 9581af9778e3383a
 prop_treasurePile f45dc148e6529a26
 prop_trilithon 8c6d20bec65b1e49
 prop_trough 100a17d10eaee387
+prop_tsukubai 01f0e671a9f81395
 prop_tyreMarks 43917feda7dd8fe5
 prop_vaultingBox 0279bef45c3d0635
 prop_vendingMachine 494ab8cc03207664

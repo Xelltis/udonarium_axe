@@ -32,6 +32,13 @@ export interface WallPlan {
 
 /** How thick a wall of a kit is, in cells. */
 export const WALL_THICK = 0.4;
+/** How thick those are, in cells, that are another: the roof along a wall of clay, and a fence of bamboo. */
+const OTHERWISE_THICK: Readonly<Record<string, number>> = { clay_fence: 0.5, bamboo_fence: 0.12 };
+
+/** How thick a wall of a kit or of a village is seen from above, in cells. */
+export function wallThickOf(kit: string): number {
+  return OTHERWISE_THICK[kit] ?? WALL_THICK;
+}
 
 /** How far apart the middles of two cells side by side are at most, in cells, on squares and on hexes. */
 const BESIDE = 1.05;
@@ -95,16 +102,18 @@ export function wallPlanOf(things: readonly SceneThing[], gridType: GridType): W
  */
 export function wallBodiesOf(cells: readonly WallCell[]): ReadonlyMap<string, readonly ThingBody[]> {
   const bodies = new Map<string, ThingBody[]>();
-  for (const { owner, x, y, runs } of cells) {
+  for (const { owner, kit, x, y, runs } of cells) {
+    // What is thin is taken hold of by a little more than there is of it.
+    const thick = Math.max(0.2, wallThickOf(kit));
     const held = bodies.get(owner) ?? [];
     bodies.set(owner, held);
-    held.push({ x, y, width: WALL_THICK, depth: WALL_THICK, turn: 0 });
+    held.push({ x, y, width: thick, depth: thick, turn: 0 });
     for (const to of runs) {
       held.push({
         x: (x + to.x) / 2,
         y: (y + to.y) / 2,
         width: Math.hypot(to.x - x, to.y - y),
-        depth: WALL_THICK,
+        depth: thick,
         turn: (Math.atan2(to.y - y, to.x - x) * 180) / Math.PI,
       });
     }

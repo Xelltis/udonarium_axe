@@ -98,6 +98,10 @@ export const TEXTURE_IDS = [
   'school_corridor',
   'school_yard',
   'veranda_boards',
+  'moss_ground',
+  'black_pebbles',
+  'garden_gutter',
+  'shrine_paving',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -155,6 +159,10 @@ const WIDE_TILES: readonly TextureId[] = [
   'school_corridor',
   'school_yard',
   'veranda_boards',
+  'moss_ground',
+  'black_pebbles',
+  'garden_gutter',
+  'shrine_paving',
 ];
 
 /**
@@ -252,11 +260,15 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   lunar_dust: '#535355',
   red_desert: '#704129',
   tatami: '#938d5c',
-  raked_gravel: '#aca9a3',
   gym_floor: '#bb8e58',
   school_corridor: '#9f9a82',
   veranda_boards: '#76624b',
   school_yard: '#a59170',
+  raked_gravel: '#b3b2ab',
+  moss_ground: '#5e6c28',
+  black_pebbles: '#26272a',
+  garden_gutter: '#434441',
+  shrine_paving: '#787668',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */

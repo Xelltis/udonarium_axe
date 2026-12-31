@@ -27,9 +27,18 @@ export const VILLAGE_WALLS = [
   ...(['plaster_wall', 'shoji_wall', 'school_wall'] as const),
 ] as const;
 
-/** Whether a thing is a wall drawn joined to the walls beside it, of a kit or of a village. */
+/** The walls and the fences round a garden, made to join in the same way, which close no room off. */
+const GARDEN_WALLS: readonly string[] = ['clay_fence', 'bamboo_fence'];
+
+/** Whether a thing is a wall or a fence round a garden. */
+export function isGardenWall({ look }: Pick<SceneThing, 'look'>): boolean {
+  return GARDEN_WALLS.includes(bundledNameOf(look.model));
+}
+
+/** Whether a thing is a wall drawn joined to the walls beside it, of a kit, of a village or round a garden. */
 export function isJoinedWall(thing: Pick<SceneThing, 'look'>): boolean {
-  return isKitWall(thing) || (VILLAGE_WALLS as readonly string[]).includes(bundledNameOf(thing.look.model));
+  if (isKitWall(thing) || isGardenWall(thing)) return true;
+  return (VILLAGE_WALLS as readonly string[]).includes(bundledNameOf(thing.look.model));
 }
 
 /** The walls of a village that may have windows let into them, their model holding a part for one. */

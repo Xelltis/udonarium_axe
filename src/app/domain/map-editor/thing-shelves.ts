@@ -57,7 +57,7 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ['bridge', /^(span|bridge|pier)_/],
   ['door', /^prop_floorHatch$/],
   ['light', /^prop_(andon|stoneLantern)$/],
-  ['wall', /_wall(_|$)|^rail_fence$|^palisade_spikes$/],
+  ['wall', /_wall(_|$)|_fence$|^palisade_spikes$/],
   [
     'laid',
     /^prop_(rugMedallion|modernRug|redCarpet|blueCarpet|furPelt|fallenLeaves|petals|strawLitter|mossPatch|cobweb|floorCracks|scorchMark|bloodSplatter|footprints|cartRuts|puddle|hazardStripes|landingPad|guideLights|floorVent|cableRun|coolantSpill|scatteredPapers|crosswalk|roadArrow|parkingBay|manhole|oilStain|tyreMarks|steppingStones|talismans|courtLines|hopscotch)$/,
@@ -73,7 +73,7 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ],
   [
     'wafu',
-    /^prop_(tansu|zataku|byobu|tokonoma|futon|irori|kamado|torii|stepStone|tileEaves|offertoryBox|waterBasin|bambooFence|taiko|foodStall)$/,
+    /^prop_(tansu|zataku|byobu|tokonoma|futon|irori|kamado|torii|stepStone|tileEaves|offertoryBox|waterBasin|bambooFence|taiko|foodStall|stonesThree|stonesLow|stonesPair|pineIsland|tsukubai|teaHouse|chozuya|haiden)$/,
   ],
   [
     'school',

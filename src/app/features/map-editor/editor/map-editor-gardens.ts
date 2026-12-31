@@ -1,0 +1,298 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { clamp } from '@axe/core/util/clamp';
+import {
+  cellsApart,
+  gardensAmong,
+  groundOfGarden,
+  layGardenFloor,
+  liftGardenFloor,
+  wholeStep,
+} from '@axe/domain/map-editor/garden-floor';
+import {
+  cellsOfGarden,
+  frontOf,
+  GARDEN_KINDS,
+  type GardenKind,
+  gardenLaid,
+  gardenOf,
+  type GardenPlan,
+  isInGarden,
+  isRoomForGarden,
+} from '@axe/domain/map-editor/garden-making';
+import { boxBetween, builtOn, type CellBox } from '@axe/domain/map-editor/rooms';
+import { newId } from '@axe/domain/map-editor/scene';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
+import { type Side } from '@axe/domain/tabletop/cell-steps';
+import { type CellGrid, cellGridOf, cellIndexAt, nearestCellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { placeableModelLabelKey } from '@axe/domain/tabletop/placeable-models';
+import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+
+/** What came of a garden drawn: it was laid, there was no room for one, or nothing was begun. */
+export type GardenEnd = 'done' | 'tooSmall' | null;
+
+/** What a hand with the tool for gardens is about: one being drawn from a cell, or one taken hold of to be moved. */
+type Hold =
+  | { readonly kind: 'draw'; readonly from: number }
+  | {
+      readonly kind: 'move';
+      readonly from: MapSpot;
+      readonly plan: GardenPlan;
+      /** The map as it was, for it to be put back. */
+      readonly things: readonly SceneThing[];
+      readonly group: string;
+      cols: number;
+      rows: number;
+    };
+
+/** The sides in the order a garden is turned round by. */
+const ROUND: readonly Side[] = ['s', 'w', 'n', 'e'];
+
+/**
+ * The gardens of the map: one is laid out by drawing the ground it is to take, picked by a press on it, and laid out
+ * anew, turned to be seen from another side, made one of another kind, moved or taken away.
+ *
+ * What a garden was laid out by is told by the group its things are of, so that it may be taken up again after the map
+ * was put away and opened. It is laid by the editor's own panel, whose map it works on.
+ */
+@Injectable()
+export class MapEditorGardens {
+  private readonly state = inject(MapEditorState);
+  private readonly t = inject(TRANSLATE_FN);
+
+  /** The kind the next garden is laid out as. */
+  readonly kind = signal<GardenKind>(GARDEN_KINDS[0]);
+  /** The group of the garden picked; null for none. */
+  private readonly picked = signal<string | null>(null);
+  private hold: Hold | null = null;
+  /** The ground being drawn, corner to corner; null for none. */
+  readonly draft = signal<CellBox | null>(null);
+  readonly isDraftTooSmall = computed(() => {
+    const draft = this.draft();
+    return draft !== null && !this.planFor(draft);
+  });
+
+  readonly grid = computed<CellGrid>(() => {
+    this.state.sceneTick();
+    const { cols, rows, cellPx, gridType } = this.state.current;
+    return cellGridOf(cols, rows, cellPx, gridType);
+  });
+
+  /** The gardens of the map by their groups, each as it was laid out. */
+  private readonly laid = computed<ReadonlyMap<string, GardenPlan>>(() => {
+    this.state.sceneTick();
+    return gardensAmong(this.state.current.things ?? []);
+  });
+  /** The garden picked, as it was laid out; null for none, or once nothing of it is left. */
+  readonly garden = computed<GardenPlan | null>(() => this.laid().get(this.picked() ?? '') ?? null);
+  /** The cells of the garden picked. */
+  readonly cells = computed<ReadonlySet<number> | null>(() => {
+    const garden = this.garden();
+    return garden && cellsOfGarden(garden, this.grid());
+  });
+
+  /** How a garden of the kind in hand would lie on a stretch of ground; null where there is no room for one. */
+  private planFor(box: CellBox, kind = this.kind()): GardenPlan | null {
+    const grid = this.grid();
+    const front = frontOf(box, kind, this.builtWithout(null), grid);
+    if (!isRoomForGarden(box, kind, front)) return null;
+    return { kind, front, box, seed: 1 };
+  }
+
+  private builtWithout(group: string | null) {
+    const things = (this.state.current.things ?? []).filter((thing) => group === null || thing.group !== group);
+    return builtOn(things, this.grid());
+  }
+
+  /** The garden a point of the map lies in, the last laid where there are several. */
+  private gardenAt(at: MapSpot): string | null {
+    const cell = this.cellAt(at);
+    if (cell < 0) return null;
+    const over = [...this.laid()].filter(([, plan]) => isInGarden(plan, cell, this.grid()));
+    return over.at(-1)?.[0] ?? null;
+  }
+
+  private cellAt({ x, y }: MapSpot): number {
+    const grid = this.grid();
+    return cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx);
+  }
+
+  /** Takes a kind up to lay the next garden out as, with none picked for it to be taken as changing. */
+  takeKind(kind: GardenKind): void {
+    this.kind.set(kind);
+    this.unpick();
+  }
+
+  unpick(): void {
+    this.picked.set(null);
+  }
+
+  /** Begins what a press at a point asks for: takes hold of the garden there, or starts one. */
+  down(at: MapSpot, isNew = false): void {
+    const group = isNew ? null : this.gardenAt(at);
+    const cell = this.cellAt(at);
+    this.picked.set(group);
+    if (group) {
+      const things = this.state.current.things ?? [];
+      this.hold = { kind: 'move', from: at, plan: this.laid().get(group)!, things, group, cols: 0, rows: 0 };
+    } else this.hold = cell < 0 ? null : { kind: 'draw', from: cell };
+  }
+
+  /** Goes on with what was begun, as the hand comes to a point; answers whether anything was. */
+  move(at: MapSpot): boolean {
+    const { hold } = this;
+    if (!hold) return false;
+    if (hold.kind === 'move') this.moveTo(hold, at.x - hold.from.x, at.y - hold.from.y);
+    else {
+      const grid = this.grid();
+      const cell = nearestCellIndexAt(grid, at.x * grid.sizePx, at.y * grid.sizePx);
+      this.draft.set(cell === hold.from ? null : boxBetween(grid, hold.from, cell));
+    }
+    return true;
+  }
+
+  /** Ends what was begun: lays the garden drawn out, or leaves the one moved where it is. */
+  up(): GardenEnd {
+    const { hold } = this;
+    const draft = this.draft();
+    this.hold = null;
+    this.draft.set(null);
+    if (!hold) return null;
+    if (hold.kind === 'move') {
+      if (hold.cols !== 0 || hold.rows !== 0) this.state.endGesture();
+      return 'done';
+    }
+    if (!draft) return 'done';
+    const plan = this.planFor(draft);
+    if (!plan) return 'tooSmall';
+    this.lay({ ...plan, seed: seedNow() }, null);
+    this.state.endGesture();
+    return 'done';
+  }
+
+  /** Calls off what was begun, the map as it was before it; answers whether there was anything begun or picked. */
+  callOff(): boolean {
+    const { hold } = this;
+    const had = hold !== null || this.garden() !== null;
+    this.hold = null;
+    this.draft.set(null);
+    if (hold?.kind === 'move' && (hold.cols !== 0 || hold.rows !== 0)) {
+      this.lay(hold.plan, this.picked());
+      this.state.endGesture();
+    }
+    this.unpick();
+    return had;
+  }
+
+  private moveTo(hold: Hold & { kind: 'move' }, dx: number, dy: number): void {
+    const { across, down } = cellsApart(this.grid());
+    const { cols, rows } = this.stepWithin(hold.plan.box, Math.round(dx / across), Math.round(dy / down));
+    if (cols === hold.cols && rows === hold.rows) return;
+    [hold.cols, hold.rows] = [cols, rows];
+    const { box } = hold.plan;
+    this.lay({ ...hold.plan, box: { ...box, col: box.col + cols, row: box.row + rows } }, this.picked());
+  }
+
+  /** How far a garden may be moved of what is asked for: staying on the board, and on hexes by as many as leave it lying as it does. */
+  private stepWithin(box: CellBox, cols: number, rows: number): { readonly cols: number; readonly rows: number } {
+    const { cols: across, rows: down, type } = this.grid();
+    const within = (step: number, from: number, long: number, all: number) => {
+      const held = clamp(wholeStep(step, this.grid()), -from, Math.max(-from, all - from - long));
+      return isHexGrid(type) ? 2 * Math.trunc(held / 2) : held;
+    };
+    return { cols: within(cols, box.col, box.width, across), rows: within(rows, box.row, box.height, down) };
+  }
+
+  /** Lays the garden picked out anew, what stands in it elsewhere. */
+  relay(): void {
+    this.change((plan) => ({ ...plan, seed: seedNow(plan.seed) }));
+  }
+
+  /** Turns the garden picked, for it to be looked at from the next of its sides it has room to be. */
+  turnRound(): void {
+    this.change((plan) => {
+      const at = ROUND.indexOf(plan.front);
+      const next = [1, 2, 3].map((step) => ROUND[(at + step) % ROUND.length]);
+      return { ...plan, front: next.find((side) => isRoomForGarden(plan.box, plan.kind, side)) ?? plan.front };
+    });
+  }
+
+  /** Whether the garden picked has room to be one of a kind. */
+  mayBe(kind: GardenKind): boolean {
+    const garden = this.garden();
+    return garden !== null && this.planFor(garden.box, kind) !== null;
+  }
+
+  /** Makes the garden picked one of another kind. */
+  make(kind: GardenKind): void {
+    this.change((plan) => {
+      const made = this.planFor(plan.box, kind);
+      return made ? { ...made, seed: plan.seed } : plan;
+    });
+    this.kind.set(kind);
+  }
+
+  /** Steps the garden picked by so many cells; answers whether there was one. */
+  nudge(cols: number, rows: number): boolean {
+    if (!this.garden()) return false;
+    const step = isHexGrid(this.grid().type) ? 2 : 1;
+    this.change((plan) => {
+      const moved = this.stepWithin(plan.box, cols * step, rows * step);
+      return { ...plan, box: { ...plan.box, col: plan.box.col + moved.cols, row: plan.box.row + moved.rows } };
+    });
+    return true;
+  }
+
+  /** Takes the garden picked off the map, the ground under it as it was; answers whether there was one. */
+  remove(): boolean {
+    const garden = this.garden();
+    const group = this.picked();
+    if (!garden) return false;
+    this.state.applyCommitted((scene) => {
+      liftGardenFloor(scene, this.groundOf(garden, group), this.grid());
+      scene.things = (scene.things ?? []).filter((thing) => thing.group !== group);
+    });
+    this.unpick();
+    return true;
+  }
+
+  private change(to: (plan: GardenPlan) => GardenPlan): void {
+    const garden = this.garden();
+    if (!garden) return;
+    const plan = to(garden);
+    if (plan === garden) return;
+    this.lay(plan, this.picked());
+    this.state.endGesture();
+  }
+
+  private groundOf(plan: GardenPlan, group: string | null): Set<number> {
+    const others = [...this.laid()].filter(([id]) => id !== group).map(([, other]) => other);
+    return groundOfGarden(plan, others, this.grid());
+  }
+
+  /** Lays a garden out in place of one that is there, or of none, and picks it. */
+  private lay(plan: GardenPlan, instead: string | null): void {
+    const { state } = this;
+    const grid = this.grid();
+    const scene = state.current;
+    const before = instead === null ? null : gardenOf(instead);
+    const { things, floors } = gardenLaid(plan, this.builtWithout(instead), {
+      grid,
+      newId,
+      nameOf: ({ id }) => this.t(placeableModelLabelKey(id)),
+    });
+    if (before) liftGardenFloor(scene, this.groundOf(before, instead), grid);
+    layGardenFloor(scene, floors, this.t('feature.mapEditor.garden.floorLayer'), grid);
+    scene.things = [...(scene.things ?? []).filter((thing) => instead === null || thing.group !== instead), ...things];
+    this.picked.set(things[0]?.group ?? null);
+    state.bump();
+  }
+}
+
+/** A number to lay a garden out by, another than the one it was laid out by before. */
+function seedNow(before = 0): number {
+  const seed = 1 + Math.floor(Math.random() * 999983);
+  return seed === before ? seed + 1 : seed;
+}

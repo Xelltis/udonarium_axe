@@ -284,6 +284,7 @@ function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
           ? raw['cells']
           : {}) as Record<string, never>,
         ...(raw['rooms'] === true ? { rooms: true as const } : {}),
+        ...(raw['gardens'] === true ? { gardens: true as const } : {}),
         ...sanitizeRaised(raw['raised']),
         ...sanitizeStrokes(raw['strokes'], raw['after']),
       };

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { editorHints } from '@axe/domain/map-editor/editor-hints';
 import { keyboardShortcutsOf, shortcutKeysText } from '@axe/domain/ui/keyboard-shortcuts';
+import { MapEditorGardens } from '@axe/features/map-editor/editor/map-editor-gardens';
 import { MapEditorLooks } from '@axe/features/map-editor/editor/map-editor-looks';
 import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
@@ -25,6 +26,7 @@ export class MapEditorHintsComponent {
   private readonly state = inject(MapEditorState);
   private readonly things = inject(MapEditorThings);
   private readonly rooms = inject(MapEditorRooms);
+  private readonly gardens = inject(MapEditorGardens);
   private readonly looks = inject(MapEditorLooks);
   private readonly steps = inject(MapEditorSteps);
   private readonly storeys = inject(MapEditorStoreys);
@@ -38,7 +40,7 @@ export class MapEditorHintsComponent {
       lineKind: this.state.lineKind(),
       holding: this.things.inHand() !== null,
       laying: this.things.laying(),
-      picked: this.things.picked().length > 0 || this.rooms.room() !== null,
+      picked: this.things.picked().length > 0 || this.rooms.room() !== null || this.gardens.garden() !== null,
       byBox: this.looks.way() === 'box',
       ground: this.steps.shape(),
       in3d: this.in3d(),

@@ -908,7 +908,11 @@
         @if (body().narrow && (listOpen() || showsRoom())) {
           <ng-container [ngTemplateOutlet]="aboutThings" />
         } @else {
-          <map-editor-room-tool />
+          @if (state.tool() === 'garden') {
+            <map-editor-garden-tool />
+          } @else {
+            <map-editor-room-tool />
+          }
         }
       }
     </div>
@@ -945,6 +949,13 @@
             [room]="view3d()?.width() ?? null"
             (detailsAsked)="detailsOpen.set(!detailsOpen())"
             (knobTaken)="turnByKnob($event)"
+          />
+        }
+        @if (gardens.garden() && !handling()) {
+          <map-editor-garden-bar
+            [placeOf]="placeIn3d()"
+            [heightAt]="scene3d.heightAt()"
+            [width]="view3d()?.width() ?? null"
           />
         }
         @if (rooms.isPicked() && !handling()) {
@@ -1008,6 +1019,9 @@
                 (detailsAsked)="detailsOpen.set(!detailsOpen())"
                 (knobTaken)="turnByKnob($event)"
               />
+            }
+            @if (gardens.garden() && !handling() && !in3d()) {
+              <map-editor-garden-bar [width]="widthPx() * state.zoom()" />
             }
             @if (rooms.isPicked() && !handling() && !in3d()) {
               <map-editor-room-bar

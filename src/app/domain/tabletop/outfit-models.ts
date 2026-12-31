@@ -149,6 +149,14 @@ export const OUTFIT_MODELS: readonly OutfitRow[] = [
   ['prop_hopscotch', 1, 3, 0.03, 3, false, false],
   ['prop_stepStone', 1.22, 0.54, 0.292, 1.22, false, false],
   ['prop_tileEaves', 1, 0.928, 0.64, 1, false, false],
+  ['prop_stonesThree', 2.9, 2.4, 0.629, 2.9, false, false],
+  ['prop_stonesLow', 2.9, 2, 0.3, 2.9, false, false],
+  ['prop_stonesPair', 2.1, 1.95, 0.504, 2.1, false, false],
+  ['prop_pineIsland', 2.75, 2.5, 1.36, 2.75, false, false],
+  ['prop_tsukubai', 1.611, 1.531, 0.4, 1.6, true, false],
+  ['prop_teaHouse', 3.106, 3.463, 2.58, 3.46, true, true],
+  ['prop_chozuya', 2.2, 1.717, 1.99, 2.2, true, false],
+  ['prop_haiden', 4.989, 4.028, 3.36, 4.99, true, true],
 ];
 
 const OUTFIT_IDS: ReadonlySet<string> = new Set(OUTFIT_MODELS.map(([id]) => id));

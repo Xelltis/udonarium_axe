@@ -1,0 +1,126 @@
+import {
+  cellsOfGarden,
+  gardenMovedTo,
+  gardenOf,
+  type GardenPlan,
+  isInGarden,
+} from '@axe/domain/map-editor/garden-making';
+import { aroundCell } from '@axe/domain/map-editor/rooms';
+import { cellKey, type CellLayer, createLayer, type FillStyle, type MapScene } from '@axe/domain/map-editor/scene';
+import { eraseCell, setCell } from '@axe/domain/map-editor/scene-ops';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+
+/** The layer the ground of gardens is laid on, where the map has one that may be worked on. */
+function gardenLayerOf({ layers }: MapScene): CellLayer | undefined {
+  return layers.find(
+    (layer): layer is CellLayer => layer.kind === 'cell' && layer.gardens === true && layer.visible && !layer.locked
+  );
+}
+
+/** That layer, made where there is none: over the ground of the map, and under the floors of its rooms and what is drawn on it. */
+function gardenLayerFor(scene: MapScene, name: string): CellLayer {
+  const held = gardenLayerOf(scene);
+  if (held) return held;
+  const made: CellLayer = { ...(createLayer('cell', name) as CellLayer), gardens: true };
+  const rooms = scene.layers.findIndex((layer) => layer.kind === 'cell' && layer.rooms);
+  const over = scene.layers.reduce((above, { kind }, at) => (kind === 'cell' || kind === 'relief' ? at + 1 : above), 0);
+  scene.layers.splice(rooms < 0 ? over : rooms, 0, made);
+  return made;
+}
+
+/** Lays the ground of a garden, cell by cell; answers the layer it is laid on. */
+export function layGardenFloor(
+  scene: MapScene,
+  floors: ReadonlyMap<number, FillStyle>,
+  name: string,
+  grid: CellGrid
+): CellLayer {
+  const layer = gardenLayerFor(scene, name);
+  for (const [cell, fill] of floors) {
+    const { col, row } = cellColRow(grid, cell);
+    setCell(layer, col, row, { ...fill });
+  }
+  return layer;
+}
+
+/** Takes the ground of a garden up from cells of a map, for what is under it to show again. */
+export function liftGardenFloor(scene: MapScene, cells: Iterable<number>, grid: CellGrid): void {
+  const layer = gardenLayerOf(scene);
+  if (!layer) return;
+  for (const cell of cells) {
+    const { col, row } = cellColRow(grid, cell);
+    eraseCell(layer, col, row);
+  }
+}
+
+/** The gardens among the things of a map, each by the group its things are of. */
+export function gardensAmong(things: readonly SceneThing[]): Map<string, GardenPlan> {
+  const gardens = new Map<string, GardenPlan>();
+  for (const { group } of things) {
+    if (!group || gardens.has(group)) continue;
+    const plan = gardenOf(group);
+    if (plan) gardens.set(group, plan);
+  }
+  return gardens;
+}
+
+/** The cells the ground of a garden is laid on: all of its own, and those of the walls by it, but none another garden lies on. */
+export function groundOfGarden(plan: GardenPlan, others: Iterable<GardenPlan>, grid: CellGrid): Set<number> {
+  const own = cellsOfGarden(plan, grid);
+  const round = [...own].flatMap((cell) => aroundCell(grid, cell)).filter((cell) => cell >= 0 && !own.has(cell));
+  const rest = [...others];
+  return new Set([...own, ...round.filter((cell) => !rest.some((other) => isInGarden(other, cell, grid)))]);
+}
+
+/** How far the cells of a board lie apart, across and down, in cells: rows of hexes, or columns, closer than they are wide. */
+export function cellsApart({ type }: CellGrid): { readonly across: number; readonly down: number } {
+  if (!isHexGrid(type)) return { across: 1, down: 1 };
+  const closer = Math.sqrt(3) / 2;
+  return isFlatTopGrid(type) ? { across: closer, down: 1 } : { across: 1, down: closer };
+}
+
+/** The nearest number of cells something may be moved by for it to lie on them as it did: on hexes, whose rows lie by turns half a cell on, an even one. */
+export function wholeStep(step: number, { type }: CellGrid): number {
+  return isHexGrid(type) ? 2 * Math.round(step / 2) : Math.round(step);
+}
+
+/**
+ * Has the ground of the gardens of a map go along with what stands in them, now that a hand moved that from where it was
+ * `before`: a garden moved comes to lie on whole cells, with its ground under it, and one taken away takes that along.
+ */
+export function haveGroundFollow(scene: MapScene, before: readonly SceneThing[], grid: CellGrid): void {
+  const was = gardensAmong(before);
+  if (was.size < 1) return;
+  const now = new Map((scene.things ?? []).map((thing) => [thing.id, thing]));
+  const apart = cellsApart(grid);
+  for (const [group, plan] of was) {
+    const own = before.filter((thing) => thing.group === group);
+    const [first] = own.filter(({ id }) => now.has(id));
+    const others = [...was].filter(([other]) => other !== group).map(([, other]) => other);
+    if (!first) {
+      liftGardenFloor(scene, groundOfGarden(plan, others, grid), grid);
+      continue;
+    }
+    const stood = now.get(first.id)!;
+    const [dx, dy] = [stood.x - first.x, stood.y - first.y];
+    if (Math.hypot(dx, dy) < 1e-6 || stood.group !== group) continue;
+    const [cols, rows] = [wholeStep(dx / apart.across, grid), wholeStep(dy / apart.down, grid)];
+    const layer = gardenLayerOf(scene);
+    const kept = new Map<number, FillStyle>();
+    for (const cell of layer ? cellsOfGarden(plan, grid) : []) {
+      const { col, row } = cellColRow(grid, cell);
+      const fill = layer!.cells[cellKey(col, row)];
+      const to = cellIndexOf(grid, col + cols, row + rows);
+      if (fill && to >= 0) kept.set(to, fill);
+    }
+    const moved = gardenMovedTo(group, cols, rows);
+    const off = { x: cols * apart.across - dx, y: rows * apart.down - dy };
+    scene.things = (scene.things ?? []).map((thing) =>
+      thing.group === group ? { ...thing, x: thing.x + off.x, y: thing.y + off.y, group: moved } : thing
+    );
+    liftGardenFloor(scene, groundOfGarden(plan, others, grid), grid);
+    if (layer) layGardenFloor(scene, kept, layer.name, grid);
+  }
+}

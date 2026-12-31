@@ -258,7 +258,7 @@
       "red_desert": "赤い砂漠",
       "wall_ship_hull": "船の隔壁",
       "tatami": "畳",
-      "raked_gravel": "砂紋の庭",
+      "raked_gravel": "枯山水の砂",
       "gym_floor": "体育館の床",
       "school_corridor": "学校の廊下",
       "school_yard": "校庭の土",
@@ -266,7 +266,11 @@
       "door_fusuma": "襖",
       "door_classroom": "教室の引き戸",
       "veranda_boards": "縁側の板",
-      "door_lattice": "格子戸"
+      "door_lattice": "格子戸",
+      "moss_ground": "苔",
+      "black_pebbles": "黒い玉石",
+      "garden_gutter": "縁石と玉石の溝",
+      "shrine_paving": "参道の石敷き"
     },
     "reorder": {
       "toTop": "いちばん上へ",
@@ -6819,10 +6823,11 @@
         "draw": "描く",
         "room": "部屋",
         "wall": "壁",
-        "building": "部屋・壁",
+        "building": "部屋・壁・庭",
         "look": "水・効果",
         "steps": "段・階段",
-        "ground": "地面の高さ"
+        "ground": "地面の高さ",
+        "garden": "庭"
       },
       "relief": {
         "hint": "卓の地面を盛る・削る・ならす・平らにし、草・土・岩・砂で塗ります。書き出す画像には入らず、「卓に出す」で卓の地面になります。塗りは筆を入れた区画（16マス四方）ごとに卓へ書き、ほかの区画は卓の塗りのまま残します。"
@@ -7637,7 +7642,17 @@
         "model_shoji_wall": "障子の壁",
         "model_school_wall": "教室の壁",
         "model_prop_stepStone": "沓脱石",
-        "model_prop_tileEaves": "瓦の庇"
+        "model_prop_tileEaves": "瓦の庇",
+        "model_prop_stonesThree": "枯山水の三つ石",
+        "model_prop_stonesLow": "枯山水の横石",
+        "model_prop_stonesPair": "枯山水の二つ石",
+        "model_prop_pineIsland": "枯山水の松",
+        "model_prop_tsukubai": "蹲踞",
+        "model_prop_teaHouse": "茶室",
+        "model_prop_chozuya": "手水舎",
+        "model_prop_haiden": "拝殿",
+        "model_clay_fence": "瓦をのせた土塀",
+        "model_bamboo_fence": "四つ目垣"
       },
       "shelf": {
         "search": "素材を探す",
@@ -7871,7 +7886,10 @@
         "deed_storey": "階を移る",
         "move_shiftRightDrag": "Shift＋右ドラッグ",
         "deed_goOver": "水平に動く",
-        "long_shiftRightDrag": "3Dで、床に沿って水平に動く"
+        "long_shiftRightDrag": "3Dで、床に沿って水平に動く",
+        "deed_garden": "庭を作る",
+        "deed_pickGarden": "庭を選ぶ",
+        "deed_moveGarden": "庭ごと動かす"
       },
       "shown": {
         "title": "表示",
@@ -7992,6 +8010,23 @@
         "nearer": "近づく",
         "further": "離れる",
         "grab": "つかんで引くと、床に沿って水平に動く"
+      },
+      "garden": {
+        "how": "地図の上を斜めに引くと庭ができます。庭を押すと選んで直せて、引くと動かせます。家の横に引くと、家から眺める向きになります",
+        "kinds": "庭の種類",
+        "kind_raked": "枯山水",
+        "kind_roji": "茶庭",
+        "kind_shrine": "神社の境内",
+        "about_raked": "白砂と石組みの庭。縁側から眺めます",
+        "about_roji": "飛び石をたどって茶室まで歩く苔の庭",
+        "about_shrine": "鳥居から拝殿まで参道がまっすぐ続きます",
+        "least": "{{wide}}×{{deep}}マスから",
+        "named": "{{kind}} {{cols}}×{{rows}}",
+        "relay": "並べ直す",
+        "turnRound": "眺める向きを変える",
+        "remove": "庭を消す",
+        "tooSmall": "{{kind}}は{{wide}}×{{deep}}マスから作れます",
+        "floorLayer": "庭の地面"
       }
     },
     "mapImport": {

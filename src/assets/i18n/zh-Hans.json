@@ -258,7 +258,7 @@
       "red_desert": "红色沙漠",
       "wall_ship_hull": "飞船舱壁",
       "tatami": "榻榻米",
-      "raked_gravel": "枯山水砂纹",
+      "raked_gravel": "枯山水白砂",
       "gym_floor": "体育馆地板",
       "school_corridor": "学校走廊",
       "school_yard": "操场泥地",
@@ -266,7 +266,11 @@
       "door_fusuma": "襖门",
       "door_classroom": "教室推拉门",
       "veranda_boards": "檐廊木板",
-      "door_lattice": "格子门"
+      "door_lattice": "格子门",
+      "moss_ground": "苔藓",
+      "black_pebbles": "黑色卵石",
+      "garden_gutter": "缘石与卵石沟",
+      "shrine_paving": "参道石板"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -6819,10 +6823,11 @@
         "draw": "绘制",
         "room": "房间",
         "wall": "墙",
-        "building": "房间·墙",
+        "building": "房间·墙·庭园",
         "look": "水·效果",
         "steps": "台阶·楼梯",
-        "ground": "地面高度"
+        "ground": "地面高度",
+        "garden": "庭园"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，并用草、土、岩、沙涂色。不会进入导出的图片，“放到桌面”后会成为桌面的地面。涂色会以下笔的区块（16格见方）为单位写到桌面，其他区块保留桌面的涂色。"
@@ -7637,7 +7642,17 @@
         "model_shoji_wall": "障子墙",
         "model_school_wall": "教室墙",
         "model_prop_stepStone": "踏脚石阶",
-        "model_prop_tileEaves": "瓦檐"
+        "model_prop_tileEaves": "瓦檐",
+        "model_prop_stonesThree": "枯山水三石组",
+        "model_prop_stonesLow": "枯山水横石",
+        "model_prop_stonesPair": "枯山水双石",
+        "model_prop_pineIsland": "枯山水老松",
+        "model_prop_tsukubai": "蹲踞",
+        "model_prop_teaHouse": "茶室",
+        "model_prop_chozuya": "手水舍",
+        "model_prop_haiden": "拜殿",
+        "model_clay_fence": "瓦顶土墙",
+        "model_bamboo_fence": "四目竹篱"
       },
       "shelf": {
         "search": "搜索素材",
@@ -7871,7 +7886,10 @@
         "deed_storey": "切换楼层",
         "move_shiftRightDrag": "Shift＋右键拖动",
         "deed_goOver": "水平移动",
-        "long_shiftRightDrag": "在3D中沿地板水平移动"
+        "long_shiftRightDrag": "在3D中沿地板水平移动",
+        "deed_garden": "造庭园",
+        "deed_pickGarden": "选择庭园",
+        "deed_moveGarden": "移动整个庭园"
       },
       "shown": {
         "title": "显示",
@@ -7992,6 +8010,23 @@
         "nearer": "靠近",
         "further": "远离",
         "grab": "按住拖动，沿地板水平移动"
+      },
+      "garden": {
+        "how": "在地图上斜向拖动即可造出庭园。按一下庭园可选中修改，拖动可移动。画在房屋旁边时，会朝向从房屋观赏的方向",
+        "kinds": "庭园种类",
+        "kind_raked": "枯山水",
+        "kind_roji": "茶庭",
+        "kind_shrine": "神社境内",
+        "about_raked": "白砂与石组的庭园，从檐廊观赏",
+        "about_roji": "沿着踏步石走到茶室的苔庭",
+        "about_shrine": "参道从鸟居笔直通往拜殿",
+        "least": "{{wide}}×{{deep}}格起",
+        "named": "{{kind}} {{cols}}×{{rows}}",
+        "relay": "重新布置",
+        "turnRound": "改变观赏方向",
+        "remove": "删除庭园",
+        "tooSmall": "{{kind}}需要至少{{wide}}×{{deep}}格",
+        "floorLayer": "庭园地面"
       }
     },
     "mapImport": {

@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { cellUnder, doorRehung } from '@axe/domain/map-editor/doors';
+import { haveGroundFollow } from '@axe/domain/map-editor/garden-floor';
 import { doorCarried, doorHungIn, hungIn } from '@axe/domain/map-editor/room-making';
 import { restoodAfter } from '@axe/domain/map-editor/room-rise';
 import { builtKindOf, builtOn } from '@axe/domain/map-editor/rooms';
@@ -193,7 +194,9 @@ export class MapEditorThings {
 
   private commit(things: readonly SceneThing[]): void {
     this.state.applyCommitted((scene) => {
+      const before = scene.things ?? [];
       if (things.length > 0 || scene.things) scene.things = things;
+      haveGroundFollow(scene, before, this.grid());
     });
   }
 
@@ -523,10 +526,13 @@ export class MapEditorThings {
 
   /** Lets go of the things taken hold of where they are now, as one step; answers whether they were moved. */
   letGo(): boolean {
-    const moved = this.carried?.moved === true;
+    const { carried } = this;
     this.carried = null;
-    if (moved) this.state.endGesture();
-    return moved;
+    if (!carried?.moved) return false;
+    haveGroundFollow(this.state.current, carried.before, this.grid());
+    this.state.bump();
+    this.state.endGesture();
+    return true;
   }
 
   /** Puts the things taken hold of back where they stood, as if they had not been touched. */
