@@ -1022,12 +1022,15 @@ class ThreeTableEngine implements Table3dEngine {
     return true;
   }
 
-  /** Puts on the board the picture it was waiting for, once that is read, and worked out apart from the page. */
+  /**
+   * Puts on the board the picture it was waiting for, once that is read, and worked out apart from the page. One that
+   * could not be read is put on it all the same, for the board not to go on wearing the one before it.
+   */
   private dressBoard(): void {
     const next = this.boardFace?.next;
-    if (!next?.picture.image || next.isWorkedOut) return;
+    if (!next || next.isWorkedOut) return;
     next.isWorkedOut = true;
-    void decodedAhead(next.url).then((pixels) => {
+    void (next.picture.image ? decodedAhead(next.url) : Promise.resolve(null)).then((pixels) => {
       const { boardFace: face } = this;
       if (face?.next !== next || !face.sampled || this.lost) {
         pixels?.close();
