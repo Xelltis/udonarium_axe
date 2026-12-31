@@ -117,8 +117,16 @@ describe('mapEditorKeyDown()', () => {
     expect(mapEditorKeyDown('Delete', 'Delete', picked)?.command).toBe('deleteSelection');
   });
 
-  it('leaves the arrows and the brackets to the page where there is nothing of the map for them', () => {
-    expect(mapEditorKeyDown('ArrowLeft', 'ArrowLeft', context())).toBeNull();
+  it('goes over the map with the arrows where nothing of it is picked for them to move', () => {
+    expect(mapEditorKeyDown('ArrowLeft', 'ArrowLeft', context())).toMatchObject({ command: 'glide', x: -1, y: 0 });
+    expect(mapEditorKeyDown('ArrowUp', 'ArrowUp', context({ shift: true }))).toMatchObject({ command: 'glide', y: -1 });
+    expect(mapEditorKeyDown('ArrowUp', 'ArrowUp', context({ hasThings: true }))?.command).toBe('nudgeThings');
+    expect(mapEditorKeyDown('ArrowUp', 'ArrowUp', context({ hasRoom: true }))?.command).toBe('nudgeRoom');
+    expect(mapEditorKeyDown('ArrowUp', 'ArrowUp', context({ alt: true }))).toBeNull();
+    expect(mapEditorKeyDown('ArrowUp', 'ArrowUp', context({ typing: true }))).toBeNull();
+  });
+
+  it('leaves the brackets to the page where there is nothing of the map for them', () => {
     expect(mapEditorKeyDown(']', 'BracketRight', context())).toBeNull();
   });
 
@@ -131,6 +139,10 @@ describe('mapEditorKeyDown()', () => {
 describe('mapEditorKeyUp()', () => {
   it('lets the view go on the space bar', () => {
     expect(mapEditorKeyUp('Space')).toEqual({ command: 'panEnd', preventDefault: false });
+  });
+
+  it('stops going over the map as an arrow is let go of', () => {
+    expect(mapEditorKeyUp('ArrowUp')?.command).toBe('glideEnd');
   });
 
   it('returns nothing for any other key', () => {

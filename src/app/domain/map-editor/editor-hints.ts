@@ -15,6 +15,7 @@ export type HintMove =
   | 'shiftWheel'
   | 'alt'
   | 'rightDrag'
+  | 'shiftRightDrag'
   | 'twoFingers'
   | 'esc';
 
@@ -57,6 +58,7 @@ export type HintDeed =
   | 'levelOff'
   | 'freely'
   | 'slide'
+  | 'goOver'
   | 'look';
 
 /** One thing a hand may do now, and what comes of it. */
@@ -102,6 +104,7 @@ const NOT_BY_TOUCH: ReadonlySet<HintMove> = new Set([
   'shiftWheel',
   'alt',
   'rightDrag',
+  'shiftRightDrag',
   'esc',
   'shelfDrag',
 ]);
@@ -202,6 +205,7 @@ export function editorHints(situation: HintSituation): EditorHint[] {
     ? [{ move: 'twoFingers', deed: in3d ? 'look' : 'slide' }]
     : [
         { move: 'rightDrag', deed: in3d ? 'look' : 'slide' },
+        ...(in3d ? [{ move: 'shiftRightDrag', deed: 'goOver' } as const] : []),
         ...(tool === 'select' && holding ? [] : [{ move: 'wheel', deed: 'nearer' } as const]),
       ];
   return [...ofTool(situation).filter(({ move }) => !byTouch || !NOT_BY_TOUCH.has(move)), ...view];

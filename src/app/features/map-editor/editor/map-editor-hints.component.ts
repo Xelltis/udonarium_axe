@@ -51,6 +51,7 @@ export class MapEditorHintsComponent {
     { id: 'heldWheel', move: 'shiftWheel' },
     { id: 'rightDrag', move: 'rightDrag' },
     { id: 'middleDrag', move: 'middleDrag' },
+    { id: 'shiftRightDrag', move: 'shiftRightDrag' },
     { id: 'altDrag', move: 'altDrag' },
     { id: 'shiftDrag', move: 'shiftDrag' },
     { id: 'alt', move: 'alt' },

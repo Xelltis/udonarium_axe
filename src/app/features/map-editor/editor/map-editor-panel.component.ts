@@ -62,6 +62,7 @@ import { FunctionApplyResult, MapEditorFilesService } from '@axe/features/map-ed
 import { type FingersMove, MapEditorFingers } from '@axe/features/map-editor/editor/map-editor-fingers';
 import { MapEditorFunctionPaintComponent } from '@axe/features/map-editor/editor/map-editor-function-paint.component';
 import { MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-gesture';
+import { ViewGlide } from '@axe/features/map-editor/editor/map-editor-glide';
 import { LIGHTS_TO_SEE_IN, MapEditorGuests, type SeenIn } from '@axe/features/map-editor/editor/map-editor-guests';
 import { MapEditorHintsComponent } from '@axe/features/map-editor/editor/map-editor-hints.component';
 import { MapEditorImageCache } from '@axe/features/map-editor/editor/map-editor-image-cache';
@@ -100,6 +101,7 @@ import {
   MapEditorView3dComponent,
   type View3dLight,
 } from '@axe/features/map-editor/editor/map-editor-view-3d.component';
+import { MapEditorViewPadComponent } from '@axe/features/map-editor/editor/map-editor-view-pad.component';
 import { renderDarkness, renderPatches, renderPieces } from '@axe/infrastructure/map-editor/render-guests';
 import { renderLooks } from '@axe/infrastructure/map-editor/render-looks';
 import {
@@ -275,6 +277,9 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     tabindex: '0',
     '(keydown)': 'onKeyDown($event)',
     '(keyup)': 'onKeyUp($event)',
+    // A key let go of elsewhere is never heard of here.
+    '(focusout)': 'onFocusOut($event)',
+    '(window:blur)': 'glide.stop()',
   },
   providers: [
     MapEditorState,
@@ -302,6 +307,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorShelfComponent,
     MapEditorLookToolComponent,
     MapEditorStepToolComponent,
+    MapEditorViewPadComponent,
     MapEditorRoomBarComponent,
     MapEditorRoomCardComponent,
     MapEditorRoomToolComponent,
@@ -680,6 +686,7 @@ export class MapEditorPanelComponent {
 
   constructor() {
     askPanelNarrowBelow(() => SIDE_BY_SIDE_FROM_PX);
+    this.destroyRef.onDestroy(() => this.glide.stop());
     inject(ShortcutScopeService).hold('mapEditor', this.destroyRef);
     this.state.layerNameOf = (kind, role) => {
       if (role === 'ambience') return this.t(`feature.ambience.kind.${this.looks.kind()}`);
@@ -1152,6 +1159,7 @@ export class MapEditorPanelComponent {
     if (this.in3d() === on) return;
     this.commitTextEdit();
     this.hands.up();
+    this.glide.stop();
     this.in3d.set(on);
   }
 
@@ -1182,7 +1190,7 @@ export class MapEditorPanelComponent {
     if (!view) return;
     if (view.isForView(event) || (event.button === 0 && this.spacePan())) {
       event.preventDefault();
-      this.follow(event, view.takeHold(event), () => {});
+      this.follow(event, view.takeHold(event, event.button < 2 || event.shiftKey), () => {});
       return;
     }
     if (event.button !== 0) return;
@@ -1557,7 +1565,34 @@ export class MapEditorPanelComponent {
   }
 
   protected onKeyUp(event: KeyboardEvent): void {
-    if (mapEditorKeyUp(event.code)) this.spacePan.set(false);
+    const action = mapEditorKeyUp(event.code);
+    if (action?.command === 'panEnd') this.spacePan.set(false);
+    if (action?.command === 'glideEnd') this.glide.letGo(event.code);
+  }
+
+  /** Has the view of the map go on by itself while a key or a button of the pad is held, however it is seen. */
+  protected readonly glide = new ViewGlide(({ right, ahead, turn, nearer }) => {
+    const view = this.view3d();
+    if (this.in3d() && view) {
+      if (right !== 0 || ahead !== 0) view.goOver(right, ahead);
+      if (turn !== 0) view.turn(turn);
+      if (nearer !== 1) view.zoom(nearer);
+      return;
+    }
+    const stage = this.stage()?.nativeElement;
+    if (!stage) return;
+    stage.scrollLeft += right;
+    stage.scrollTop -= ahead;
+  });
+
+  protected onFocusOut({ relatedTarget, currentTarget }: FocusEvent): void {
+    if (!(currentTarget as Element).contains(relatedTarget as Node | null)) this.glide.stop();
+  }
+
+  /** Drags the floor along by the grip of the pad, as though it were taken hold of in the middle of the view. */
+  protected grabFloor(press: PointerEvent): void {
+    const view = this.view3d();
+    if (view) this.follow(press, view.takeMiddle(press), () => {});
   }
 
   protected onKeyDown(event: KeyboardEvent): void {
@@ -1604,6 +1639,11 @@ export class MapEditorPanelComponent {
       case 'changeView':
         this.see3d(!this.in3d());
         return;
+      case 'glide': {
+        const by = event.shiftKey ? 2 : 1;
+        this.glide.hold(event.code, { right: (action.x ?? 0) * by, ahead: (action.y ?? 0) * -by });
+        return;
+      }
       case 'nudgeRoom':
         this.rooms.nudge(action.x ?? 0, action.y ?? 0);
         return;

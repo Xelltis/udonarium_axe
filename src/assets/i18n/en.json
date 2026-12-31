@@ -2949,7 +2949,7 @@
         },
         "mapEditor": {
           "tools": "Pick a tool by the letter on its button",
-          "pan": "Hold and drag to move the view",
+          "pan": "Hold and drag to move the view level",
           "undo": "Undo",
           "redo": "Redo",
           "delete": "Delete what is picked",
@@ -2960,7 +2960,8 @@
           "nudge": "Nudge what is picked (a whole cell with Shift)",
           "copy": "Copy what is picked",
           "group": "Group what is picked, or ungroup it",
-          "pickAll": "Pick everything set down"
+          "pickAll": "Pick everything set down",
+          "glide": "With nothing selected, move the view while held (faster with Shift)"
         },
         "cutInEditor": {
           "play": "Play or stop",
@@ -7573,7 +7574,7 @@
       "view": {
         "title": "View",
         "hint2d": "2D: edit from straight above (Q)",
-        "hint3d": "3D: edit it as it will stand on the table. Drag with the right button to look round, and use the wheel to come nearer (Q)",
+        "hint3d": "3D: edit the map as it will stand on the table. Right-drag to look around, Shift + right-drag or the arrow keys to move level, and the wheel to come closer (Q)",
         "unavailable": "This browser cannot draw in 3D. Edit in 2D instead"
       },
       "kept": {
@@ -7684,7 +7685,7 @@
         "long_wheel": "Zooms; turns what is held from the shelf",
         "long_heldWheel": "Changes the size of what is held",
         "long_rightDrag": "Slides the view in 2D, looks round in 3D",
-        "long_middleDrag": "Slides the view",
+        "long_middleDrag": "Move level over the map",
         "long_altDrag": "Copies a thing and moves the copy",
         "long_alt": "Keeps things off the grid while held",
         "long_shiftPress": "Adds to what is picked, or takes away",
@@ -7710,7 +7711,10 @@
         "deed_ramp": "Draw a slope",
         "deed_bridge": "Lay a bridge",
         "deed_levelOff": "Level off",
-        "deed_freely": "Draw off the cells"
+        "deed_freely": "Draw off the cells",
+        "move_shiftRightDrag": "Shift + right-drag",
+        "deed_goOver": "Move level",
+        "long_shiftRightDrag": "In 3D, move level over the floor"
       },
       "shown": {
         "title": "View",
@@ -7795,6 +7799,17 @@
         "failed": "The model could not be read, so nothing was set down. Please try again",
         "notAllowed": "Only the game master may set terrain down in this room",
         "hintOnPhone": "Choose one to go back to the table, then tap where it is to stand"
+      },
+      "pad": {
+        "turnLeft": "Turn left",
+        "turnRight": "Turn right",
+        "ahead": "Move forward",
+        "back": "Move back",
+        "left": "Move left",
+        "right": "Move right",
+        "nearer": "Move closer",
+        "further": "Move away",
+        "grab": "Drag to move level over the floor"
       }
     },
     "mapImport": {

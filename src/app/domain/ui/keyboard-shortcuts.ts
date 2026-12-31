@@ -276,6 +276,10 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
     probe: { key: 'Delete', when: { hasSelection: true }, command: 'deleteSelection' },
   }),
   line('mapEditor', 'view', [['Q']], { audience: 'gameMaster', probe: { key: 'q', command: 'changeView' } }),
+  line('mapEditor', 'glide', [['←'], ['→'], ['↑'], ['↓']], {
+    audience: 'gameMaster',
+    probe: { key: 'ArrowUp', command: 'glide' },
+  }),
   line('mapEditor', 'turn', [['['], [']']], {
     audience: 'gameMaster',
     probe: { key: ']', when: { hasThings: true }, command: 'turnThings' },

@@ -2949,7 +2949,7 @@
         },
         "mapEditor": {
           "tools": "用工具按钮上写的字母选择工具",
-          "pan": "按住并拖动，移动查看的位置",
+          "pan": "按住并拖动，水平移动视野",
           "undo": "撤销",
           "redo": "重做",
           "delete": "删除所选",
@@ -2960,7 +2960,8 @@
           "nudge": "微移所选物件（按Shift移一格）",
           "copy": "复制所选物件",
           "group": "将所选物件编组·解组",
-          "pickAll": "选择所有已放置的物件"
+          "pickAll": "选择所有已放置的物件",
+          "glide": "未选中任何物体时，按住即可移动视野（Shift加速）"
         },
         "cutInEditor": {
           "play": "播放、停止",
@@ -7573,7 +7574,7 @@
       "view": {
         "title": "视图",
         "hint2d": "2D：从正上方编辑（Q）",
-        "hint3d": "3D：以放到桌面后的样子编辑。按住右键拖动环视，滚轮拉近（Q）",
+        "hint3d": "3D：以放到桌面后的样子编辑。右键拖动环视，Shift＋右键拖动或方向键水平移动，滚轮靠近（Q）",
         "unavailable": "此浏览器无法绘制3D。请使用2D编辑"
       },
       "kept": {
@@ -7684,7 +7685,7 @@
         "long_wheel": "缩放。拿着架子上的物件时为旋转",
         "long_heldWheel": "改变手中物件的大小",
         "long_rightDrag": "2D中移动视野，3D中环视",
-        "long_middleDrag": "移动视野",
+        "long_middleDrag": "水平移动查看位置",
         "long_altDrag": "复制已放置的物件并移动",
         "long_alt": "按住时不对齐格子",
         "long_shiftPress": "增选或取消选择",
@@ -7710,7 +7711,10 @@
         "deed_ramp": "画斜坡",
         "deed_bridge": "架桥",
         "deed_levelOff": "去除台阶",
-        "deed_freely": "不对齐格子拖动"
+        "deed_freely": "不对齐格子拖动",
+        "move_shiftRightDrag": "Shift＋右键拖动",
+        "deed_goOver": "水平移动",
+        "long_shiftRightDrag": "在3D中沿地板水平移动"
       },
       "shown": {
         "title": "显示",
@@ -7795,6 +7799,17 @@
         "failed": "无法读取模型，未能放置，请重试",
         "notAllowed": "在此房间中只有GM可以放置地形",
         "hintOnPhone": "选好后会回到桌面，再点按要放的位置"
+      },
+      "pad": {
+        "turnLeft": "向左转",
+        "turnRight": "向右转",
+        "ahead": "向里移动",
+        "back": "向外移动",
+        "left": "向左移动",
+        "right": "向右移动",
+        "nearer": "靠近",
+        "further": "远离",
+        "grab": "按住拖动，沿地板水平移动"
       }
     },
     "mapImport": {

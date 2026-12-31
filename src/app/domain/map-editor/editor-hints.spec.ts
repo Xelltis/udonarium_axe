@@ -28,6 +28,7 @@ describe('editorHints()', () => {
       'altDrag copy',
       'shiftPress pickMore',
       'rightDrag look',
+      'shiftRightDrag goOver',
       'wheel nearer',
     ]);
   });

@@ -23,6 +23,8 @@ export type MapEditorCommand =
   | 'turnThings'
   | 'nudgeThings'
   | 'nudgeRoom'
+  | 'glide'
+  | 'glideEnd'
   | 'changeView';
 
 export interface MapEditorKeyContext {
@@ -50,7 +52,7 @@ export interface MapEditorKeyAction {
   shortcut?: string;
   /** How far to turn things, in degrees clockwise. */
   by?: number;
-  /** How far to move things, in cells. */
+  /** How far to move things, in cells, or which way the view goes over the map: to the right and down it. */
   x?: number;
   y?: number;
   /** Whether to stop what the browser would otherwise do, such as scrolling or going back. */
@@ -76,6 +78,7 @@ const NUDGE_CELLS = 0.25;
  * the selection when there is one, Escape and Enter cancel or finish a draft, and a bare letter
  * picks its tool. Things set down on the map are turned by the brackets, moved by the arrows, copied
  * with Ctrl+D, grouped with Ctrl+G and all picked with Ctrl+A. A room is moved a cell at an arrow.
+ * With nothing picked, the arrows go over the map for as long as they are held.
  */
 export function mapEditorKeyDown(key: string, code: string, context: MapEditorKeyContext): MapEditorKeyAction | null {
   if (context.typing) return null;
@@ -107,6 +110,11 @@ export function mapEditorKeyDown(key: string, code: string, context: MapEditorKe
     }
   }
 
+  if (ARROWS[key] && !context.chord && !context.alt) {
+    const [x, y] = ARROWS[key];
+    return { command: 'glide', x, y, preventDefault: true };
+  }
+
   // With nothing selected the key belongs to the browser, which walks back through the history.
   if (key === 'Delete' || key === 'Backspace') {
     return context.hasSelection ? { command: 'deleteSelection', preventDefault: true } : null;
@@ -122,7 +130,8 @@ export function mapEditorKeyDown(key: string, code: string, context: MapEditorKe
   return null;
 }
 
-/** Ends panning when Space comes up; every other key does nothing on release. */
+/** Ends panning when Space comes up, and going over the map as an arrow does; every other key does nothing on release. */
 export function mapEditorKeyUp(code: string): MapEditorKeyAction | null {
-  return code === 'Space' ? { command: 'panEnd', preventDefault: false } : null;
+  if (code === 'Space') return { command: 'panEnd', preventDefault: false };
+  return code in ARROWS ? { command: 'glideEnd', preventDefault: false } : null;
 }

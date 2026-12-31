@@ -1,5 +1,6 @@
 <div
-  class="pointer-events-none absolute bottom-2 left-2 z-10 flex max-w-[calc(100%-1rem)] items-end gap-1"
+  class="pointer-events-none absolute bottom-2 left-2 z-10 flex items-end gap-1"
+  [class]="in3d() ? 'max-w-[calc(100%-9.5rem)]' : 'max-w-[calc(100%-1rem)]'"
   data-testid="map-editor-hints"
 >
   <div

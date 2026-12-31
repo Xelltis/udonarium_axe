@@ -19,14 +19,16 @@ import { Table3dQualityService } from '@axe/application/tabletop/table-3d-qualit
 import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import {
+  floorHeldAt,
+  viewGone,
   viewOfWhole,
+  viewOver,
   type ViewPoint,
   viewSlid,
   viewTurned,
   viewTwisted,
   viewZoomed,
 } from '@axe/domain/map-editor/scene-view';
-import { floorPointUnder } from '@axe/domain/tabletop/camera/camera-grip';
 import {
   matrixColumns,
   pageOfTablePoint,
@@ -74,8 +76,8 @@ export interface View3dLight {
 
 /**
  * A map being made as it will stand on the table, drawn by the engine that draws the table. It is
- * looked round with the right button, slid with the middle one or with Shift, and brought nearer with
- * the wheel; every other press is for whoever holds the tools, told where on the floor it lands and
+ * looked round with the right button, gone over with the middle one, with Shift or by holding Space, and brought nearer
+ * with the wheel; every other press is for whoever holds the tools, told where on the floor it lands and
  * what it sees along the way.
  */
 @Component({
@@ -109,6 +111,8 @@ export class MapEditorView3dComponent {
   readonly light = input<View3dLight | null>(null);
   /** How far the board is turned on the screen, in degrees, or null while it is looked at from all but straight above. */
   readonly turnedTo = output<number | null>();
+  /** A picture of the map has come and is worn from the next frame on, told by where it was read from. */
+  readonly pictureShown = output<string>();
   /** Whether the wheel is for what is held, and not for the view. */
   readonly wheelTaken = input(false);
 
@@ -159,6 +163,7 @@ export class MapEditorView3dComponent {
     this.destroyRef.onDestroy(() => {
       this.gone = true;
       if (this.frame !== null) cancelAnimationFrame(this.frame);
+      if (this.zoomFrame !== null) cancelAnimationFrame(this.zoomFrame);
       this.engine?.dispose();
       this.engine = null;
     });
@@ -175,6 +180,7 @@ export class MapEditorView3dComponent {
     if (!engine) return this.unavailable.set(true);
     this.engine = engine;
     engine.onNeedsFrame(() => this.drawSoon());
+    engine.onPictureShown((url) => this.pictureShown.emit(url));
     const told = (tell: () => void) =>
       effect(
         () => {
@@ -255,7 +261,7 @@ export class MapEditorView3dComponent {
   }
 
   private floorAt({ x, y }: ViewPoint): ViewPoint | null {
-    return floorPointUnder(this.view(), this.layout(), x, y);
+    return floorHeldAt(this.view(), this.layout(), { x, y });
   }
 
   /** The line of sight a pointer looks along, over the board of the map. */
@@ -276,15 +282,25 @@ export class MapEditorView3dComponent {
   }
 
   /** What a pointer that took hold of the view does to it as it is dragged. */
-  takeHold(press: PointerEvent): (event: PointerEvent) => void {
+  takeHold(press: PointerEvent, slides = press.button === 1 || press.shiftKey): (event: PointerEvent) => void {
     let at = this.pointOf(press);
     const held = this.floorAt(at);
-    const slides = press.button === 1 || press.shiftKey;
     return (event) => {
       const to = this.pointOf(event);
       if (slides && held) this.moved.set(viewSlid(this.view(), this.layout(), held, to));
       else if (!slides) this.moved.set(viewTurned(this.view(), this.layout(), to.x - at.x, to.y - at.y));
       at = to;
+    };
+  }
+
+  /** What a pointer elsewhere, as on a grip beside the view, does to it as it is dragged: the floor in the middle goes along. */
+  takeMiddle(press: PointerEvent): (event: PointerEvent) => void {
+    const { width, height } = this.size();
+    const held = this.floorAt({ x: width / 2, y: height / 2 });
+    return (event) => {
+      if (!held) return;
+      const to = { x: width / 2 + event.clientX - press.clientX, y: height / 2 + event.clientY - press.clientY };
+      this.moved.set(viewSlid(this.view(), this.layout(), held, to));
     };
   }
 
@@ -303,13 +319,45 @@ export class MapEditorView3dComponent {
     }
     const layout = this.layout();
     const nearer = viewZoomed(this.view(), layout, at, by);
-    this.moved.set(viewTurned(viewTwisted(nearer, layout, at, turned), layout, 0, to.y - from.y));
+    this.moved.set(viewTurned(viewTwisted(nearer, layout, turned, at), layout, 0, to.y - from.y));
   }
 
   protected onWheel(event: WheelEvent): void {
     if (this.wheelTaken()) return;
     event.preventDefault();
-    this.zoom(event.deltaY < 0 ? ZOOM_BY : 1 / ZOOM_BY, this.pointOf(event));
+    this.zoomOwed += Math.log(ZOOM_BY) * (event.deltaY < 0 ? 1 : -1);
+    this.zoomAt = this.pointOf(event);
+    this.zoomSince ??= performance.now();
+    this.zoomFrame ??= requestAnimationFrame((time) => this.zoomOn(time));
+  }
+
+  /** How much nearer the wheel has asked for that is still to come, as a logarithm, and where to. */
+  private zoomOwed = 0;
+  private zoomAt: ViewPoint = { x: 0, y: 0 };
+  private zoomSince: number | null = null;
+  private zoomFrame: number | null = null;
+
+  /** Brings the view a part of the way the wheel has asked for, frame by frame rather than a notch at a time. */
+  private zoomOn(time: number): void {
+    this.zoomFrame = null;
+    const took = Math.max(0, time - (this.zoomSince ?? time));
+    this.zoomSince = time;
+    const isNear = Math.abs(this.zoomOwed) < 0.003;
+    const part = isNear ? this.zoomOwed : this.zoomOwed * (1 - Math.exp(-took / ZOOM_EASING_MS));
+    this.zoomOwed -= part;
+    if (part !== 0) this.zoom(Math.exp(part), this.zoomAt);
+    if (isNear || this.gone) this.zoomSince = null;
+    else this.zoomFrame = requestAnimationFrame((next) => this.zoomOn(next));
+  }
+
+  /** Goes over the floor to the right and ahead, by so many pixels as they are seen in the middle. */
+  goOver(right: number, ahead: number): void {
+    this.moved.set(viewGone(this.view(), this.layout(), right, ahead));
+  }
+
+  /** Turns the view by so many degrees clockwise about what is in its middle. */
+  turn(deg: number): void {
+    this.moved.set(viewTwisted(this.view(), this.layout(), deg));
   }
 
   /** Brings the view nearer to a point of it, or to its middle, by as many times. */
@@ -319,8 +367,7 @@ export class MapEditorView3dComponent {
 
   /** Slides the view until a point of the floor is in its middle. */
   bringIntoView(floor: ViewPoint): void {
-    const { width, height } = this.size();
-    this.moved.set(viewSlid(this.view(), this.layout(), floor, { x: width / 2, y: height / 2 }));
+    this.moved.set(viewOver(this.view(), this.layout(), floor));
   }
 
   /** Shows the whole map again, seen the way it is seen now. */
@@ -329,5 +376,6 @@ export class MapEditorView3dComponent {
   }
 }
 
-/** How many times nearer a notch of the wheel brings the view. */
-const ZOOM_BY = 1.15;
+/** How many times nearer a notch of the wheel brings the view, and how soon it comes there, in milliseconds. */
+const ZOOM_BY = 1.18;
+const ZOOM_EASING_MS = 55;

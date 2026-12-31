@@ -1,0 +1,24 @@
+@for (one of holds; track one.id) {
+  <button
+    type="button"
+    class="hover:bg-ui-hover active:bg-ui-accent-bg active:text-ui-accent rounded-ui-sm m-0 inline-flex size-8 touch-none items-center justify-center border-0 bg-transparent p-0 [@media(hover:none)]:size-10"
+    [class]="one.place"
+    [title]="'feature.mapEditor.pad.' + one.id | transloco"
+    [attr.aria-label]="'feature.mapEditor.pad.' + one.id | transloco"
+    [attr.data-testid]="'map-editor-pad-' + one.id"
+    (pointerdown)="hold($event, one)"
+    (click)="tap($event, one)"
+  >
+    <i class="material-icons text-[20px]!" aria-hidden="true">{{ one.icon }}</i>
+  </button>
+}
+<button
+  type="button"
+  class="text-ui-accent hover:bg-ui-hover active:bg-ui-accent-bg rounded-ui-sm col-start-2 row-start-2 m-0 inline-flex size-8 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 active:cursor-grabbing [@media(hover:none)]:size-10"
+  data-testid="map-editor-pad-grab"
+  [title]="'feature.mapEditor.pad.grab' | transloco"
+  [attr.aria-label]="'feature.mapEditor.pad.grab' | transloco"
+  (pointerdown)="grab($event)"
+>
+  <i class="material-icons text-[20px]!" aria-hidden="true">open_with</i>
+</button>

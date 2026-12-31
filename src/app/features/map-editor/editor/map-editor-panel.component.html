@@ -975,7 +975,8 @@
         [class.top-14]="asideLeft() && (drafts.resumed() || drafts.offered())"
         [class.top-2]="!(asideLeft() && (drafts.resumed() || drafts.offered()))"
         [class.bottom-12]="asideLeft()"
-        [class.bottom-2]="!asideLeft()"
+        [class.bottom-2]="!asideLeft() && !in3d()"
+        [class.bottom-30]="!asideLeft() && in3d()"
       >
         @if (!body().narrow) {
           <ng-container [ngTemplateOutlet]="aboutThings" />
@@ -988,6 +989,9 @@
           </div>
         }
       </div>
+      @if (in3d()) {
+        <map-editor-view-pad class="absolute! right-2 bottom-2 z-20" [glide]="glide" (grabbed)="grabFloor($event)" />
+      }
       <map-editor-hints [in3d]="in3d()" />
       <div #stage class="bg-ui-elevated relative h-full overflow-auto" [class.invisible]="in3d()" appKeepTouch>
         <div class="grid size-max min-h-full min-w-full place-items-center p-10">
