@@ -7,6 +7,7 @@ import {
   hexCornerOffsets,
   hexSpacing,
   isFlatTopGrid,
+  isHexGrid,
 } from '@axe/domain/tabletop/hex-geometry';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
 
@@ -26,10 +27,38 @@ export interface TableWorldBoardShape {
   readonly hexes: readonly (readonly TableWorldPoint[])[] | null;
 }
 
-/** The box a board's picture is stretched over, and the hexes it is cut to where its cells are hexes. */
-export function boardShapeOf(cols: number, rows: number, gridSize: number, gridType: GridType): TableWorldBoardShape {
+/** The box a picture of a whole board is stretched over, that of a board of hexes reaching past its cells. */
+export function boardBoxOf(
+  cols: number,
+  rows: number,
+  gridSize: number,
+  gridType: GridType
+): TableWorldBoardShape['box'] {
   const geo = computeHexMaskGeometry(cols, rows, gridSize, gridType);
-  if (!geo) return { box: { x: 0, y: 0, width: cols * gridSize, height: rows * gridSize }, hexes: null };
+  if (!geo) return { x: 0, y: 0, width: cols * gridSize, height: rows * gridSize };
+  return { x: -geo.offsetX, y: -geo.offsetY, width: geo.pixelW, height: geo.pixelH };
+}
+
+/** The shapes boards were laid out in last, for one laid out alike to be the very same shape. */
+const shapesLaid = new Map<string, TableWorldBoardShape>();
+const MOST_SHAPES = 8;
+
+/**
+ * The box a board's picture is stretched over, and the hexes it is cut to where its cells are hexes: the very same one
+ * for boards laid out alike, so that what is built on it is not built anew as the ground of a board is shaped.
+ */
+export function boardShapeOf(cols: number, rows: number, gridSize: number, gridType: GridType): TableWorldBoardShape {
+  const key = `${cols}|${rows}|${gridSize}|${gridType}`;
+  const shape = shapesLaid.get(key) ?? shapeLaidOut(cols, rows, gridSize, gridType);
+  shapesLaid.delete(key);
+  shapesLaid.set(key, shape);
+  if (shapesLaid.size > MOST_SHAPES) shapesLaid.delete(shapesLaid.keys().next().value!);
+  return shape;
+}
+
+function shapeLaidOut(cols: number, rows: number, gridSize: number, gridType: GridType): TableWorldBoardShape {
+  const box = boardBoxOf(cols, rows, gridSize, gridType);
+  if (!isHexGrid(gridType) || cols <= 0 || rows <= 0) return { box, hexes: null };
   const isFlatTop = isFlatTopGrid(gridType);
   const { colSpacing, rowSpacing } = hexSpacing(gridSize, isFlatTop);
   const corners = hexCornerOffsets(hexCircumradius(gridSize) + HEX_CUT_OVERLAP_PX, isFlatTop);
@@ -40,7 +69,7 @@ export function boardShapeOf(cols: number, rows: number, gridSize: number, gridT
       hexes.push(corners.map((corner) => ({ x: middle.x + corner.x, y: middle.y + corner.y })));
     }
   }
-  return { box: { x: -geo.offsetX, y: -geo.offsetY, width: geo.pixelW, height: geo.pixelH }, hexes };
+  return { box, hexes };
 }
 
 /**

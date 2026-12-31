@@ -195,4 +195,42 @@ describe('steppedGroundMesh()', () => {
       expect(round / 6).toBeLessThan(31);
     }
   );
+
+  describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])(
+    'laid again as a hand shapes it, on a grid of kind %s',
+    (type) => {
+      const { hexes, box } = boardShapeOf(20, 20, 50, type);
+      const drawn = [
+        layTreads([], placesIn(3, 3, 9, 6), () => rock(1)),
+        layTreads([], placesIn(3, 3, 12, 11), () => rock(1)),
+        layTreads([], placesIn(3, 3, 12, 11), (a) => (a > 40 ? rock(1 - (a - 40) / 8, true) : rock(1))),
+        layTreads([], placesIn(3, 3, 9, 6), () => rock(1)),
+        layTreads([], placesIn(14, 14, 17, 17), () => rock(-1)),
+      ];
+
+      it('comes out just as laid afresh, however much of what was there before it is made of', () => {
+        for (const chunks of drawn) {
+          const ground = groundSurfaceOf(chunks);
+          const again = steppedGroundMesh(hexes, box, ground, 50);
+          const afresh = steppedGroundMesh(hexes, box, { ...ground, shapeTold: undefined }, 50);
+          expect(again).toEqual(afresh);
+          expect(Math.max(...again.triangles)).toBeLessThan(again.points.length / 3);
+        }
+      });
+
+      it('works out no more of it than where the ground was shaped otherwise', () => {
+        const read = (chunks: (typeof drawn)[number]) => {
+          const ground = groundSurfaceOf(chunks);
+          const at = vi.fn(ground.treads!.at);
+          steppedGroundMesh(hexes, box, { ...ground, treads: { ...ground.treads!, at } }, 50);
+          return at.mock.calls.length;
+        };
+        const chunks = layTreads([], placesIn(2, 2, 19, 19), () => rock(0.75));
+        const first = read(chunks);
+        const corner = [...chunks, ...layTreads(chunks, placesIn(1, 1, 2, 2), () => rock(2))];
+        expect(read(corner)).toBeLessThan(first * 0.6);
+        expect(read(chunks)).toBe(0);
+      });
+    }
+  );
 });

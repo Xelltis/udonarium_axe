@@ -129,7 +129,7 @@ describe('renderScene', () => {
     expect(() => renderScene(null as unknown as CanvasRenderingContext2D, createScene(), helpers)).not.toThrow();
   });
 
-  it('draws cells via fillRect', () => {
+  it('fills the cells of one fill in one go, reading its texture once, and those side by side as one', () => {
     const layer: CellLayer = {
       id: 'c',
       kind: 'cell',
@@ -139,13 +139,34 @@ describe('renderScene', () => {
       opacity: 1,
       cells: {
         '0,0': { type: 'solid', color: '#f00' },
+        '2,1': { type: 'texture', textureId: 'steppe', scale: 1, rotation: 0 },
         '1,1': { type: 'texture', textureId: 'steppe', scale: 1, rotation: 0 },
+        '0,2': { type: 'texture', textureId: 'steppe', scale: 1, rotation: 0 },
       },
     };
+    const texturePattern = vi.fn(helpers.texturePattern);
     const ctx = createMockCtx();
-    renderScene(ctx, sceneWith(layer), helpers, { drawGrid: false });
-    const cellFills = ctx.calls.filter((c) => c.method === 'fillRect' && c.args[2] === 10 && c.args[3] === 10);
-    expect(cellFills.length).toBe(2);
+    renderScene(ctx, sceneWith(layer), { ...helpers, texturePattern }, { drawGrid: false });
+    const rects = ctx.calls.filter(({ method }) => method === 'rect').map(({ args }) => args);
+    expect(rects).toEqual([
+      [0, 0, 10, 10],
+      [10, 10, 20, 10],
+      [0, 20, 10, 10],
+    ]);
+    expect([ctx.counts('fill'), texturePattern.mock.calls.length]).toEqual([2, 1]);
+  });
+
+  it('draws no more than the part of the map asked for, whatever is drawn elsewhere staying as it is', () => {
+    const fill = { type: 'solid', color: '#f00' } as const;
+    const layer = { ...createLayer('cell', 'cells'), cells: { '0,0': fill, '3,3': fill } } as CellLayer;
+    const ctx = createMockCtx();
+    renderScene(ctx, sceneWith(layer), helpers, { within: { x: 28, y: 28, width: 14, height: 14 } });
+    const rects = ctx.calls.filter(({ method }) => method === 'rect').map(({ args }) => args);
+    expect(rects).toEqual([
+      [28, 28, 14, 14],
+      [30, 30, 10, 10],
+    ]);
+    expect(ctx.counts('clip')).toBe(1);
   });
 
   describe('the cells painted for what they do', () => {
@@ -618,8 +639,8 @@ describe('renderScene', () => {
     }
     expect(found).toMatchInlineSnapshot(`
       {
-        "flat": "4555:bfdd9d92",
-        "pointy": "4500:c2149282",
+        "flat": "4614:9127c447",
+        "pointy": "4559:247ea6ed",
       }
     `);
   });
@@ -645,7 +666,7 @@ describe('renderScene', () => {
     scene.layers = [layer];
     const ctx = createMockCtx();
     renderScene(ctx, scene, localHelpers, { drawGrid: false });
-    expect(fingerprint(JSON.stringify(ctx.calls))).toMatchInlineSnapshot(`"2946:515f90d6"`);
+    expect(fingerprint(JSON.stringify(ctx.calls))).toMatchInlineSnapshot(`"3005:6a487e6d"`);
   });
 
   it('renders image-layer items via drawImage with rotation and honors opacity', () => {

@@ -1,4 +1,4 @@
-import { type GroundSurface, steppedHeightAt } from '@axe/domain/tabletop/ground/ground-surface';
+import { type GroundSurface, steppedHeightAt, TOLD_CELLS } from '@axe/domain/tabletop/ground/ground-surface';
 import {
   GROUND_TREADS_PER_CELL,
   type GroundFace,
@@ -164,11 +164,11 @@ class FaceMaker {
   made(face: GroundFace): GroundFaceMesh {
     return {
       face,
-      points: Float32Array.from(this.points),
-      normals: Float32Array.from(this.normals),
-      uvs: Float32Array.from(this.uvs),
-      tones: Float32Array.from(this.tones),
-      triangles: Uint32Array.from(this.triangles),
+      points: new Float32Array(this.points),
+      normals: new Float32Array(this.normals),
+      uvs: new Float32Array(this.uvs),
+      tones: new Float32Array(this.tones),
+      triangles: new Uint32Array(this.triangles),
     };
   }
 }
@@ -185,10 +185,122 @@ export function steppedGroundMesh(
   ground: GroundSurface,
   gridSize: number
 ): SteppedMesh {
-  const maker = new SteppedMaker(box, ground, gridSize);
-  if (hexes) maker.layHexes(hexes);
-  else maker.laySquares();
-  return maker.made();
+  const blockPx = gridSize * BLOCK_CELLS;
+  const blockAt = (at: number) => Math.max(0, Math.floor(at / blockPx));
+  const cells = hexes?.map((outline) => new HexPatches(outline, ground, gridSize));
+  const byBlock = new Map<string, HexPatches[]>();
+  for (const cell of cells ?? []) {
+    const key = `${blockAt(cell.middle.x)},${blockAt(cell.middle.y)}`;
+    const held = byBlock.get(key);
+    if (held) held.push(cell);
+    else byBlock.set(key, [cell]);
+  }
+  const beside = cells && cellsByMiddle(cells, gridSize);
+  const cellsTold = new Map(
+    [...byBlock].map(([key, of]) => [key, of.map(({ middle }) => `${middle.x},${middle.y}`).join()])
+  );
+  const board = `${box.x}|${box.y}|${box.width}|${box.height}|${gridSize}|${hexes ? 'hex' : 'square'}`;
+  const made: SteppedMesh[] = [];
+  for (let by = blockAt(box.y); by * blockPx < box.y + box.height; by++) {
+    for (let bx = blockAt(box.x); bx * blockPx < box.x + box.width; bx++) {
+      const shapedBy: string[] = [];
+      for (const [dx, dy] of WITH_BESIDE) {
+        shapedBy.push(ground.shapeTold?.(bx + dx, by + dy) ?? '', cellsTold.get(`${bx + dx},${by + dy}`) ?? '');
+      }
+      const lay = () => {
+        const cornerOf = (block: number) => block * BLOCK_CELLS * GROUND_TREADS_PER_CELL - KEPT_ROUND;
+        const maker = new SteppedMaker(box, ground, gridSize, { a: cornerOf(bx), b: cornerOf(by) });
+        if (beside) maker.layHexes(byBlock.get(`${bx},${by}`) ?? [], beside);
+        else maker.laySquares(bx, by, blockPx);
+        return maker.made();
+      };
+      made.push(ground.shapeTold ? blockKept(`${board}|${bx},${by}`, shapedBy, lay) : lay());
+    }
+  }
+  return made.length === 1 ? made[0] : joined(made);
+}
+
+/** How many cells either way are laid as one, those the ground is told by, for ground shaped by hand to be laid anew only where it changed. */
+const BLOCK_CELLS = TOLD_CELLS;
+/** A block and those round it, none of which any of it is shaped by lies beyond. */
+const WITH_BESIDE = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy] as const));
+
+/** How many treads round a block are kept once looked at, and how many come to a row of them. */
+const KEPT_ROUND = 8;
+const KEPT_ACROSS = BLOCK_CELLS * GROUND_TREADS_PER_CELL + KEPT_ROUND * 2;
+
+interface BlockLaid {
+  readonly shapedBy: readonly string[];
+  readonly mesh: SteppedMesh;
+}
+
+/** The blocks laid last, by the board and their place on it, each as the ground was of late: as it is, and as it was before a hand began on it. */
+const blocksLaid = new Map<string, BlockLaid[]>();
+const MOST_BLOCKS = 1500;
+const KEPT_OF_BLOCK = 3;
+
+/** A block as it was laid before where the ground in it and round it is shaped as it was, and else laid anew. */
+function blockKept(place: string, shapedBy: readonly string[], lay: () => SteppedMesh): SteppedMesh {
+  const before = blocksLaid.get(place) ?? [];
+  const same = before.find((one) => one.shapedBy.every((told, at) => told === shapedBy[at]));
+  const now = same ?? { shapedBy, mesh: lay() };
+  // Laid or looked at just now, it is the last to be let go of.
+  blocksLaid.delete(place);
+  blocksLaid.set(place, [now, ...before.filter((one) => one !== same)].slice(0, KEPT_OF_BLOCK));
+  if (blocksLaid.size > MOST_BLOCKS) blocksLaid.delete(blocksLaid.keys().next().value!);
+  return now.mesh;
+}
+
+/** Lists of numbers one after another as one. */
+function floatsOf(lists: readonly Float32Array[]): Float32Array {
+  const all = new Float32Array(lists.reduce((sum, { length }) => sum + length, 0));
+  let at = 0;
+  for (const list of lists) {
+    all.set(list, at);
+    at += list.length;
+  }
+  return all;
+}
+
+/** The triangles of lists of points laid one after another as one, each told by the points as they are then counted. */
+function trianglesOf(
+  lists: readonly { readonly triangles: Uint32Array; readonly points: Float32Array }[]
+): Uint32Array {
+  const all = new Uint32Array(lists.reduce((sum, { triangles }) => sum + triangles.length, 0));
+  let [at, first] = [0, 0];
+  for (const { triangles, points } of lists) {
+    for (const point of triangles) all[at++] = point + first;
+    first += points.length / 3;
+  }
+  return all;
+}
+
+/** Levelled ground laid block by block as one. */
+function joined(blocks: readonly SteppedMesh[]): SteppedMesh {
+  const byFace = new Map<GroundFace, GroundFaceMesh[]>();
+  for (const face of blocks.flatMap(({ faces }) => faces)) {
+    const held = byFace.get(face.face);
+    if (held) held.push(face);
+    else byFace.set(face.face, [face]);
+  }
+  return {
+    points: floatsOf(blocks.map(({ points }) => points)),
+    uvs: floatsOf(blocks.map(({ uvs }) => uvs)),
+    triangles: trianglesOf(blocks),
+    bare: trianglesOf(blocks.map(({ bare, points }) => ({ triangles: bare, points }))),
+    shade: floatsOf(blocks.map(({ shade }) => shade)),
+    normals: floatsOf(blocks.map(({ normals }) => normals)),
+    faces: [...byFace].map(([face, of]) => ({
+      face,
+      points: floatsOf(of.map(({ points }) => points)),
+      normals: floatsOf(of.map(({ normals }) => normals)),
+      uvs: floatsOf(of.map(({ uvs }) => uvs)),
+      tones: floatsOf(of.map(({ tones }) => tones)),
+      triangles: trianglesOf(of),
+    })),
+    tops: blocks.flatMap(({ tops }) => tops),
+    edges: blocks.flatMap(({ edges }) => edges),
+  };
 }
 
 class SteppedMaker {
@@ -202,14 +314,18 @@ class SteppedMaker {
   private readonly tops: StepTop[] = [];
   private readonly edges: StepEdge[] = [];
   /** The points of ground as its samples have it, shared by the squares that meet there. */
-  private readonly shared = new Map<string, number>();
+  private readonly shared = new Map<number, number>();
+  /** The places looked at so far, row by row from the corner they are kept from: each is looked at for all that lie round it. */
+  private readonly patches: (Patch | undefined)[] = [];
   private readonly between: (x: number, y: number) => number;
   private readonly step: number;
 
   constructor(
     private readonly box: Box,
     private readonly ground: GroundSurface,
-    private readonly gridSize: number
+    private readonly gridSize: number,
+    /** The place the treads looked at are kept from: the corner of the block being laid, and what lies round it. */
+    private readonly keptFrom: { readonly a: number; readonly b: number }
   ) {
     this.between = steppedHeightAt(ground.sampleAt, null);
     this.step = gridSize / GROUND_TREADS_PER_CELL;
@@ -217,37 +333,38 @@ class SteppedMaker {
 
   made(): SteppedMesh {
     return {
-      points: Float32Array.from(this.points),
-      uvs: Float32Array.from(this.uvs),
-      triangles: Uint32Array.from(this.triangles),
-      bare: Uint32Array.from(this.bare),
-      shade: Float32Array.from(this.shade),
-      normals: Float32Array.from(this.normals),
+      points: new Float32Array(this.points),
+      uvs: new Float32Array(this.uvs),
+      triangles: new Uint32Array(this.triangles),
+      bare: new Uint32Array(this.bare),
+      shade: new Float32Array(this.shade),
+      normals: new Float32Array(this.normals),
       faces: [...this.faces].map(([face, maker]) => maker.made(face)),
       tops: this.tops,
       edges: this.edges,
     };
   }
 
-  laySquares(): void {
+  /** Lays what of a square board lies in one of its blocks. */
+  laySquares(bx: number, by: number, blockPx: number): void {
     const { x, y, width, height } = this.box;
-    const across = stops(x, x + width, this.step);
-    const down = stops(y, y + height, this.step);
+    const [right, foot] = [x + width, y + height];
+    // Whatever lies off the board to its top or its left is laid with the first block there.
+    const across = stops(bx > 0 ? Math.max(x, bx * blockPx) : x, Math.min(right, (bx + 1) * blockPx), this.step);
+    const down = stops(by > 0 ? Math.max(y, by * blockPx) : y, Math.min(foot, (by + 1) * blockPx), this.step);
     for (let j = 0; j + 1 < down.length; j++) {
       for (let i = 0; i + 1 < across.length; i++) {
         this.laySquare(across[i], down[j], across[i + 1], down[j + 1], {
-          right: i + 2 === across.length,
-          foot: j + 2 === down.length,
-          left: i === 0,
-          head: j === 0,
+          right: across[i + 1] === right,
+          foot: down[j + 1] === foot,
+          left: across[i] === x,
+          head: down[j] === y,
         });
       }
     }
   }
 
-  layHexes(hexes: readonly (readonly Point[])[]): void {
-    const cells = hexes.map((outline) => new HexPatches(outline, this.ground, this.gridSize));
-    const beside = cellsByMiddle(cells, this.gridSize);
+  layHexes(cells: readonly HexPatches[], beside: (point: Point) => HexPatches | null): void {
     for (const cell of cells) {
       this.layHex(cell);
       cell.outline.forEach((from, k) => {
@@ -261,7 +378,44 @@ class SteppedMaker {
 
   /** What lies at a place of a square board, told by a point in it, in table pixels. */
   private patchAt(x: number, y: number): Patch {
-    return patchOf(this.ground, Math.floor(x / this.step), Math.floor(y / this.step));
+    return this.patchOn(Math.floor(x / this.step), Math.floor(y / this.step));
+  }
+
+  private patchOn(a: number, b: number): Patch {
+    const [i, j] = [a - this.keptFrom.a, b - this.keptFrom.b];
+    if (i < 0 || j < 0 || i >= KEPT_ACROSS || j >= KEPT_ACROSS) return patchOf(this.ground, a, b);
+    return (this.patches[j * KEPT_ACROSS + i] ??= patchOf(this.ground, a, b));
+  }
+
+  /** Whether a tread is one with all that lie round it: bare as they are, or lying as level, with nothing of any stair. */
+  private isCalm(a: number, b: number, patch: Patch): boolean {
+    if (patch.dressed || patch.slope) return false;
+    for (let j = b - 1; j <= b + 1; j++) {
+      for (let i = a - 1; i <= a + 1; i++) {
+        const beside = this.patchOn(i, j);
+        if (beside.height !== patch.height || beside.dressed || beside.slope) return false;
+      }
+    }
+    return true;
+  }
+
+  /** Lays the top of a tread nothing rises or drops beside, for which there is nothing to work out. */
+  private layCalm(corners: readonly Point[], patch: Patch): void {
+    const { height } = patch;
+    if (height === null) {
+      this.layTop(corners, patch);
+      return;
+    }
+    const { box, gridSize } = this;
+    const first = this.points.length / 3;
+    for (const { x, y } of corners) {
+      this.points.push(x, y, height * gridSize);
+      this.uvs.push((x - box.x) / box.width, 1 - (y - box.y) / box.height);
+      this.shade.push(1);
+      this.normals.push(0, 0, 1);
+    }
+    for (const list of [this.triangles, this.bare]) list.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    this.tops.push({ corners, height, face: patch.face, dressed: false, sloped: false });
   }
 
   /** How high the ground of a patch stands at a point, in cells. */
@@ -287,6 +441,12 @@ class SteppedMaker {
       { x: x1, y: y1 },
       { x: x0, y: y1 },
     ];
+    const isRim = edge.left || edge.right || edge.head || edge.foot;
+    const [a, b] = [Math.floor(middle.x / this.step), Math.floor(middle.y / this.step)];
+    if (!isRim && this.isCalm(a, b, patch)) {
+      this.layCalm(corners, patch);
+      return;
+    }
     const nearby = (dx: number, dy: number) => this.patchAt(middle.x + dx * this.step, middle.y + dy * this.step);
     const cut = patch.height !== null && !patch.dressed && !patch.slope ? this.cutCornerOf(patch.height, middle) : null;
     if (cut) {
@@ -367,7 +527,7 @@ class SteppedMaker {
 
   /** A point of the board: one of its own on a tread, and one shared with the ground round it elsewhere. */
   private pointOf(corner: Point, patch: Patch): number {
-    const key = patch.height === null ? `${corner.x},${corner.y}` : null;
+    const key = patch.height === null ? Math.round(corner.x * 64) * 2 ** 26 + Math.round(corner.y * 64) : null;
     const kept = key === null ? undefined : this.shared.get(key);
     if (kept !== undefined) return kept;
     const height = this.heightOf(patch, corner.x, corner.y);

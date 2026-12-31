@@ -17,6 +17,7 @@ import {
   sceneWidthPx,
   ShapeItem,
   ShapeShadow,
+  type SoftStroke,
   StampItem,
   StrokeDash,
   StrokeStyle,
@@ -38,7 +39,7 @@ import {
   traceHexPath,
 } from '@axe/domain/tabletop/hex-geometry';
 import { drawSteps } from '@axe/infrastructure/map-editor/render-steps';
-import { drawSoftLayer } from '@axe/infrastructure/map-editor/soft-layer';
+import { drawSoftLayer, type MapBox } from '@axe/infrastructure/map-editor/soft-layer';
 import { fillHexPath, strokeHexPath } from '@axe/infrastructure/tabletop/hex-canvas';
 export interface RenderHelpers {
   texturePattern(
@@ -61,6 +62,10 @@ export interface RenderOptions {
    * alone rather than with the workings hatched across it.
    */
   drawFunctionLayers?: boolean;
+  /** The part of the map to draw afresh, whatever is drawn elsewhere being left as it is; all of it where none is told. */
+  within?: MapBox;
+  /** Whether it is drawn over what is on the canvas already, rather than in place of it. */
+  over?: boolean;
 }
 
 function resolveFill(fill: FillStyle, helpers: RenderHelpers, cellPx: number): string | CanvasPattern | null {
@@ -512,28 +517,81 @@ function drawReliefPaint(
   }
 }
 
-/** Fills the cells named with what is painted on them, and clears those of them with nothing; false where a texture has not come yet. */
+/**
+ * Draws cells of a layer, those of one fill together, and clears the ones holding none; false where a texture has not
+ * come yet. All of one fill are filled in one go, as beginning on a texture is what takes long.
+ */
 function drawCells(
   ctx: CanvasRenderingContext2D,
   keys: readonly string[],
   { cells }: CellLayer,
   scene: MapScene,
-  helpers: RenderHelpers
+  helpers: RenderHelpers,
+  within?: MapBox
 ): boolean {
-  const geometry = cellGeometryOf(scene);
-  let isWhole = true;
+  const isIn = cellsWithin(scene, within);
+  const byFill = new Map<string, { readonly fill: FillStyle | undefined; readonly at: number[][] }>();
   for (const key of keys) {
     const fill = cells[key];
+    const { col, row } = parseCellKey(key);
+    if (!isIn(col, row)) continue;
+    const told = fill ? fillTold(fill) : '';
+    const held = byFill.get(told) ?? { fill, at: [] };
+    byFill.set(told, held);
+    (held.at[row] ??= []).push(col);
+  }
+  const geometry = cellGeometryOf(scene);
+  let isWhole = true;
+  for (const { fill, at } of byFill.values()) {
     const resolved = fill ? resolveFill(fill, helpers, scene.cellPx) : '#000';
     isWhole &&= resolved !== null;
     if (!resolved) continue;
-    const { col, row } = parseCellKey(key);
     ctx.globalCompositeOperation = fill ? 'source-over' : 'destination-out';
     ctx.fillStyle = resolved;
-    fillCell(ctx, scene, col, row, geometry);
+    ctx.beginPath();
+    at.forEach((cols, row) => traceRow(ctx, scene, cols, row, geometry));
+    ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
   return isWhole;
+}
+
+/** Tells whether any of a cell lies in a part of the map. */
+function cellsWithin(scene: MapScene, within: MapBox | undefined): (col: number, row: number) => boolean {
+  if (!within) return () => true;
+  const { gridType, cellPx } = scene;
+  const [right, bottom] = [within.x + within.width, within.y + within.height];
+  return (col, row) => {
+    const { x, y } = cellCenter(gridType, col, row, cellPx);
+    // No corner of a cell of either kind lies further from its middle than this.
+    return x + cellPx > within.x && x - cellPx < right && y + cellPx > within.y && y - cellPx < bottom;
+  };
+}
+
+function fillTold(fill: FillStyle): string {
+  return fill.type === 'solid' ? fill.color : `${fill.textureId}|${fill.scale}|${fill.rotation}`;
+}
+
+/** Adds the outlines of cells of a row to the path being traced, those side by side as one. */
+function traceRow(
+  ctx: CanvasRenderingContext2D,
+  scene: MapScene,
+  cols: number[],
+  row: number,
+  geometry: CellGeometry
+): void {
+  if (geometry.hex) {
+    for (const col of cols) traceCell(ctx, scene, col, row, geometry);
+    return;
+  }
+  const { cellPx } = scene;
+  const sorted = cols.sort((a, b) => a - b);
+  let from = 0;
+  for (let at = 1; at <= sorted.length; at++) {
+    if (at < sorted.length && sorted[at] === sorted[at - 1] + 1) continue;
+    ctx.rect(sorted[from] * cellPx, row * cellPx, (at - from) * cellPx, cellPx);
+    from = at;
+  }
 }
 
 /** Draws a layer of cells some of which is painted free of them, each cell and each stroke over what was painted before it. */
@@ -541,7 +599,8 @@ function drawStrokedCells(
   ctx: CanvasRenderingContext2D,
   layer: CellLayer,
   scene: MapScene,
-  helpers: RenderHelpers
+  helpers: RenderHelpers,
+  within?: MapBox
 ): void {
   const after = layer.after ?? {};
   const byOrder = new Map<number, string[]>([[0, Object.keys(layer.cells).filter((key) => !after[key])]]);
@@ -550,14 +609,16 @@ function drawStrokedCells(
     if (held) held.push(key);
     else byOrder.set(order, [key]);
   }
-  drawSoftLayer(ctx, {
+  const source = {
     ...{ id: layer.id, keptIn: layer.cells, strokes: layer.strokes ?? [] },
     ...{ cols: scene.cols, rows: scene.rows, cellPx: scene.cellPx },
     widthPx: sceneWidthPx(scene),
     heightPx: sceneHeightPx(scene),
-    cells: (on, order) => drawCells(on, byOrder.get(order) ?? [], layer, scene, helpers),
-    fillOf: ({ fill }) => fill && resolveFill(fill, helpers, scene.cellPx),
-  });
+    cells: (on: CanvasRenderingContext2D, order: number) =>
+      drawCells(on, byOrder.get(order) ?? [], layer, scene, helpers),
+    fillOf: ({ fill }: SoftStroke) => fill && resolveFill(fill, helpers, scene.cellPx),
+  };
+  drawSoftLayer(ctx, source, within);
 }
 
 /** Draws what is told from the corner of the table, which on hexes is not the corner of the picture of the map. */
@@ -663,8 +724,15 @@ export function renderScene(
   if (!ctx) return;
   const width = sceneWidthPx(scene);
   const height = sceneHeightPx(scene);
+  const within = options?.within;
 
-  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  if (within) {
+    ctx.beginPath();
+    ctx.rect(within.x, within.y, within.width, within.height);
+    ctx.clip();
+  }
+  if (!options?.over) ctx.clearRect(0, 0, width, height);
   if (scene.background !== 'transparent') {
     ctx.fillStyle = scene.background;
     ctx.fillRect(0, 0, width, height);
@@ -675,8 +743,8 @@ export function renderScene(
     ctx.globalAlpha = layer.opacity;
     switch (layer.kind) {
       case 'cell': {
-        if (layer.strokes?.length) drawStrokedCells(ctx, layer, scene, helpers);
-        else drawCells(ctx, Object.keys(layer.cells), layer, scene, helpers);
+        if (layer.strokes?.length) drawStrokedCells(ctx, layer, scene, helpers, within);
+        else drawCells(ctx, Object.keys(layer.cells), layer, scene, helpers, within);
         break;
       }
       case 'shape':
@@ -728,6 +796,7 @@ export function renderScene(
   if (options?.drawGrid ?? scene.gridVisible) {
     drawGridLines(ctx, scene, width, height);
   }
+  ctx.restore();
 }
 
 /** What the boxes the 3D objects of a layer stand in are outlined in while the layer is worked on. */

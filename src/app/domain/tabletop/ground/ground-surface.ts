@@ -69,6 +69,12 @@ export interface GroundSurface {
    * Missing where it is to be found sample by sample.
    */
   lowestSampleIn?(box: SampleBox): number;
+  /**
+   * All that shapes the ground in one of its patches, `TOLD_CELLS` cells either way and counted from the board's top left:
+   * its heights and its treads, told so that two that are told alike are shaped alike; empty for one nothing is kept in.
+   * Missing where the ground is not made of chunks.
+   */
+  shapeTold?(px: number, py: number): string;
 }
 
 /** The ground that rises and sinks nowhere. */
@@ -89,9 +95,9 @@ interface KeptHeights {
   lowest: number | null;
 }
 
-/** The key a chunk is kept under in a surface. */
-function chunkKey(cx: number, cy: number): string {
-  return `${cx},${cy}`;
+/** The key a chunk, or a tread, is kept under in a surface: a number, as it is asked for at every point of the ground. */
+function chunkKey(cx: number, cy: number): number {
+  return cx * 65536 + cy;
 }
 
 /**
@@ -103,11 +109,26 @@ export function groundHeightPxAt(ground: GroundSurface, gridSize: number, x: num
   return ground.heightAt(x / gridSize, y / gridSize) * gridSize;
 }
 
+/** How many cells either way a patch of the ground is, that it is told by (see `GroundSurface.shapeTold`). */
+export const TOLD_CELLS = 4;
+const PATCHES_PER_CHUNK = GROUND_CHUNK_SAMPLES / GROUND_SAMPLES_PER_CELL / TOLD_CELLS;
+
+/** The values of a patch of a chunk one after another as the letters of a text, which is told from another at once. */
+function writtenOut(values: Int16Array | Uint8Array, i: number, j: number): string {
+  const across = Math.sqrt(values.length);
+  const side = across / PATCHES_PER_CHUNK;
+  const patch: number[] = [];
+  for (let row = j * side; row < (j + 1) * side; row++) {
+    for (let at = row * across + i * side; at < row * across + (i + 1) * side; at++) patch.push(values[at]);
+  }
+  return patch.every((value) => value === 0) ? 'level' : String.fromCharCode(...patch);
+}
+
 /** The ground made of the chunks given; a chunk given twice is read as the last of them. */
 export function groundSurfaceOf(chunks: Iterable<GroundChunkData>): GroundSurface {
-  const byKey = new Map<string, KeptHeights>();
-  const paintByKey = new Map<string, Uint8Array>();
-  const treadsByKey = new Map<string, { cx: number; cy: number; treads: GroundTreads }>();
+  const byKey = new Map<number, KeptHeights>();
+  const paintByKey = new Map<number, Uint8Array>();
+  const treadsByKey = new Map<number, { cx: number; cy: number; treads: GroundTreads }>();
   let raised = false;
   for (const chunk of chunks) {
     byKey.set(chunkKey(chunk.cx, chunk.cy), { cx: chunk.cx, cy: chunk.cy, heights: chunk.heights, lowest: null });
@@ -143,6 +164,7 @@ export function groundSurfaceOf(chunks: Iterable<GroundChunkData>): GroundSurfac
   };
   const onBoard = [...byKey.values()].filter((kept) => kept.cx >= 0 && kept.cy >= 0);
   const treads = treadFieldOf(treadsByKey, sampleAt);
+  const told = new Map<number, string>();
   return {
     isFlat: false,
     sampleAt,
@@ -151,6 +173,20 @@ export function groundSurfaceOf(chunks: Iterable<GroundChunkData>): GroundSurfac
     treads,
     extent: extentOf(onBoard),
     lowestSampleIn: (box) => lowestKeptSampleIn(onBoard, byKey, box),
+    shapeTold: (px, py) => {
+      const key = chunkKey(px, py);
+      const before = told.get(key);
+      if (before !== undefined) return before;
+      const [cx, cy] = [px, py].map((at) => Math.floor(at / PATCHES_PER_CHUNK));
+      const chunk = chunkKey(cx, cy);
+      const levelled = treadsByKey.get(chunk)?.treads;
+      const [i, j] = [px - cx * PATCHES_PER_CHUNK, py - cy * PATCHES_PER_CHUNK];
+      const shape = [byKey.get(chunk)?.heights, levelled?.heights, levelled?.looks]
+        .map((values) => (values ? writtenOut(values, i, j) : ''))
+        .join('/');
+      told.set(key, shape);
+      return shape;
+    },
   };
 }
 
@@ -162,7 +198,7 @@ const RIM_TREADS = GROUND_TREADS_PER_CELL;
 
 /** The levelled ground of the chunks given, or null where none of them levels any. */
 function treadFieldOf(
-  byKey: ReadonlyMap<string, { cx: number; cy: number; treads: GroundTreads }>,
+  byKey: ReadonlyMap<number, { cx: number; cy: number; treads: GroundTreads }>,
   sampleAt: (i: number, j: number) => number
 ): GroundTreadField | null {
   if (byKey.size < 1) return null;
@@ -264,7 +300,7 @@ function slopedCorners(
     }
     return count > 0 ? sum / count : own;
   };
-  const known = new Map<string, TreadCorners>();
+  const known = new Map<number, TreadCorners>();
   return (a, b) => {
     const height = slopeAt(a, b);
     if (height === null) return null;
@@ -322,7 +358,7 @@ function lowestOfChunkIn(kept: KeptHeights, box: SampleBox): number {
  */
 function lowestKeptSampleIn(
   onBoard: readonly KeptHeights[],
-  byKey: ReadonlyMap<string, KeptHeights>,
+  byKey: ReadonlyMap<number, KeptHeights>,
   box: SampleBox
 ): number {
   if (!(box.i0 <= box.i1 && box.j0 <= box.j1)) return Infinity;
@@ -346,7 +382,7 @@ function keptAmong(onBoard: readonly KeptHeights[], cx0: number, cy0: number, cx
 
 /** The chunks kept from one corner chunk to another, looked up by place. */
 function keptAt(
-  byKey: ReadonlyMap<string, KeptHeights>,
+  byKey: ReadonlyMap<number, KeptHeights>,
   cx0: number,
   cy0: number,
   cx1: number,

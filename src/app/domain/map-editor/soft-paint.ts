@@ -72,6 +72,11 @@ function grainOf(): Float32Array {
   return made;
 }
 
+/** How far past the way of the hand a stroke may cover anything, in cells. */
+export function reachOfStroke({ radius }: SoftStroke): number {
+  return radius * (1 + PAST);
+}
+
 /** How far a point is from the way between two others, squared. */
 function farFrom(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
   const [dx, dy] = [bx - ax, by - ay];
@@ -83,19 +88,28 @@ function farFrom(x: number, y: number, ax: number, ay: number, bx: number, by: n
 
 /**
  * What a stroke covers of a map so many cells wide and high, or null for one that misses it. Under the middle of the
- * brush all of it is covered; toward the edge it is covered less and less, sooner here and later there.
+ * brush all of it is covered; toward the edge it is covered less and less, sooner here and later there. Given a part of
+ * the map, in cells, no more of it is told than lies there.
  */
-export function softMaskOf(stroke: SoftStroke, cols: number, rows: number): SoftMask | null {
+export function softMaskOf(
+  stroke: SoftStroke,
+  cols: number,
+  rows: number,
+  within: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null = null
+): SoftMask | null {
   const { points, radius, rough } = stroke;
   if (points.length < 2) return null;
-  const reach = radius * (1 + PAST);
+  const reach = reachOfStroke(stroke);
   const xs = points.filter((_, i) => i % 2 === 0);
   const ys = points.filter((_, i) => i % 2 === 1);
-  const first = (all: readonly number[]) => Math.max(0, Math.floor((Math.min(...all) - reach) * SOFT_SAMPLES));
+  const part = within ?? { x: 0, y: 0, width: cols, height: rows };
+  const first = (all: readonly number[], least: number) =>
+    Math.floor(Math.max(0, least, Math.min(...all) - reach) * SOFT_SAMPLES);
   const last = (all: readonly number[], most: number) =>
-    Math.min(most * SOFT_SAMPLES, Math.ceil((Math.max(...all) + reach) * SOFT_SAMPLES));
-  const [left, top] = [first(xs), first(ys)];
-  const [width, height] = [last(xs, cols) - left, last(ys, rows) - top];
+    Math.ceil(Math.min(most, Math.max(...all) + reach) * SOFT_SAMPLES);
+  const [left, top] = [first(xs, part.x), first(ys, part.y)];
+  const width = last(xs, Math.min(cols, part.x + part.width)) - left;
+  const height = last(ys, Math.min(rows, part.y + part.height)) - top;
   if (width <= 0 || height <= 0) return null;
 
   // How far each sample is from the way of the hand, squared: from the nearest stretch of it, each looked at only round itself.

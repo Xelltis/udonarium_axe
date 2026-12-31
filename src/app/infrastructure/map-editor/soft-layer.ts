@@ -43,6 +43,13 @@ function coverOf(stroke: SoftStroke, cols: number, rows: number): StrokeCover {
   return cover;
 }
 
+/** What a stroke covers of a part of a map. */
+function partOf(stroke: SoftStroke, cols: number, rows: number, within: MapBox, cellPx: number): StrokeCover {
+  const [x, y, width, height] = [within.x, within.y, within.width, within.height].map((at) => at / cellPx);
+  const mask = softMaskOf(stroke, cols, rows, { x, y, width, height });
+  return mask ? pictureOf(mask) : NOTHING;
+}
+
 function samplesOf({ width, height }: StrokeCover): number {
   return width * height * SOFT_SAMPLES * SOFT_SAMPLES;
 }
@@ -68,6 +75,32 @@ function blankCanvas(width: number, height: number): CanvasRenderingContext2D | 
   const ctx = canvas.getContext('2d');
   if (ctx) ctx.imageSmoothingQuality = 'high';
   return ctx;
+}
+
+/** A part of a map, in map pixels. */
+export interface MapBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Canvases a picture is put together on and then drawn elsewhere, kept from one time to the next: a new one is slow to begin on. */
+const benches = new Map<string, CanvasRenderingContext2D>();
+
+/** A bench of its own for a use, as large as asked at least, wiped clean and unscaled. */
+function benchFor(use: 'layer' | 'stroke', width: number, height: number): CanvasRenderingContext2D | null {
+  const kept = benches.get(use);
+  const [across, down] = [Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height))];
+  if (!kept || kept.canvas.width < across || kept.canvas.height < down) {
+    const made = blankCanvas(Math.max(across, kept?.canvas.width ?? 0), Math.max(down, kept?.canvas.height ?? 0));
+    if (made) benches.set(use, made);
+    return made;
+  }
+  kept.setTransform(1, 0, 0, 1, 0, 0);
+  kept.globalCompositeOperation = 'source-over';
+  kept.clearRect(0, 0, across, down);
+  return kept;
 }
 
 /** What a layer painted free of the cells is drawn from. */
@@ -138,38 +171,54 @@ function settledLayer(source: SoftLayerSource, count: number, scale: number): Ca
 }
 
 /** Adds a stroke to a layer, and the cells painted between it and the next; false where a texture has not come yet. */
-function addStroke(ctx: CanvasRenderingContext2D, source: SoftLayerSource, at: number, scale: number): boolean {
+function addStroke(
+  ctx: CanvasRenderingContext2D,
+  source: SoftLayerSource,
+  at: number,
+  scale: number,
+  within?: MapBox
+): boolean {
   const { cols, rows, cellPx, strokes } = source;
   const stroke = strokes[at];
   const fill = source.fillOf(stroke);
-  paintStroke(ctx, stroke, coverOf(stroke, cols, rows), fill, cellPx, scale);
+  // Of a stroke still being painted only what goes on is worked out, however long it has become.
+  const cover = within ? partOf(stroke, cols, rows, within, cellPx) : coverOf(stroke, cols, rows);
+  paintStroke(ctx, stroke, cover, fill, cellPx, scale, within);
   return source.cells(ctx, at + 1) && (stroke.fill === null || fill !== null);
 }
 
 /**
  * Draws a layer some of which is painted free of the cells: its cells and its strokes in the order they were painted,
- * put together apart from the rest of the map so that what wipes paint away wipes only what is on this layer.
+ * put together apart from the rest of the map so that what wipes paint away wipes only what is on this layer. Given a
+ * part of the map, no more than that of it is put together.
  */
-export function drawSoftLayer(ctx: CanvasRenderingContext2D, source: SoftLayerSource): void {
+export function drawSoftLayer(ctx: CanvasRenderingContext2D, source: SoftLayerSource, within?: MapBox): void {
   const { widthPx, heightPx, strokes } = source;
   const drawn = Math.abs(ctx.getTransform().a) || 1;
   const scale = Math.min(drawn, LONGEST_PX / Math.max(widthPx, heightPx));
   const under = settledLayer(source, strokes.length - 1, scale);
-  const layer = under && blankCanvas(widthPx * scale, heightPx * scale);
-  if (!under || !layer) return;
-  layer.drawImage(under.canvas, 0, 0);
-  layer.setTransform(scale, 0, 0, scale, 0, 0);
-  addStroke(layer, source, strokes.length - 1, scale);
-  ctx.drawImage(layer.canvas, 0, 0, layer.canvas.width / scale, layer.canvas.height / scale);
+  if (!under) return;
+  const { x, y, width, height } = within ?? { x: 0, y: 0, width: widthPx, height: heightPx };
+  const [left, top] = [Math.max(0, Math.floor(x * scale)), Math.max(0, Math.floor(y * scale))];
+  const [wide, high] = [Math.ceil((x + width) * scale) - left, Math.ceil((y + height) * scale) - top];
+  const layer = wide > 0 && high > 0 ? benchFor('layer', wide, high) : null;
+  if (!layer) return;
+  layer.drawImage(under.canvas, left, top, wide, high, 0, 0, wide, high);
+  layer.setTransform(scale, 0, 0, scale, -left, -top);
+  const part = { x: left / scale, y: top / scale, width: wide / scale, height: high / scale };
+  addStroke(layer, source, strokes.length - 1, scale, within && part);
+  ctx.drawImage(layer.canvas, 0, 0, wide, high, part.x, part.y, part.width, part.height);
 }
 
+/** Paints what a stroke covers, or no more than what of it lies in a part of the map. */
 function paintStroke(
   layer: CanvasRenderingContext2D,
   stroke: SoftStroke,
   cover: StrokeCover,
   fill: string | CanvasPattern | null,
   cellPx: number,
-  scale: number
+  scale: number,
+  within?: MapBox
 ): void {
   if (!cover.picture || (stroke.fill && !fill)) return;
   const [x, y, width, height] = [cover.x, cover.y, cover.width, cover.height].map((cells) => cells * cellPx);
@@ -180,13 +229,17 @@ function paintStroke(
     layer.restore();
     return;
   }
-  const paint = blankCanvas(width * scale, height * scale);
+  const [left, top] = [Math.max(x, within?.x ?? x), Math.max(y, within?.y ?? y)].map((at) => Math.floor(at * scale));
+  const right = Math.ceil(Math.min(x + width, within ? within.x + within.width : Infinity) * scale);
+  const bottom = Math.ceil(Math.min(y + height, within ? within.y + within.height : Infinity) * scale);
+  const [wide, high] = [right - left, bottom - top];
+  const paint = wide > 0 && high > 0 ? benchFor('stroke', wide, high) : null;
   if (!paint) return;
   // Drawn where it lies on the map, so that a texture runs on from one stroke into the next.
-  paint.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
+  paint.setTransform(scale, 0, 0, scale, -left, -top);
   paint.drawImage(cover.picture, x, y, width, height);
   paint.globalCompositeOperation = 'source-in';
   paint.fillStyle = fill!;
-  paint.fillRect(x, y, width, height);
-  layer.drawImage(paint.canvas, x, y, paint.canvas.width / scale, paint.canvas.height / scale);
+  paint.fillRect(left / scale, top / scale, wide / scale, high / scale);
+  layer.drawImage(paint.canvas, 0, 0, wide, high, left / scale, top / scale, wide / scale, high / scale);
 }

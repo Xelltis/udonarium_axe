@@ -97,6 +97,17 @@ function steppedMeshOf(hexes: readonly Hex[] | null, box: Box, ground: GroundSur
   return { points, uvs, triangles, paint: null, stepped };
 }
 
+/** How high the ground stands at a point of the board, in table pixels: none past all that is kept of it, without looking. */
+function heightPxOf(ground: GroundSurface, gridSize: number): (x: number, y: number) => number {
+  const { extent } = ground;
+  if (!extent) return () => 0;
+  const step = gridSize / GROUND_SAMPLES_PER_CELL;
+  const [left, top] = [(extent.i0 - 1) * step, (extent.j0 - 1) * step];
+  const [right, bottom] = [(extent.i1 + 1) * step, (extent.j1 + 1) * step];
+  return (x, y) =>
+    x < left || y < top || x > right || y > bottom ? 0 : ground.heightAt(x / gridSize, y / gridSize) * gridSize;
+}
+
 /** The mesh of {@link squareGroundMesh}, unpainted. */
 export function bareSquareGroundMesh(box: Box, ground: GroundSurface, gridSize: number): GroundMesh {
   if (isLevelledIn(box, ground, gridSize)) return steppedMeshOf(null, box, ground, gridSize);
@@ -105,13 +116,19 @@ export function bareSquareGroundMesh(box: Box, ground: GroundSurface, gridSize: 
   const down = samplesAlong(box.y, box.height, step);
   const points = new Float32Array(across.length * down.length * 3);
   const uvs = new Float32Array(across.length * down.length * 2);
-  down.forEach((y, j) =>
-    across.forEach((x, i) => {
-      const at = j * across.length + i;
-      points.set([x, y, ground.heightAt(x / gridSize, y / gridSize) * gridSize], at * 3);
-      uvs.set([(x - box.x) / box.width, 1 - (y - box.y) / box.height], at * 2);
-    })
-  );
+  const heightPxAt = heightPxOf(ground, gridSize);
+  let at = 0;
+  for (const y of down) {
+    const up = 1 - (y - box.y) / box.height;
+    for (const x of across) {
+      points[at * 3] = x;
+      points[at * 3 + 1] = y;
+      points[at * 3 + 2] = heightPxAt(x, y);
+      uvs[at * 2] = (x - box.x) / box.width;
+      uvs[at * 2 + 1] = up;
+      at++;
+    }
+  }
   const triangles = new Uint32Array((across.length - 1) * (down.length - 1) * 6);
   let written = 0;
   for (let j = 0; j < down.length - 1; j++) {
@@ -120,8 +137,12 @@ export function bareSquareGroundMesh(box: Box, ground: GroundSurface, gridSize: 
       const topRight = topLeft + 1;
       const bottomLeft = topLeft + across.length;
       const bottomRight = bottomLeft + 1;
-      triangles.set([topLeft, topRight, bottomRight, topLeft, bottomRight, bottomLeft], written);
-      written += 6;
+      triangles[written++] = topLeft;
+      triangles[written++] = topRight;
+      triangles[written++] = bottomRight;
+      triangles[written++] = topLeft;
+      triangles[written++] = bottomRight;
+      triangles[written++] = bottomLeft;
     }
   }
   return { points, uvs, triangles, paint: null };
@@ -156,13 +177,38 @@ export function bareHexGroundMesh(
   gridSize: number
 ): GroundMesh {
   if (isLevelledIn(boxRound(hexes), ground, gridSize)) return steppedMeshOf(hexes, box, ground, gridSize);
-  const points: number[] = [];
+  const { places, uvs, triangles } = hexesLaidOut(hexes, box);
+  const heightPxAt = heightPxOf(ground, gridSize);
+  const points = new Float32Array((places.length / 2) * 3);
+  for (let at = 0; at * 2 < places.length; at++) {
+    const [x, y] = [places[at * 2], places[at * 2 + 1]];
+    points[at * 3] = x;
+    points[at * 3 + 1] = y;
+    points[at * 3 + 2] = heightPxAt(x, y);
+  }
+  return { points, uvs, triangles, paint: null };
+}
+
+/** The mesh of hexes but for how high its points stand: where they lie, where in the board's picture, and the triangles between them. */
+interface HexLaidOut {
+  readonly places: Float32Array;
+  readonly uvs: Float32Array;
+  readonly triangles: Uint32Array;
+}
+
+/** How the hexes of a board were laid out last, which stays as it is however the ground under them is shaped. */
+const laidOutBefore = new WeakMap<readonly Hex[], { readonly box: Box; readonly laid: HexLaidOut }>();
+
+function hexesLaidOut(hexes: readonly Hex[], box: Box): HexLaidOut {
+  const before = laidOutBefore.get(hexes);
+  if (before?.box === box) return before.laid;
+  const places: number[] = [];
   const uvs: number[] = [];
   const triangles: number[] = [];
   const point = (x: number, y: number): number => {
-    points.push(x, y, ground.heightAt(x / gridSize, y / gridSize) * gridSize);
+    places.push(x, y);
     uvs.push((x - box.x) / box.width, 1 - (y - box.y) / box.height);
-    return points.length / 3 - 1;
+    return places.length / 2 - 1;
   };
   for (const hex of hexes) {
     for (let k = 1; k < hex.length - 1; k++) {
@@ -183,10 +229,11 @@ export function bareHexGroundMesh(
       }
     }
   }
-  return {
-    points: new Float32Array(points),
+  const laid = {
+    places: new Float32Array(places),
     uvs: new Float32Array(uvs),
     triangles: new Uint32Array(triangles),
-    paint: null,
   };
+  laidOutBefore.set(hexes, { box, laid });
+  return laid;
 }

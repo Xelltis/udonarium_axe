@@ -255,6 +255,8 @@ class FakeEngine implements Table3dEngine {
     this.lose = listener;
   }
 
+  onPictureShown(): void {}
+
   onNeedsFrame(listener: () => void): void {
     this.arrive = () => {
       this.loading = false;

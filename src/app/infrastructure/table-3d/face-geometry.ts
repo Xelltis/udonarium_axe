@@ -40,7 +40,11 @@ export function boardOverGround(ground: GroundMesh): BufferGeometry {
   geometry.setAttribute('shade', new Float32BufferAttribute(ground.stepped.shade, 1));
   const { normals } = ground.stepped;
   const looks = new Float32Array(normals.length);
-  for (let at = 0; at < normals.length; at += 3) looks.set([normals[at], normals[at + 2], normals[at + 1]], at);
+  for (let at = 0; at < normals.length; at += 3) {
+    looks[at] = normals[at];
+    looks[at + 1] = normals[at + 2];
+    looks[at + 2] = normals[at + 1];
+  }
   geometry.setAttribute('normal', new Float32BufferAttribute(looks, 3));
   return geometry;
 }
@@ -78,14 +82,21 @@ function overGround(
   liftPx: number,
   picture: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | Float32Array
 ): BufferGeometry {
-  const count = mesh.points.length / 3;
+  const { points } = mesh;
+  const count = points.length / 3;
   const positions = new Float32Array(count * 3);
   const box = picture instanceof Float32Array ? null : picture;
   const uvs = picture instanceof Float32Array ? picture : new Float32Array(count * 2);
+  // Told number by number, as a hand that shapes the ground has all of it laid anew at every step.
   for (let i = 0; i < count; i++) {
-    const [x, y, z] = [mesh.points[i * 3], mesh.points[i * 3 + 1], mesh.points[i * 3 + 2]];
-    positions.set([x, z + liftPx, y], i * 3);
-    if (box) uvs.set([(x - box.x) / box.width, 1 - (y - box.y) / box.height], i * 2);
+    const x = points[i * 3];
+    const y = points[i * 3 + 1];
+    positions[i * 3] = x;
+    positions[i * 3 + 1] = points[i * 3 + 2] + liftPx;
+    positions[i * 3 + 2] = y;
+    if (!box) continue;
+    uvs[i * 2] = (x - box.x) / box.width;
+    uvs[i * 2 + 1] = 1 - (y - box.y) / box.height;
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));

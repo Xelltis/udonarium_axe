@@ -18,8 +18,9 @@ import { AreaLayer } from '@axe/infrastructure/table-3d/areas/area-layer';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
 import { BoardSkirt, type SkirtedBoard } from '@axe/infrastructure/table-3d/board-skirt';
-import { takeInReadPicture, wearFittedFrame } from '@axe/infrastructure/table-3d/canvas-picture';
+import { letGoOfPixelsOnceSent, takeInReadPicture, wearFittedFrame } from '@axe/infrastructure/table-3d/canvas-picture';
 import { CoinLayer } from '@axe/infrastructure/table-3d/coin-layer';
+import { decodedAhead } from '@axe/infrastructure/table-3d/decoded-ahead';
 import { DrawnKinds } from '@axe/infrastructure/table-3d/drawn-kinds';
 import { EffectLayer } from '@axe/infrastructure/table-3d/effect-layer';
 import {
@@ -193,6 +194,9 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly looks = new Vector3(0, 0, -1);
   private board: Mesh | null = null;
   private boardShape = '';
+  /** Where the board lies and how it is laid out, told in full; null while there is none. */
+  private boardPlace: string | null = null;
+  private boardFace: BoardFace | null = null;
   private boardGround: GroundMesh | null = null;
   /** Goes up each time the ground the board is laid over changes, which what is laid over the board follows. */
   private groundGeneration = 0;
@@ -208,6 +212,7 @@ class ThreeTableEngine implements Table3dEngine {
   /** How long the scene stood still on the screen, readying the graphics card or over long frames, until now. */
   private held = 0;
   private needsFrame: () => void = () => undefined;
+  private pictureShown: (url: string) => void = () => undefined;
   private readonly pictures = new TextureLoader();
   /** The pictures painted ground is drawn with, read the first time any ground is painted. */
   private groundPictures: Texture[] | null = null;
@@ -402,6 +407,10 @@ class ThreeTableEngine implements Table3dEngine {
     if (this.lights.setSkyLight(lightUnder(this.laidWeather, light))) this.changed = true;
   }
 
+  onPictureShown(listener: (url: string) => void): void {
+    this.pictureShown = listener;
+  }
+
   onNeedsFrame(listener: () => void): void {
     this.needsFrame = listener;
   }
@@ -540,6 +549,8 @@ class ThreeTableEngine implements Table3dEngine {
    */
   private forgetPictures(world: TableWorld): void {
     const worn = wornPictures(world);
+    // One the board wears while it waits for the next is worn yet.
+    if (this.boardFace?.next) worn.add(this.boardFace.url);
     for (const key of unwornPictureKeys(this.loaded.keys(), worn)) {
       this.loaded.get(key)!.dispose();
       this.loaded.delete(key);
@@ -935,17 +946,11 @@ class ThreeTableEngine implements Table3dEngine {
    * hex board, and builds it again only when any of that changes.
    */
   private placeBoard(board: TableWorldBoard | null): void {
-    const shape = board
-      ? JSON.stringify([
-          board.shape.box,
-          board.shape.hexes?.length ?? 0,
-          board.gridSize,
-          board.gridType,
-          board.pictureUrl,
-          board.veiled,
-          board.seesUnder,
-        ])
-      : '';
+    const place =
+      board && JSON.stringify([board.shape.box, board.shape.hexes?.length ?? 0, board.gridSize, board.gridType]);
+    const isSamePlace = place === this.boardPlace;
+    this.boardPlace = place;
+    const shape = board ? JSON.stringify([place, board.pictureUrl, board.veiled, board.seesUnder]) : '';
     this.floorCanvases.setGround(board?.floorGround ?? null);
     this.sprites.setGround(
       board && !board.floorSurface.isFlat
@@ -958,17 +963,21 @@ class ThreeTableEngine implements Table3dEngine {
     this.boardGround = board?.ground ?? null;
     if (this.faces.layOver(this.boardGround, board?.shape.hexes ?? null)) this.changed = true;
     if (this.groundFaces.set(this.boardGround?.stepped?.faces ?? NO_FACES)) this.lights.shadowsMoved();
+    if (board && this.redressBoard(board, isSamePlace)) return;
     if (this.board) {
       this.scene.remove(this.board);
       disposeObject(this.board);
       this.board = null;
+      this.boardFace = null;
     }
     if (!board) return;
     const material = new MeshLambertNodeMaterial({ transparent: true, side: DoubleSide });
     const picture = board.pictureUrl ? this.sharedPicture(board.pictureUrl, false) : null;
     const holed = board.seesUnder && picture !== null;
+    const sampled = picture && sampledPicture(picture);
+    this.boardFace = { look: lookOfBoard(board), sampled, url: board.pictureUrl, next: null };
     material.colorNode = boardColour(
-      picture,
+      sampled,
       board.veiled,
       board.ground?.paint ? { pictures: this.paintedGround(), tilePx: board.gridSize * GROUND_PAINT_TILE_CELLS } : null,
       holed,
@@ -976,7 +985,7 @@ class ThreeTableEngine implements Table3dEngine {
     );
     if (holed) material.alphaTest = BOARD_HOLE_TEST;
     this.veil.cover(material, 'lit', true);
-    this.board = new Mesh(board.ground ? boardOverGround(board.ground) : boardGeometry(board), material);
+    this.board = new Mesh(shapeOf(board), material);
     this.board.receiveShadow = true;
     this.boardBox = board.shape.box;
     this.boardEdge = board.shape;
@@ -984,6 +993,59 @@ class ThreeTableEngine implements Table3dEngine {
     this.board.renderOrder = BOARD_ORDER;
     this.scene.add(this.board);
     if (this.clearSky) this.setSky(this.clearSky);
+  }
+
+  /**
+   * Gives the board another ground, or another picture, where it is drawn with the very same stuff all the same, and
+   * answers whether it did. Made anew instead, the card would be readied for it afresh and the scene held still
+   * meanwhile, at every step of a hand that shapes the ground. A picture not read yet is put on once it is, the board
+   * wearing the one before it until then, unless it has become another board.
+   */
+  private redressBoard(board: TableWorldBoard, isSamePlace: boolean): boolean {
+    const { board: mesh, boardFace: face } = this;
+    if (!mesh || !face || face.look !== lookOfBoard(board)) return false;
+    mesh.geometry.dispose();
+    mesh.geometry = shapeOf(board);
+    if (face.sampled && face.url !== board.pictureUrl) {
+      const picture = this.sharedPicture(board.pictureUrl, false);
+      face.next = isSamePlace && !picture.image ? { url: board.pictureUrl, picture, isWorkedOut: false } : null;
+      if (!face.next) {
+        face.sampled.value = picture;
+        face.url = board.pictureUrl;
+      }
+    } else face.next = null;
+    this.boardBox = board.shape.box;
+    this.boardEdge = board.shape;
+    if (!isSamePlace) this.lights.standSunOver(this.boardBox);
+    if (this.clearSky) this.setSky(this.clearSky);
+    return true;
+  }
+
+  /** Puts on the board the picture it was waiting for, once that is read, and worked out apart from the page. */
+  private dressBoard(): void {
+    const next = this.boardFace?.next;
+    if (!next?.picture.image || next.isWorkedOut) return;
+    next.isWorkedOut = true;
+    void decodedAhead(next.url).then((pixels) => {
+      const { boardFace: face } = this;
+      if (face?.next !== next || !face.sampled || this.lost) {
+        pixels?.close();
+        return;
+      }
+      if (pixels) {
+        next.picture.image = pixels;
+        next.picture.flipY = false;
+        next.picture.needsUpdate = true;
+        letGoOfPixelsOnceSent(next.picture, pixels);
+      }
+      face.sampled.value = next.picture;
+      face.url = next.url;
+      face.next = null;
+      if (this.laidWorld) this.forgetPictures(this.laidWorld);
+      this.changed = true;
+      this.needsFrame();
+      this.pictureShown(next.url);
+    });
   }
 
   /**
@@ -1056,6 +1118,8 @@ class ThreeTableEngine implements Table3dEngine {
       this.changed = true;
       this.lights.shadowsMoved();
       this.needsFrame();
+      if (this.boardFace?.next?.url === url) this.dressBoard();
+      else this.pictureShown(url);
     };
     const picture = this.pictures.load(url, settle, undefined, settle);
     picture.colorSpace = SRGBColorSpace;
@@ -1068,6 +1132,37 @@ class ThreeTableEngine implements Table3dEngine {
     );
     return picture;
   }
+}
+
+/** A picture as a material reads it, another of which may be put in its place without the material being built anew. */
+const sampledPicture = (picture: Texture) => texture(picture);
+type SampledPicture = ReturnType<typeof sampledPicture>;
+
+/** What the board as it is drawn now is made of: what its material is built by, and the picture it wears, by where that is read from. */
+interface BoardFace {
+  readonly look: string;
+  /** What reads the picture, for another to be put in its place; null where the board wears none. */
+  readonly sampled: SampledPicture | null;
+  url: string;
+  /** The picture to be worn once it is read. */
+  next: { readonly url: string; readonly picture: Texture; isWorkedOut: boolean } | null;
+}
+
+/** All that the stuff a board is drawn with is built by; boards told alike differ in no more than their shape and their picture. */
+function lookOfBoard(board: TableWorldBoard): string {
+  const { ground, veiled, seesUnder, pictureUrl, gridSize } = board;
+  return JSON.stringify([
+    veiled,
+    seesUnder,
+    pictureUrl !== '',
+    ground?.paint ? gridSize : 0,
+    !!ground,
+    !!ground?.stepped,
+  ]);
+}
+
+function shapeOf(board: TableWorldBoard) {
+  return board.ground ? boardOverGround(board.ground) : boardGeometry(board);
 }
 
 /** The pictures painted ground is drawn with, in the order of `GROUND_PAINT_LAYERS`, and how wide a tile of them is. */
@@ -1090,14 +1185,14 @@ interface PaintedGroundLook {
  * With `shaded`, it is as light as each point of its shape says it is, as at the foot of ground that rises sheer.
  */
 function boardColour(
-  picture: Texture | null,
+  picture: SampledPicture | null,
   veiled: boolean,
   painted: PaintedGroundLook | null = null,
   holed = false,
   shaded = false
 ) {
   const veil = float(veiled ? BOARD_VEIL : 0);
-  const sampled = picture ? texture(picture) : vec4(0, 0, 0, 0);
+  const sampled = picture ?? vec4(0, 0, 0, 0);
   const clear = float(1).sub(sampled.a);
   const alpha = float(1).sub(float(1).sub(veil).mul(clear));
   const shown = colourNode(sRGBTransferOETF(sampled.rgb))
