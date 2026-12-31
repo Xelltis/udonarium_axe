@@ -43,6 +43,13 @@ export class FloorPainter {
     renderScene(ctx, scene, helpersFor(ctx), { drawGrid: false, within });
     return canvas;
   }
+
+  /** Lets go of the picture and of the memory it takes. */
+  forget(): void {
+    if (this.ctx) [this.ctx.canvas.width, this.ctx.canvas.height] = [0, 0];
+    this.ctx = null;
+    this.seen = null;
+  }
 }
 
 /** A part of the map in map pixels, brought out to whole pixels of the picture for no seam to show round it. */

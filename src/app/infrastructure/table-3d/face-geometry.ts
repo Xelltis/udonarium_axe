@@ -203,6 +203,20 @@ export function capGeometry(cap: TableWorldCap): BufferGeometry {
   return geometry;
 }
 
+/** The faces met once, and the shapes of those met again: a face that stays while others about it change is built but twice. */
+const facesMet = new WeakSet<object>();
+const shapesKept = new WeakMap<object, BufferGeometry>();
+
+/** The shape of a face, kept for one that is met again as the very same, to be read and not laid in a scene itself. */
+export function shapeOf<Face extends object>(face: Face, build: (face: Face) => BufferGeometry): BufferGeometry {
+  const kept = shapesKept.get(face);
+  if (kept) return kept;
+  const shape = build(face);
+  if (facesMet.has(face)) shapesKept.set(face, shape);
+  else facesMet.add(face);
+  return shape;
+}
+
 /** Faces built apart, as one shape: their corners and the places of their pictures, one after another. */
 export function mergedFaces(shapes: readonly BufferGeometry[]): BufferGeometry {
   const joined = (name: 'position' | 'uv') => {

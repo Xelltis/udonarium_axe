@@ -102,20 +102,18 @@ function placeOfSlab(
   return { x: col + inset.left + across / 2, y: row + inset.top + down / 2, width: across, depth: down };
 }
 
+/** The pieces of floors as things of the table, by how each was drawn last: one laid and drawn as it was is the same again. */
+const slabThings = new WeakMap<Slab, { readonly of: string; readonly thing: SceneThing }>();
+
 /** A piece of the floor of a storey as the table holds it: a slab walked over and under, that neither sight nor light goes through. */
-export function thingOfSlab(
-  slab: Slab,
-  { storey, floorAt, scene }: Pick<StoreyLaid, 'storey' | 'floorAt' | 'scene'>,
-  ground: GroundSurface,
-  { name, top, side }: SlabLook
-): SceneThing {
+function thingOfSlab(slab: Slab, storey: number, scene: MapScene, { name, top, side }: SlabLook): SceneThing {
   const { placement: _placement, altitude: _altitude, storey: _storey, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
   const { cols, rows } = scene;
   const cut = slab.beside?.cut;
-  const thing: SceneThing = {
+  return {
     id: slabIdOf(storey, slab),
     ...placeOfSlab(slab, gridOfScene(scene)),
-    ...{ turn: 0, lift: 0, slab: { cols, rows, ...(cut ? { cut } : {}) } },
+    ...{ turn: 0, lift: OVER_WALLS - SLAB_THICK, slab: { cols, rows, ...(cut ? { cut } : {}) } },
     look: {
       ...plain,
       name,
@@ -130,7 +128,6 @@ export function thingOfSlab(
       ...{ tiledTexture: true, tileCellsWide: 1, tileCellsHigh: 1 },
     },
   };
-  return stoodOnTable({ ...thing, lift: OVER_WALLS - SLAB_THICK }, storey, floorAt, ground);
 }
 
 /** All the pieces the floors of storeys are laid in, as the table holds them, each floor drawn with what `lookOf` says. */
@@ -141,8 +138,15 @@ export function slabThingsOf(
 ): SceneThing[] {
   return storeys.flatMap((laid) => {
     if (laid.slabs.length < 1) return [];
-    const look = lookOf(laid.storey);
-    return laid.slabs.map((slab) => thingOfSlab(slab, laid, ground, look));
+    const { storey, floorAt, scene } = laid;
+    const look = lookOf(storey);
+    const of = JSON.stringify([storey, scene.cols, scene.rows, scene.cellPx, scene.gridType, look]);
+    return laid.slabs.map((slab) => {
+      const before = slabThings.get(slab);
+      const thing = before?.of === of ? before.thing : thingOfSlab(slab, storey, scene, look);
+      if (thing !== before?.thing) slabThings.set(slab, { of, thing });
+      return stoodOnTable(thing, storey, floorAt, ground);
+    });
   });
 }
 

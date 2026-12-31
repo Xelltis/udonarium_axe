@@ -4,6 +4,7 @@ import { ImageService } from '@axe/application/storage/image.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { ModelPreviews } from '@axe/application/tabletop/model-previews';
 import { MotionService } from '@axe/application/ui/motion.service';
+import { sameList } from '@axe/core/util/same-list';
 import { ambienceKindOf } from '@axe/domain/effect/ambience/ambience-kind';
 import type { EditorTool } from '@axe/domain/map-editor/editor-tool';
 import { cellsUnderThing } from '@axe/domain/map-editor/rooms';
@@ -12,7 +13,7 @@ import { NO_LOW_WALLS, sceneLowWallsOf, withLowered } from '@axe/domain/map-edit
 import { floorOf } from '@axe/domain/map-editor/scene-on-table';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { lookBoxOf, mapWaterOf, paintedWaterOf } from '@axe/domain/map-editor/scene-water';
-import { groundLiftOfThing, isSameList, sceneWorldOf } from '@axe/domain/map-editor/scene-world';
+import { groundLiftOfThing, sceneWorldOf } from '@axe/domain/map-editor/scene-world';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { slabThingsOf, stoodOnTable, thingsOfStoreys } from '@axe/domain/map-editor/storey-things';
 import { SLAB_COLOUR, type StoreyLaid, storeysOf } from '@axe/domain/map-editor/storeys';
@@ -185,7 +186,7 @@ export class MapEditorScene3d {
       const own = withLowered(this.things.seen(), this.lowered().blocks);
       return [...under, ...own.map((one) => stoodOnTable(one, storey, floorAt, ground))];
     },
-    { equal: isSameList }
+    { equal: sameList }
   );
   /** What else of the map anything stands on it by: how it is laid out, and what is painted on it to stand there. */
   private readonly standsBy = computed(() => {
@@ -214,12 +215,15 @@ export class MapEditorScene3d {
   });
 
   /** The floors of the storeys over the ground up to the one in hand, piece by piece, as they stand on the ground. */
-  private readonly floors = computed<readonly SceneThing[]>(() => {
-    const painted = this.upperFloors();
-    return slabThingsOf(this.storeys.laid().slice(0, this.state.storey()), this.ground(), (storey) =>
-      this.storeys.lookOf(storey, painted.has(storey) ? upperPictureOf(storey) : '')
-    );
-  });
+  private readonly floors = computed<readonly SceneThing[]>(
+    () => {
+      const painted = this.upperFloors();
+      return slabThingsOf(this.storeys.laid().slice(0, this.state.storey()), this.ground(), (storey) =>
+        this.storeys.lookOf(storey, painted.has(storey) ? upperPictureOf(storey) : '')
+      );
+    },
+    { equal: sameList }
+  );
 
   /** How far what stands on the storey in hand is lifted over the board, in cells: by the ground, or all alike by the floor of a storey over it. */
   readonly liftOf = computed(() => {

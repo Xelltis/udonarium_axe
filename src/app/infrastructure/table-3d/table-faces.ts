@@ -10,6 +10,7 @@ import {
   gridOverBoard,
   gridOverGround,
   mergedFaces,
+  shapeOf,
   wallGeometry,
 } from '@axe/infrastructure/table-3d/face-geometry';
 import { type FaceLook, faceMaterialOf, lookOf, pictureOfLook } from '@axe/infrastructure/table-3d/face-materials';
@@ -284,7 +285,7 @@ export class TableFaces {
     for (const owner of owners.keys()) {
       const entry = owned.get(owner)!;
       for (const wall of entry.walls) {
-        add(wall, wallGeometry(wall));
+        add(wall, shapeOf(wall, wallGeometry));
         if (wall.gridUrl) {
           const grid = { pictureUrl: wall.gridUrl, tilePx: 0, glass: false, laidOver: true };
           addTo(
@@ -294,7 +295,7 @@ export class TableFaces {
           );
         }
       }
-      for (const cap of entry.caps) add(cap, capGeometry(cap));
+      for (const cap of entry.caps) add(cap, shapeOf(cap, capGeometry));
     }
     const meshes = new Group();
     const lay = (look: string, face: FaceLook, geometry: BufferGeometry) => {

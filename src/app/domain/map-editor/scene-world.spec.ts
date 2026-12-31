@@ -1,10 +1,21 @@
-import { createLayer, createScene, type FunctionLayer, type MapScene } from '@axe/domain/map-editor/scene';
+import { levelledTo, treadsOfCells } from '@axe/domain/map-editor/ground-shapes';
+import { keepRelief } from '@axe/domain/map-editor/relief';
+import {
+  createLayer,
+  createScene,
+  type FunctionLayer,
+  type MapScene,
+  type ReliefLayer,
+} from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { sceneGroundOf, sceneWorldOf, type SceneWorldSources } from '@axe/domain/map-editor/scene-world';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { FLAT_GROUND } from '@axe/domain/tabletop/ground/ground-surface';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { DoorStyle } from '@axe/domain/tabletop/terrain';
 
+const TERRACE = { height: 2, face: 'rock', digs: false } as const;
 const SOURCES: SceneWorldSources = {
   floorUrl: 'blob:floor',
   pictureOf: (identifier) => `blob:${identifier}`,
@@ -40,6 +51,35 @@ describe('sceneWorldOf()', () => {
     ]);
     expect(world.caps.some(({ pictureUrl }) => pictureUrl === 'blob:moss')).toBe(true);
     expect(world.walls.length).toBe(4);
+  });
+
+  it('has the very faces it had of a block nothing was done to, and new ones of one that was or lies on ground that was', () => {
+    const block = (id: string, x: number, picture = 'stone') => {
+      const made = thing(id, x, 2.5, '');
+      return { ...made, look: { ...made.look, images: { ...made.look.images, wall: picture, floor: picture } } };
+    };
+    const [one, other, sheet] = [block('one', 3.5), block('other', 7.5), block('sheet', 9.5)];
+    const lying = { ...sheet, look: { ...sheet.look, height: 0 } };
+    const facesOf = (world: ReturnType<typeof drawn>, owner: string) =>
+      [...world.walls, ...world.caps].filter(({ id }) => id.startsWith(`${owner}:`));
+    const before = drawn({ things: [one, other, lying] });
+    expect(facesOf(before, 'sheet')).toHaveLength(1);
+
+    const after = drawn({ things: [one, { ...other, x: 8.5 }, lying] });
+    expect(facesOf(after, 'one').every((face, at) => face === facesOf(before, 'one')[at])).toBe(true);
+    expect(facesOf(after, 'other')[0]).not.toEqual(facesOf(before, 'other')[0]);
+
+    // The picture it wears has come, or is another by now.
+    const scene = { ...createScene(20, 15, 50), things: [one] };
+    const worn = sceneWorldOf(scene, null, sceneGroundOf(scene), { ...SOURCES, pictureOf: () => 'blob:new' });
+    expect(worn.walls.every(({ pictureUrl }) => pictureUrl === 'blob:new')).toBe(true);
+    const relief = createLayer('relief', 'ground') as ReliefLayer;
+    keepRelief(
+      relief,
+      levelledTo([], FLAT_GROUND, treadsOfCells(new Set([2 * 20 + 3]), cellGridOf(20, 15, 50, 0)), TERRACE)
+    );
+    const lifted = drawn({ layers: [relief], things: [one] });
+    expect(Math.min(...lifted.walls.map(({ basePx }) => basePx))).toBe(100);
   });
 
   it('joins walls to the walls beside them, and stands nothing in for a model still to come', () => {

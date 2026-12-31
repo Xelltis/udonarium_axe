@@ -8,6 +8,7 @@ import {
   GROUND_SHAPES,
   type GroundShape,
   levelledTo,
+  lineBetween,
   rampLaid,
   stairsLaid,
   treadsAlong,
@@ -65,6 +66,8 @@ interface Hold {
   readonly own: readonly GroundChunkData[];
   /** The cell the hand is over, where what is drawn is told by that; null where it is not. */
   over: number | null;
+  /** The line what is drawn from one place to another ran along last, told in full; null where it has none. */
+  line: string | null;
   /** The layer of heights as it was; null where the ground itself is not shaped. */
   readonly kept: Pick<ReliefLayer, 'chunks' | 'paint' | 'treads'> | null;
   /** What was in hand before a layer was made for the ground; null where there was one already. */
@@ -136,7 +139,7 @@ export class MapEditorSteps {
     this.hold = {
       ...{ things: this.state.current.things, spanId: newId() },
       madeAfter: this.state.current.layers.length > before.count ? before : null,
-      ...{ from: at, way: [at], free, over: null, brushed: new Map(), brushedTo: 0 },
+      ...{ from: at, way: [at], free, over: null, line: null, brushed: new Map(), brushedTo: 0 },
       ground: isOver ? this.floorSurface() : groundSurfaceOf(sceneReliefChunks(this.state.current)),
       own: layer ? reliefChunksOf(layer) : [],
       kept: layer && {
@@ -158,8 +161,18 @@ export class MapEditorSteps {
     const over = this.isArea() && this.way() === 'box' && !this.hold.free ? this.nearestCell(at) : null;
     if (over !== null && over === this.hold.over) return true;
     this.hold.over = over;
+    // What is drawn from one place to another keeps to the cells, and is the same for as long as its line there is.
+    const line = this.isArea() ? null : this.lineTo(at);
+    if (line !== null && line === this.hold.line) return true;
+    this.hold.line = line;
     this.make(at);
     return true;
+  }
+
+  /** The line a stair, a slope or a bridge is drawn along up to a point, told in full. */
+  private lineTo(at: MapSpot): string {
+    const { from, free } = this.hold!;
+    return JSON.stringify(lineBetween(this.grid(), from, at, { width: this.flightWidth(), free }));
   }
 
   private nearestCell({ x, y }: MapSpot): number {

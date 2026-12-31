@@ -59,6 +59,7 @@ import { GridType } from '@axe/domain/tabletop/game-table';
 import type { GroundPoint } from '@axe/domain/tabletop/ground/ground-along';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { skyLightAt } from '@axe/domain/tabletop/world/sky-light';
+import { isNoLook, isOfFloor, MapBoardPictures } from '@axe/features/map-editor/editor/map-board-pictures';
 import { MapEditorDraftsService } from '@axe/features/map-editor/editor/map-editor-drafts.service';
 import {
   FunctionApplyResult,
@@ -111,7 +112,12 @@ import {
 } from '@axe/features/map-editor/editor/map-editor-view-3d.component';
 import { MapEditorViewPadComponent } from '@axe/features/map-editor/editor/map-editor-view-pad.component';
 import { FloorPainter } from '@axe/infrastructure/map-editor/floor-painter';
-import { renderDarkness, renderPatches, renderPieces } from '@axe/infrastructure/map-editor/render-guests';
+import {
+  type MapGuest,
+  renderDarkness,
+  renderPatches,
+  renderPieces,
+} from '@axe/infrastructure/map-editor/render-guests';
 import { renderLooks } from '@axe/infrastructure/map-editor/render-looks';
 import {
   type EditorOverlay,
@@ -159,10 +165,8 @@ const HOURS_TO_SEE_IN: Readonly<Record<Exclude<SeenIn, 'plain' | 'table'>, { hou
   night: { hour: 23, dark: 0.55 },
 };
 
-/** Whether a layer is of anything but water and the looks over the ground, which are drawn apart from the rest. */
-function isNoLook(layer: MapLayer): boolean {
-  return layer.kind !== 'function' || layer.role !== 'ambience';
-}
+/** No pieces of the table: over a storey none are shown. */
+const NO_GUESTS: readonly MapGuest[] = [];
 
 /** What is shown of the rectangle a look is being laid over, and of the look in hand. */
 function lookMarksOf(box: CellBox | null, picked: ReadonlySet<number> | null, grid: CellGrid): RoomMarks {
@@ -887,34 +891,43 @@ export class MapEditorPanelComponent {
     if (!ctx) return;
     ctx.setTransform(drawnW / w, 0, 0, drawnH / h, 0, 0);
     perfCounters.bump(PERF_MAP_EDITOR_DRAW);
-    const helpers = this.images.helpersFor(ctx);
-    const options = { hideTextId: this.editingText()?.itemId ?? undefined, drawFunctionLayers: true };
     const inHand = this.storeys.inHand();
     const { storey } = inHand;
+    const editing = this.editingText()?.itemId ?? null;
+    // What a hand works over is kept as pictures, and only what it changes is drawn again.
     if (storey > 1) {
-      this.drawUnder(ctx, storey);
-      const painted = { ...scene, background: SLAB_COLOUR, layers: scene.layers.filter(isNoLook) };
-      drawStoreyFloor(ctx, scene, inHand, this.rooms.grid(), () => renderScene(ctx, painted, helpers, options));
-      this.drawOnTable(ctx, () => {
-        this.drawThings(ctx);
-        renderRoomMarks(ctx, this.roomMarks(), this.rooms.grid());
-      });
-      this.drawOverlay(ctx);
-      return;
-    }
-    renderScene(ctx, { ...scene, layers: scene.layers.filter(isNoLook) }, helpers, options);
-    const guests = this.guests.fromAbove();
-    this.drawOnTable(ctx, () => {
-      renderLooks(ctx, this.looks.shown(), this.looks.grid(), ({ kind }) =>
-        this.images.pictureAt(lookPictureUrl(kind))
+      this.pictures.drawUnder(ctx, this.storeys.laid().slice(0, storey - 1), (on) => this.drawUnder(on, storey));
+      drawStoreyFloor(ctx, scene, inHand, this.rooms.grid(), () =>
+        this.pictures.drawFloor(ctx, { ...scene, background: SLAB_COLOUR }, editing)
       );
-      renderPatches(ctx, guests, scene.cellPx);
-      this.drawThings(ctx);
-      renderPieces(ctx, guests, scene.cellPx, (url) => this.images.pictureAt(url));
+    } else {
+      this.pictures.drawUnder(ctx, [], () => {});
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, drawnW, drawnH);
+      ctx.restore();
+      this.pictures.drawFloor(ctx, scene, editing);
+    }
+    const guests = storey > 1 ? NO_GUESTS : this.guests.fromAbove();
+    const looks = storey > 1 ? [] : this.looks.shown();
+    const things = this.things.seen();
+    const { cellPx, gridType } = scene;
+    this.pictures.drawStanding(ctx, scene, { things, guests, looks }, (on) => {
+      this.drawOnTable(on, () => {
+        renderLooks(on, looks, this.looks.grid(), ({ kind }) => this.images.pictureAt(lookPictureUrl(kind)));
+        renderPatches(on, guests, cellPx);
+        renderThings(on, things, cellPx, this.images.thingPictures, gridType);
+      });
+    });
+    this.drawOnTable(ctx, () => {
+      this.drawThingMarks(ctx);
+      renderPieces(ctx, guests, cellPx, (url) => this.images.pictureAt(url));
       renderRoomMarks(ctx, this.roomMarks(), this.rooms.grid());
     });
     this.drawOverlay(ctx);
   }
+
+  private readonly pictures = new MapBoardPictures(this.images);
 
   /** Draws the storeys under one, each as it is seen from above, and all of it dark, for the one over it to stand out. */
   private drawUnder(ctx: CanvasRenderingContext2D, storey: number): void {
@@ -983,7 +996,7 @@ export class MapEditorPanelComponent {
 
   /** The floor of the map as it is now, for as long as the board wears it as it was before, only what was changed drawn anew. */
   private floorPainted(scene: MapScene, layers: readonly MapLayer[]): HTMLCanvasElement | null {
-    const floor = layers.filter(({ kind }) => kind !== 'function' && kind !== 'relief');
+    const floor = layers.filter(isOfFloor);
     const background = this.state.storey() > 1 ? SLAB_COLOUR : this.scene3d.boardColour();
     const helpersFor = (on: CanvasRenderingContext2D) => this.images.helpersFor(on);
     return this.floorPainter.painted(
@@ -1004,11 +1017,10 @@ export class MapEditorPanelComponent {
     ctx.restore();
   }
 
-  /** Draws the things set down on the map over its floor, with what a hand has to do with them now. */
-  private drawThings(ctx: CanvasRenderingContext2D): void {
-    const { cellPx, gridType } = this.state.current;
+  /** Draws what a hand has to do now with the things set down on the map. */
+  private drawThingMarks(ctx: CanvasRenderingContext2D): void {
+    const { cellPx } = this.state.current;
     const pictures = this.images.thingPictures;
-    renderThings(ctx, this.things.seen(), cellPx, pictures, gridType);
     const thing = this.things.inHand();
     const stand = this.things.inHandAt();
     const held = thing && stand ? { ...thing, ...stand, id: '' } : null;
@@ -1273,6 +1285,7 @@ export class MapEditorPanelComponent {
     this.scene3d.forgetShown();
     this.glide.stop();
     this.in3d.set(on);
+    if (on) this.pictures.forget();
   }
 
   /** Which of the fingers over the map are for the tool in hand, and which hold the view. */

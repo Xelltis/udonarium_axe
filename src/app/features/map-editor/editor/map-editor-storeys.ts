@@ -32,8 +32,9 @@ export class MapEditorStoreys {
   /** The storeys from the ground up, as each is laid out. */
   readonly laid = computed<readonly StoreyLaid[]>(() => {
     this.state.sceneTick();
-    return storeysLaid(this.state.whole, this.ground());
+    return (this.laidBefore = storeysLaid(this.state.whole, this.ground(), this.laidBefore));
   });
+  private laidBefore: readonly StoreyLaid[] = [];
 
   readonly count = computed(() => this.laid().length);
   readonly inHand = computed(() => this.laid()[this.state.storey() - 1]);

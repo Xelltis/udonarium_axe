@@ -138,7 +138,7 @@ function treadsOver(
  * same, as one of functions does: hiding one is a way of looking under it. A chunk is left out where
  * it stands flat and no layer paints, erases or levels it.
  */
-export function sceneReliefChunks(scene: MapScene): GroundChunkData[] {
+export function sceneReliefChunks(scene: Pick<MapScene, 'layers'>): GroundChunkData[] {
   const summed = new Map<string, GroundChunkData>();
   for (const layer of scene.layers) {
     if (layer.kind !== 'relief') continue;

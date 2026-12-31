@@ -36,6 +36,11 @@ export const SHEET_LIFT_PX = 0.5;
 const FLAT_LEVEL_STEP_PX = 0.1;
 const FLAT_LEVELS = 4;
 
+/** Whether a block is as high as nothing, its top lying on whatever it lies on, by which its faces are told by the others too. */
+export function isFlatBlock({ height }: Pick<DrawnBlock, 'height'>, gridSize: number): boolean {
+  return height * gridSize < SHEET_LIFT_PX;
+}
+
 /** Where the top of a block as high as nothing lies on the board, for telling which others it lies over. */
 interface FlatTop {
   readonly basePx: number;
@@ -320,7 +325,7 @@ function laidOut(terrain: DrawnBlock, gridSize: number, gridType: GridType, grou
   const topPx = terrainTopPx(terrain, gridSize) + lift;
   const basePx = topPx - terrain.height * gridSize;
   const roof = terrainSlopeRoofOf(terrain, gridSize, gridType);
-  const flat = terrain.height * gridSize < SHEET_LIFT_PX;
+  const flat = isFlatBlock(terrain, gridSize);
   const turn = (terrain.rotate * Math.PI) / 180;
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);

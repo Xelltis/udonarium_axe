@@ -35,8 +35,17 @@ export function stepMarksOf(treads: GroundTreadField): StepMark[] {
   );
 }
 
+/** The stretches found last, by the very treads they were found in. */
+const stretchesFound = new WeakMap<GroundTreadField, readonly TreadStretch[]>();
+
 /** All the stretches of the levelled ground of a map, as far as they lie on the board: past its rim the ground only goes on. */
-export function stretchesOf(treads: GroundTreadField): TreadStretch[] {
+export function stretchesOf(treads: GroundTreadField): readonly TreadStretch[] {
+  const found = stretchesFound.get(treads) ?? stretchesIn(treads);
+  stretchesFound.set(treads, found);
+  return found;
+}
+
+function stretchesIn(treads: GroundTreadField): TreadStretch[] {
   const { i1, j1 } = treads.extent;
   const [i0, j0] = [Math.max(0, treads.extent.i0), Math.max(0, treads.extent.j0)];
   const [across, down] = [i1 - i0 + 1, j1 - j0 + 1];

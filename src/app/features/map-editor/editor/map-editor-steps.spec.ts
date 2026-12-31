@@ -80,6 +80,25 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect([heightAt(4, 5), heightAt(7, 5)]).toEqual([0, -1]);
     });
 
+    it('makes a stair anew only as the hand comes to where it is another, and is let go of just as well', () => {
+      steps.shape.set('stairs');
+      const from = spot(3, 6);
+      steps.down(from, false);
+      let made = 0;
+      let [before, moves] = [state.sceneTick(), 0];
+      for (let far = 1; far <= 6; far += 0.06, moves++) {
+        steps.move({ x: from.x + far, y: from.y });
+        if (state.sceneTick() !== before) made++;
+        before = state.sceneTick();
+      }
+      expect(made).toBeGreaterThan(3);
+      expect(made).toBeLessThan(moves / 2);
+      steps.up();
+      expect(heightAt(6, 6)).toBeGreaterThan(0);
+      state.undo();
+      expect(heightAt(6, 6)).toBe(0);
+    });
+
     it('raises along the way of the brush', () => {
       steps.way.set('brush');
       draw(spot(3, 6), spot(12, 6));

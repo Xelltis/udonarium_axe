@@ -1,8 +1,8 @@
-import { reliefChunksOf } from '@axe/domain/map-editor/relief';
 import type { ReliefLayer } from '@axe/domain/map-editor/scene';
+import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { type StepMark, stepMarksOf } from '@axe/domain/map-editor/step-marks';
 import type { GridType } from '@axe/domain/tabletop/grid-type';
-import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import type { GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
 import { traceShape } from '@axe/domain/tabletop/shape-path';
 import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
@@ -36,6 +36,7 @@ export interface StepsBoard {
 
 interface Drawn {
   readonly key: string;
+  readonly ground: GroundSurface;
   readonly tops: readonly StepTop[];
   readonly edges: readonly StepEdge[];
   readonly marks: readonly StepMark[];
@@ -45,13 +46,13 @@ interface Drawn {
 const drawnBefore = new WeakMap<ReliefLayer, Drawn>();
 
 function drawnOf(layer: ReliefLayer, { cols, rows, cellPx, gridType }: StepsBoard): Drawn {
-  const key = JSON.stringify([cols, rows, cellPx, gridType, layer.treads, layer.chunks]);
+  const key = [cols, rows, cellPx, gridType].join();
+  const ground = sceneGroundOf({ layers: [layer] });
   const before = drawnBefore.get(layer);
-  if (before?.key === key) return before;
-  const ground = groundSurfaceOf(reliefChunksOf(layer));
+  if (before?.key === key && before.ground === ground) return before;
   const { hexes, box } = boardShapeOf(cols, rows, cellPx, gridType);
   const { tops, edges } = steppedGroundPlan(hexes, box, ground, cellPx);
-  const drawn = { key, tops, edges, marks: ground.treads ? stepMarksOf(ground.treads) : [] };
+  const drawn = { key, ground, tops, edges, marks: ground.treads ? stepMarksOf(ground.treads) : [] };
   drawnBefore.set(layer, drawn);
   return drawn;
 }

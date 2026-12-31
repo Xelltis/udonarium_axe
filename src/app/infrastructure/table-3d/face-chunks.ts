@@ -37,12 +37,26 @@ export function facesByOwner(
   return owned;
 }
 
+/** What the faces of an owner were told by, kept by the first of them, for faces that are the very same not to be told again. */
+const toldBefore = new WeakMap<object, { readonly faces: readonly object[]; readonly signature: string }>();
+
+function signatureOf({ walls, caps }: OwnedFaces): string {
+  const faces = [...walls, ...caps];
+  const before = toldBefore.get(faces[0]);
+  if (before?.faces.length === faces.length && before.faces.every((face, at) => face === faces[at])) {
+    return before.signature;
+  }
+  const signature = JSON.stringify([walls, caps]);
+  toldBefore.set(faces[0], { faces, signature });
+  return signature;
+}
+
 /** Each chunk's owners, each with a signature that changes whenever any of its faces does. */
 export function chunkSignatures(owned: ReadonlyMap<string, OwnedFaces>): Map<string, Map<string, string>> {
   const chunks = new Map<string, Map<string, string>>();
   for (const [owner, entry] of owned) {
     const signatures = chunks.get(entry.chunk) ?? new Map<string, string>();
-    signatures.set(owner, JSON.stringify([entry.walls, entry.caps]));
+    signatures.set(owner, signatureOf(entry));
     chunks.set(entry.chunk, signatures);
   }
   return chunks;

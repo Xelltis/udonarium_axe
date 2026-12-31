@@ -358,6 +358,37 @@ describe('the floor over a stair', () => {
   });
 });
 
+describe('laying the storeys out over and over', () => {
+  it('has the very pieces of a floor it had where nothing of it changed, for nothing to be made of them anew', () => {
+    const scene = openedByStair(GridType.HEX_VERTICAL, 30);
+    const ground = sceneGroundOf(scene);
+    const before = storeysLaid(scene, ground);
+    const thingsOf = (laid: ReturnType<typeof storeysLaid>, look = LOOK) => slabThingsOf(laid, ground, () => look);
+    const was = thingsOf(before);
+
+    scene.upper![0].things = [chest('chest', 2, 2)];
+    scene.upper![0].layers.push(trap(['1,1']));
+    const still = storeysLaid(scene, ground, before);
+    expect(still[1].slabs).toBe(before[1].slabs);
+    expect(storeysLaid(scene, ground, still)[1].cells).toBe(still[1].cells);
+    expect(thingsOf(still).every((thing, at) => thing === was[at])).toBe(true);
+    expect(thingsOf(still, { ...LOOK, top: 'tiles' })[0].look.images.floor).toBe('tiles');
+
+    // One cell wiped out of the floor, far from the stair: all the other pieces are as they were.
+    const [floor] = scene.upper![0].layers as CellLayer[];
+    delete floor.cells['15,11'];
+    const wiped = storeysLaid(scene, ground, still);
+    const known = new Set(before[1].slabs);
+    expect(wiped[1].slabs).toHaveLength(before[1].slabs.length - 1);
+    expect(wiped[1].slabs.every((slab) => known.has(slab))).toBe(true);
+
+    // The stair turned otherwise cuts it otherwise.
+    const turned = openedByStair(GridType.HEX_VERTICAL, 90);
+    const cut = storeysLaid(turned, sceneGroundOf(turned), before);
+    expect(cut).toEqual(storeysLaid(turned, sceneGroundOf(turned)));
+  });
+});
+
 describe('the storeys of a map on a table', () => {
   /** The house with a second storey floored within its walls, a chest and a trap up there. */
   function twoStoreys(gridType = GridType.SQUARE): MapScene {

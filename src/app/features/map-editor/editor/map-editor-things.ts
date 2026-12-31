@@ -34,6 +34,8 @@ import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state
 
 /** How far copies are set down from what they were copied from, in cells, for both to be seen. */
 const COPY_SHIFT: MapSpot = { x: 1, y: 0.5 };
+/** The things of a map with none, the very same list each time. */
+const NOTHING: readonly SceneThing[] = [];
 
 /** How far a hand has to go before it moves what it took hold of, in cells, so that a press alone moves nothing. */
 const LEAST_CARRY = 0.12;
@@ -102,7 +104,7 @@ export class MapEditorThings {
   /** The things of the map, those further on over the ones before. */
   readonly all = computed<readonly SceneThing[]>(() => {
     this.state.sceneTick();
-    return this.state.current.things ?? [];
+    return this.state.current.things ?? NOTHING;
   });
 
   /** The things picked, in the order they lie in; one undone or taken away is picked no longer. */

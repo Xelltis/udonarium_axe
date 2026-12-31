@@ -1,3 +1,4 @@
+import { sameList } from '@axe/core/util/same-list';
 import { cellCenter } from '@axe/domain/map-editor/grid-cells';
 import { aroundCell, builtOn, cornersPast } from '@axe/domain/map-editor/rooms';
 import { createScene, type FunctionLayer, type MapScene } from '@axe/domain/map-editor/scene';
@@ -189,31 +190,35 @@ export function floorLaidOver(
   grid: CellGrid
 ): FloorLaid {
   const isBy = wells.map(nearnessTo);
-  const left = [...painted].flatMap((cell): { cell: number; near: readonly Stairwell[] }[] => {
-    const { x, y } = cellCenterOf(grid, cell);
-    const by = wells.filter((_, at) => isBy[at](x / grid.sizePx, y / grid.sizePx));
-    if (by.length < 1) return [{ cell, near: by }];
-    const outline = outlineOfCell(grid, cell);
-    const near = by.filter((well) => leftOf(outline, [well])[0] !== outline);
-    return near.length > 0 && leftOf(outline, near).length < 1 ? [] : [{ cell, near }];
-  });
-  const cells = new Set(left.map(({ cell }) => cell));
+  /** The cells a stair takes a part of, with those stairs. */
+  const shared = new Map<number, readonly Stairwell[]>();
+  const cells = new Set(painted);
+  if (wells.length > 0) {
+    for (const cell of painted) {
+      const { x, y } = cellCenterOf(grid, cell);
+      const by = wells.filter((_, at) => isBy[at](x / grid.sizePx, y / grid.sizePx));
+      if (by.length < 1) continue;
+      const outline = outlineOfCell(grid, cell);
+      const pieces = leftOf(outline, by);
+      if (pieces.length < 1) cells.delete(cell);
+      else if (pieces[0] !== outline) shared.set(cell, by);
+    }
+  }
   const mask = new Uint8Array(grid.cols * grid.rows);
-  for (const { cell, near } of left) if (near.length < 1) mask[cell] = 1;
+  for (const cell of cells) if (!shared.has(cell)) mask[cell] = 1;
   const isHex = isHexGrid(grid.type);
   const insetOf = insetsAlong(cells, walls, grid);
   const whole = mergeMaskToRects(mask, grid.cols, grid.rows, isHex ? 1 : LONGEST_SLAB).map(({ x, y, w, h }) => {
     const box = { col: x, row: y, width: w, height: h };
     return { ...box, inset: insetOf(box) };
   });
-  const cut = left.flatMap(({ cell, near }) => {
-    if (near.length < 1) return [];
+  const cut = [...shared].flatMap(([cell, near]) => {
     const box = { ...cellColRow(grid, cell), width: 1, height: 1 };
     const pieces = leftOf(outlineOfCell(grid, cell, insetOf(box)), near);
     return pieces.map((piece, part): Slab => ({ ...box, inset: NO_INSET, beside: pieceBeside(piece, part) }));
   });
   const floor = new Set(cells);
-  for (const { cell, near } of left) if (near.length > 0) floor.delete(cell);
+  for (const cell of shared.keys()) floor.delete(cell);
   for (const { col, row, beside } of cut) {
     const cell = cellIndexOf(grid, col, row);
     const { x, y } = cellCenterOf(grid, cell);
@@ -293,18 +298,76 @@ export interface StoreyLaid extends FloorLaid {
   readonly floorAt: number;
 }
 
-/** The storeys of a map from the ground up, each as it is laid out over the ground given. */
-export function storeysLaid(whole: MapScene, ground: GroundSurface): StoreyLaid[] {
+/** Whether two pieces of a floor are laid alike. */
+function isSlabAlike(one: Slab, other: Slab): boolean {
+  if (one.col !== other.col || one.row !== other.row) return false;
+  if (one.width !== other.width || one.height !== other.height || !one.beside !== !other.beside) return false;
+  const [a, b] = [one.inset, other.inset];
+  if (a.left !== b.left || a.top !== b.top || a.right !== b.right || a.bottom !== b.bottom) return false;
+  return !one.beside || JSON.stringify(one.beside) === JSON.stringify(other.beside);
+}
+
+/** The pieces of a floor, those laid as they were before being the very same ones, and all of them the very list where none is not. */
+function slabsKept(now: readonly Slab[], before: readonly Slab[]): readonly Slab[] {
+  const placeOf = ({ col, row, beside }: Slab) => `${col},${row},${beside?.part ?? ''}`;
+  let byPlace: Map<string, Slab> | null = null;
+  const kept = now.map((slab, at) => {
+    if (before[at] && isSlabAlike(before[at], slab)) return before[at];
+    byPlace ??= new Map(before.map((one) => [placeOf(one), one]));
+    const was = byPlace.get(placeOf(slab));
+    return was && isSlabAlike(was, slab) ? was : slab;
+  });
+  return kept.length === before.length && kept.every((slab, at) => slab === before[at]) ? before : kept;
+}
+
+/** The floor told for the ground. */
+const NO_FLOOR: FloorLaid = { floor: new Set(), cells: new Set(), wells: [], slabs: [] };
+
+/** All a floor is laid out from. */
+interface LaidFrom {
+  readonly painted: ReadonlySet<number>;
+  readonly wells: readonly Stairwell[];
+  readonly walls: readonly SceneThing[];
+  readonly grid: CellGrid;
+}
+
+/** What each storey was laid out from, for one of which nothing has changed to be taken as it was. */
+const laidFrom = new WeakMap<StoreyLaid, LaidFrom>();
+
+function isLaidFromAlike(one: LaidFrom, other: LaidFrom): boolean {
+  if (one.painted.size !== other.painted.size || !sameList(one.walls, other.walls)) return false;
+  if (JSON.stringify([one.grid, one.wells]) !== JSON.stringify([other.grid, other.wells])) return false;
+  for (const cell of one.painted) if (!other.painted.has(cell)) return false;
+  return true;
+}
+
+function floorAnew({ painted, wells, walls, grid }: LaidFrom, before?: FloorLaid): FloorLaid {
+  const laid = floorLaidOver(painted, wells, walls, grid);
+  return { ...laid, slabs: slabsKept(laid.slabs, before?.slabs ?? []) };
+}
+
+/**
+ * The storeys of a map from the ground up, each as it is laid out over the ground given. Given how they were laid before,
+ * whatever of their floors is laid as it was is the very same again, for nothing to be made anew of it as a hand works on.
+ */
+export function storeysLaid(whole: MapScene, ground: GroundSurface, before: readonly StoreyLaid[] = []): StoreyLaid[] {
   const grid = gridOfScene(whole);
   const storeys = storeysOf(whole);
   return storeys.map((scene, at): StoreyLaid => {
     const storey = at + 1;
     const floorAt = floorAtOf(whole, storey);
-    if (storey === 1) return { storey, scene, floorAt, floor: new Set(), cells: new Set(), wells: [], slabs: [] };
+    if (storey === 1) return { storey, scene, floorAt, ...NO_FLOOR };
     const [under, on] = [storeys[at - 1].things ?? [], scene.things ?? []];
     const rise = floorAt - floorAtOf(whole, storey - 1);
     const wells = [...wellsOverGround(ground, floorAt, grid), ...wellsOverStairs(under, rise)];
-    return { storey, scene, floorAt, ...floorLaidOver(floorCellsOf(scene), wells, [...under, ...on], grid) };
+    const from: LaidFrom = { painted: floorCellsOf(scene), wells, walls: [...under, ...on], grid };
+    const was = before[at] as StoreyLaid | undefined;
+    const wasFrom = was && laidFrom.get(was);
+    const laid = was && wasFrom && isLaidFromAlike(wasFrom, from) ? was : floorAnew(from, was);
+    const { floor, cells, slabs } = laid;
+    const now: StoreyLaid = { storey, scene, floorAt, floor, cells, wells: laid.wells, slabs };
+    laidFrom.set(now, from);
+    return now;
   });
 }
 

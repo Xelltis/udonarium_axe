@@ -13,9 +13,10 @@ import {
   gridOverBoard,
   groundGeometry,
   mergedFaces,
+  shapeOf,
   wallGeometry,
 } from '@axe/infrastructure/table-3d/face-geometry';
-import { Vector3 } from 'three/webgpu';
+import { BufferGeometry, Vector3 } from 'three/webgpu';
 
 /** The heights (the scene's y) of a geometry's corners, at each place along the floor they stand. */
 function heightsByPlace(positions: ArrayLike<number>): Map<string, number[]> {
@@ -190,6 +191,17 @@ describe('the shapes of the faces drawn on the canvas', () => {
     });
 
     expect(board.getAttribute('position').count).toBe(6 * 4 * 3);
+  });
+
+  it('is built no more than twice for a face that is met again and again as the very same', () => {
+    const face = { id: 'face' };
+    const build = vi.fn(() => new BufferGeometry());
+    const shapes = [1, 2, 3, 4].map(() => shapeOf(face, build));
+
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(new Set(shapes.slice(1)).size).toBe(1);
+    shapeOf({ ...face }, build);
+    expect(build).toHaveBeenCalledTimes(3);
   });
 
   it('joins faces built apart into one shape, one after another', () => {

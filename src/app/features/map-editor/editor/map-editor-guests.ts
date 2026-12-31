@@ -4,6 +4,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { sameList } from '@axe/core/util/same-list';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ambiencePalette } from '@axe/domain/effect/ambience/ambience-kind';
 import { sceneSpeaksForLooks } from '@axe/domain/map-editor/table-apply';
@@ -61,11 +62,14 @@ export class MapEditorGuests {
   readonly light = computed<SeenIn>(() => (this.seenIn() === 'table' && !this.fits() ? 'plain' : this.seenIn()));
 
   /** The looks over the ground of the table that the map says nothing of: once it answers for looks, those it laid are its own. */
-  private readonly looksOfTable = computed<readonly TableAmbience[]>(() => {
-    this.state.sceneTick();
-    const isOfMap = sceneSpeaksForLooks(this.state.whole);
-    return this.ambiences.shown().filter((look) => !isOfMap || look.name.trim().length > 0);
-  });
+  private readonly looksOfTable = computed<readonly TableAmbience[]>(
+    () => {
+      this.state.sceneTick();
+      const isOfMap = sceneSpeaksForLooks(this.state.whole);
+      return this.ambiences.shown().filter((look) => !isOfMap || look.name.trim().length > 0);
+    },
+    { equal: sameList }
+  );
 
   /** The bodies of water among them. */
   readonly waters = computed<readonly WaterArea[]>(() => {
