@@ -25,6 +25,7 @@ import {
 } from '@axe/features/map-editor/editor/map-editor-panel.component';
 import { MapEditorPointer } from '@axe/features/map-editor/editor/map-editor-pointer';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import type { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 import { exportSceneToBlob } from '@axe/infrastructure/map-editor/export-image';
 import { loadRasterImage } from '@axe/infrastructure/map-editor/raster-image';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';

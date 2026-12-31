@@ -19,6 +19,7 @@ import {
   TextItem,
   TextLayer,
 } from '@axe/domain/map-editor/scene';
+import { isUnderStroke } from '@axe/domain/map-editor/soft-paint';
 
 function fillStyleEquals(a: FillStyle | null, b: FillStyle | null): boolean {
   if (a === null && b === null) return true;
@@ -51,17 +52,27 @@ export function eraseCell(layer: CellLayer, col: number, row: number): void {
   layLast(layer, key);
 }
 
-/** Whether a cell layer has anything painted at a point of the map, in cells from the corner of its picture, over the cell given. */
+/**
+ * Whether a cell layer shows anything painted at a point of the map, in cells from the corner of its picture, over the
+ * cell given: by what was done there last, the cell being painted or cleared, or a stroke laying paint or wiping it away.
+ */
 export function hasPaintAt(layer: CellLayer, x: number, y: number, col: number, row: number): boolean {
+  const strokes = layer.strokes ?? [];
+  const under = layer.after?.[cellKey(col, row)] ?? 0;
+  for (let at = strokes.length - 1; at >= under; at--) {
+    if (isUnderStroke(strokes[at], x, y)) return strokes[at].fill !== null;
+  }
+  return getCell(layer, col, row) !== null;
+}
+
+/**
+ * Whether there is any paint to be taken off a layer at such a point: also where a stroke wiped it away since, as what
+ * lay past the worn edge of that shows yet.
+ */
+export function hasPaintToClear(layer: CellLayer, x: number, y: number, col: number, row: number): boolean {
   if (getCell(layer, col, row)) return true;
-  const cleared = layer.after?.[cellKey(col, row)] ?? 0;
-  return (layer.strokes ?? []).slice(cleared).some(({ fill, radius, points }) => {
-    if (!fill) return false;
-    for (let i = 0; i + 1 < points.length; i += 2) {
-      if (Math.hypot(points[i] - x, points[i + 1] - y) <= radius) return true;
-    }
-    return false;
-  });
+  const since = (layer.strokes ?? []).slice(layer.after?.[cellKey(col, row)] ?? 0);
+  return since.some((stroke) => stroke.fill !== null && isUnderStroke(stroke, x, y));
 }
 
 /** The fill painted on one cell of a cell layer, or null when the cell is unpainted. */

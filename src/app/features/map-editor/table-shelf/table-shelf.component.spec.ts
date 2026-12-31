@@ -14,6 +14,7 @@ import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { DEFAULT_FUNCTION_SPEC, type TerrainBlock } from '@axe/domain/tabletop/function-paint';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
+import { storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
 import { blankTableSnapshot } from '@axe/domain/tabletop/table-snapshot';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 import { TableShelfComponent } from '@axe/features/map-editor/table-shelf/table-shelf.component';
@@ -24,10 +25,16 @@ describe('TableShelfComponent', () => {
   let things: MapEditorThings;
   let table: HTMLElement;
   let laid: { things: readonly SceneThing[]; remove: readonly string[] }[];
+  /** What the next thing set down waits for on its way to the table, as its model being read; nothing where not told. */
+  let onTheWay: Promise<void> | null;
   const onPhone = signal(false);
+  /** The storey of the table seen under the hand. */
+  let storey: number;
 
   beforeEach(async () => {
     laid = [];
+    onTheWay = null;
+    storey = 1;
     vi.spyOn(window, 'fetch').mockResolvedValue(new Response(null, { status: 404 }));
     onPhone.set(false);
     table = document.createElement('div');
@@ -40,7 +47,7 @@ describe('TableShelfComponent', () => {
         { provide: MobileLayoutService, useValue: { isActive: onPhone } },
         {
           provide: TableGroundPointService,
-          useValue: { seenAt: (x: number, y: number) => ({ x: x / 10, y: y / 10, storey: 1 }) },
+          useValue: { seenAt: (x: number, y: number) => ({ x: x / 10, y: y / 10, storey }) },
         },
         {
           provide: FunctionalPaintService,
@@ -59,6 +66,7 @@ describe('TableShelfComponent', () => {
                 things: things.filter((one) => !isAsLaid(one, had)),
                 remove: gone.map(([, { identifier }]) => identifier),
               });
+              await onTheWay;
               return 'done';
             },
             setDownAt: async (thing: SceneThing) => {
@@ -149,6 +157,54 @@ describe('TableShelfComponent', () => {
     send('pointerup', 90, 75, { pointerType: 'touch', pointerId: 2 });
     await fixture.whenStable();
     expect(laid).toHaveLength(1);
+  });
+
+  it('goes on with a row begun while the thing before it was on its way to the table', async () => {
+    await take('stone_room_wall');
+    let come = () => {};
+    onTheWay = new Promise((resolve) => (come = resolve));
+    send('pointerdown', 25, 95, { button: 0 });
+    send('pointerup', 25, 95);
+    things.laying.set('row');
+    send('pointerdown', 25, 35, { button: 0 });
+    send('pointermove', 45, 35, { buttons: 1 });
+    come();
+    await fixture.whenStable();
+    send('pointermove', 65, 35, { buttons: 1 });
+    send('pointerup', 65, 35);
+    await fixture.whenStable();
+
+    expect(laid[1].things.map(({ x, y }) => [x, y])).toEqual([2.5, 3.5, 4.5, 5.5, 6.5].map((x) => [x, 3.5]));
+  });
+
+  it('sets a thing down on the storey it was pressed on, though the one before it comes to the table meanwhile', async () => {
+    const floor: TerrainBlock = {
+      ...{ identifier: 'floor', col: 0, row: 0, width: 20, height: 15 },
+      spec: {
+        ...DEFAULT_FUNCTION_SPEC.terrain,
+        ...{ height: 0.25, altitude: 87.5, storey: storeyTold(2, { cols: 20, rows: 15 }) },
+      },
+    };
+    vi.spyOn(TestBed.inject(FunctionalPaintService), 'snapshot').mockReturnValue({
+      ...blankTableSnapshot({ cols: 20, rows: 15, cellPx: 50, gridType: GridType.SQUARE }),
+      terrainBlocks: [floor],
+    });
+    storey = 2;
+    await take();
+    let come = () => {};
+    onTheWay = new Promise((resolve) => (come = resolve));
+    send('pointerdown', 41, 60, { button: 0 });
+    send('pointerup', 41, 60);
+    send('pointerdown', 91, 60, { button: 0 });
+    come();
+    await fixture.whenStable();
+    send('pointerup', 91, 60);
+    await fixture.whenStable();
+
+    expect(laid.map(({ things: [one] }) => [one.x, one.storey])).toEqual([
+      [4, 2],
+      [9, 2],
+    ]);
   });
 
   it('holds what is set down where it stands only where asked to', async () => {

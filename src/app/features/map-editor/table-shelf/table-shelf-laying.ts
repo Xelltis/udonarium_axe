@@ -85,11 +85,13 @@ export class TableShelfLaying {
     });
   }
 
-  /** Reads the table in view as the map the hand works on; false where there is none. */
+  /** Reads the table in view as the map the hand works on, on the storey it works on already; false where there is none. */
   readTable(): boolean {
     const snapshot = this.paint.snapshot();
     if (!snapshot || !this.mayLay()) return false;
+    const storey = this.state.storey();
     this.state.loadScene(mapOfTable(snapshot, this.ground.surface(), newId));
+    this.state.toStorey(storey);
     return true;
   }
 
@@ -140,6 +142,7 @@ export class TableShelfLaying {
     const came = await this.table.lay(things, laid);
     this.onItsWay.update((ways) => ways.filter((one) => one !== way));
     this.failed.set(came === 'modelMissing');
-    if (!this.isGone) this.readTable();
+    // What is being laid along the way of the hand by now is no part of the table yet: it is read once that is.
+    if (!this.isGone && !this.things.isLaying()) this.readTable();
   }
 }

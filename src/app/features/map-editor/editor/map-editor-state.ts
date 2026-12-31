@@ -56,7 +56,7 @@ import {
   eraseFunctionCell,
   eraseStrokeAtPoint,
   floodFill,
-  hasPaintAt,
+  hasPaintToClear,
   removeImage,
   removeShape,
   removeStamp,
@@ -651,7 +651,7 @@ export class MapEditorState {
     const layers = [...this.current.layers].reverse().filter((layer): layer is CellLayer => layer.kind === 'cell');
     const inHand = layers.filter((layer) => layer === active && !layer.locked);
     const others = layers.filter((layer) => layer !== active && layer.visible && !layer.locked);
-    return [...inHand, ...others].find((layer) => hasPaintAt(layer, x, y, col, row)) ?? null;
+    return [...inHand, ...others].find((layer) => hasPaintToClear(layer, x, y, col, row)) ?? null;
   }
 
   /**

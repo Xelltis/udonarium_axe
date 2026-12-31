@@ -86,6 +86,16 @@ function farFrom(x: number, y: number, ax: number, ay: number, bx: number, by: n
   return ox * ox + oy * oy;
 }
 
+/** Whether a point of the map, in cells, lies within the radius of a stroke all along the way of the hand. */
+export function isUnderStroke({ points, radius }: SoftStroke, x: number, y: number): boolean {
+  const near = radius * radius;
+  if (points.length === 2) return farFrom(x, y, points[0], points[1], points[0], points[1]) <= near;
+  for (let i = 0; i + 3 < points.length; i += 2) {
+    if (farFrom(x, y, points[i], points[i + 1], points[i + 2], points[i + 3]) <= near) return true;
+  }
+  return false;
+}
+
 /**
  * What a stroke covers of a map so many cells wide and high, or null for one that misses it. Under the middle of the
  * brush all of it is covered; toward the edge it is covered less and less, sooner here and later there. Given a part of

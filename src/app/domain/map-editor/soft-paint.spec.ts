@@ -5,7 +5,7 @@ import {
   type FillStyle,
   type SoftStroke,
 } from '@axe/domain/map-editor/scene';
-import { eraseCell, hasPaintAt, resizeScene, setCell } from '@axe/domain/map-editor/scene-ops';
+import { eraseCell, hasPaintAt, hasPaintToClear, resizeScene, setCell } from '@axe/domain/map-editor/scene-ops';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
 import {
   MOST_SOFT_RADIUS,
@@ -101,6 +101,20 @@ describe('a layer painted by the cell and free of the cells', () => {
     expect(hasPaintAt(layer, 5.5, 8.5, 5, 8)).toBe(true);
     layer.strokes = [stroke({ fill: null })];
     expect(hasPaintAt(layer, 8.5, 5.5, 8, 5)).toBe(false);
+  });
+
+  it('is told to be painted all along the way of a hand however fast it went, and nowhere it was wiped since', () => {
+    const layer = layerOf();
+    const painted = (col: number, row = 5) => hasPaintAt(layer, col + 0.5, row + 0.5, col, row);
+    layer.strokes = [stroke({ points: [2.5, 5.5, 14.5, 5.5] })];
+    expect([2, 6, 8, 11, 14, 17].map((col) => painted(col))).toEqual([true, true, true, true, true, false]);
+
+    setCell(layer, 8, 5, BOARDS);
+    layer.strokes = [...layer.strokes, stroke({ id: 'wipe', fill: null, points: [6.5, 5.5, 8.5, 5.5] })];
+    expect([2, 6, 8, 14].map((col) => painted(col))).toEqual([true, false, false, true]);
+    expect([6, 8, 17].map((col) => hasPaintToClear(layer, col + 0.5, 5.5, col, 5))).toEqual([true, true, false]);
+    setCell(layer, 8, 5, BOARDS);
+    expect(painted(8)).toBe(true);
   });
 
   it('is the same once saved and read again, and leaves out what cannot be read without losing its order', () => {
