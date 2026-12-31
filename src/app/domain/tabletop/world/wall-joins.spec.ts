@@ -1,7 +1,7 @@
 import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import type { WallLook } from '@axe/domain/tabletop/wall-look';
-import { type JoinableBlock, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
+import { type JoinableBlock, joinsStanding, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
 
 describe('wallJoinsOf()', () => {
   const grid = cellGridOf(6, 6, 50, GridType.SQUARE);
@@ -129,6 +129,42 @@ describe('wallJoinsOf()', () => {
     expect(looks('plain')).toEqual(['grate']);
     expect(looks('grate')).toEqual(['grate', 'grate']);
     expect(looks('window')).toEqual(['grate']);
+  });
+
+  it('has an arm that wears the look of the wall beside it stand as that one does, and every other as its own', () => {
+    const joins = wallJoinsOf(grid, [
+      wall('plain', [at(0, 1), at(1, 1)]),
+      { ...wall('window', [at(2, 1)]), look: 'window' },
+    ]);
+    const plain = joins.get('plain')!;
+    expect(plain.map(({ arms }) => arms.map(({ lookOf }) => lookOf))).toEqual([[undefined], ['window', undefined]]);
+    const spans = { plain: { basePx: 0, heightPx: 125 }, window: { basePx: 25, heightPx: 100 } };
+    const spanOf = (owner: string) => spans[owner as keyof typeof spans];
+
+    const stood = joinsStanding('plain', plain, spanOf);
+    expect(stood[1].arms.map(({ stands }) => stands)).toEqual([spans.window, undefined]);
+    expect(stood[0]).toBe(plain[0]);
+    expect(joinsStanding('window', joins.get('window')!, spanOf)).toBe(joins.get('window'));
+    expect(joinsStanding('plain', plain, () => spans.plain)).toBe(plain);
+  });
+
+  it('counts how far along a straight run of one look each cell of it stands, from the end it begins at, afresh past a door', () => {
+    const door: JoinableBlock = { owner: 'door', model: '', gap: 'door', cells: [at(4, 1)] };
+    const blocks = [
+      wall('left', [at(0, 1)]),
+      { ...wall('first', [at(1, 1)]), look: 'panel' as const },
+      { ...wall('rest', [at(2, 1), at(3, 1)]), look: 'panel' as const },
+      door,
+      { ...wall('past', [at(5, 1)]), look: 'panel' as const },
+    ];
+    const joins = wallJoinsOf(grid, blocks);
+    const along = (owner: string) => joins.get(owner)!.map((cell) => cell.along);
+
+    expect([along('left'), along('first'), along('rest')]).toEqual([[undefined], [1], [2, 3]]);
+    expect(along('past')).toEqual([undefined]);
+    // A wall that comes to it from the side ends the run there.
+    const crossed = wallJoinsOf(grid, [...blocks, wall('aside', [at(2, 2)])]);
+    expect(crossed.get('rest')!.map((cell) => cell.along)).toEqual([undefined, 1]);
   });
 
   it.each(['pier', 'stump'] as const)('stands a %s alone, reaching out to nothing and reached by nothing', (look) => {

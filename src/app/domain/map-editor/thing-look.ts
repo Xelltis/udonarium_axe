@@ -34,13 +34,16 @@ export function isJoinedWall(thing: Pick<SceneThing, 'look'>): boolean {
 
 /** The walls of a village that may have windows let into them, their model holding a part for one. */
 const WINDOWED_WALLS: ReadonlySet<string> = new Set(['plaster_wall', 'school_wall']);
+/** Those that may have sliding panels in place of plaster, as between two rooms. */
+const PANELLED_WALLS: ReadonlySet<string> = new Set(['plaster_wall']);
 /** Those of them whose windows are of paper, which lets the light through and nobody's eyes. */
 const PAPERED_WALLS: ReadonlySet<string> = new Set(['plaster_wall']);
 
-/** Whether a wall of a model may be dressed so, its model holding the part: every way for the walls of a kit, and with windows for some of a village's. */
+/** Whether a wall of a model may be dressed so, its model holding the part: every way but panels for the walls of a kit, and with windows or panels for some of a village's. */
 export function mayWear(model: string, dress: WallLook | ''): boolean {
-  if (dress === '' || (DUNGEON_KIT_IDS as readonly string[]).includes(model)) return true;
-  return dress === 'window' && WINDOWED_WALLS.has(model);
+  if (dress === '') return true;
+  if ((DUNGEON_KIT_IDS as readonly string[]).includes(model)) return dress !== 'panel';
+  return (dress === 'window' && WINDOWED_WALLS.has(model)) || (dress === 'panel' && PANELLED_WALLS.has(model));
 }
 
 /** What a wall wears dressed another way: one seen through no longer stops sight or light, one of paper stops sight alone, and an arch is walked under. */

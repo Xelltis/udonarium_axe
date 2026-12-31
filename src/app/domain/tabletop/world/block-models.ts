@@ -11,7 +11,13 @@ import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box
 import { blockFootprintOf } from '@axe/domain/tabletop/terrain-footprint';
 import { hangsInWall, type WallGap, wallLookOf } from '@axe/domain/tabletop/wall-look';
 import type { TableWorldModel, TableWorldModelGap } from '@axe/domain/tabletop/world/table-models';
-import { type JoinableBlock, type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
+import {
+  type JoinableBlock,
+  joinsStanding,
+  type WallJoinCell,
+  wallJoinsOf,
+  type WallSpan,
+} from '@axe/domain/tabletop/world/wall-joins';
 
 /** A block drawn as a 3D model, with the model and where it is fetched from. */
 export interface ModelledBlock<Block extends DrawnBlock = DrawnBlock> {
@@ -139,7 +145,7 @@ export function blockModelOf(
   { terrain, model, url }: ModelledBlock,
   gridSize: number,
   ground: GroundSurface,
-  joined: WallJoinCell[] | undefined,
+  joined: readonly WallJoinCell[] | undefined,
   kind: string,
   motions?: readonly ModelMotionFile[]
 ): TableWorldModel {
@@ -180,6 +186,12 @@ export function blockModelOf(
   };
 }
 
+/** How a block the ground lifts so far stands on its board: how high its foot is, and how tall it is, in table pixels. */
+export function blockSpanOf(terrain: DrawnBlock, gridSize: number, groundLift: number): WallSpan {
+  const basePx = terrain.posZ + groundLift + terrain.altitude * gridSize;
+  return { basePx, heightPx: Math.max(0, terrain.height) * gridSize };
+}
+
 /**
  * All the blocks drawn as models, each wall made to be joined reaching out to the walls, the doors and
  * the arches beside it, and each door or arch drawn out of such a wall's parts filling its gap.
@@ -194,10 +206,18 @@ export function blockModelsOf(
   motionsOf?: (model: string) => readonly ModelMotionFile[]
 ): TableWorldModel[] {
   const joins = walls ? wallJoinsOf(walls.grid, walls.blocks) : new Map<string, WallJoinCell[]>();
+  const byOwner = new Map(drawn.map(({ terrain }) => [terrain.identifier, terrain]));
+  const spanOf = (owner: string) => {
+    const terrain = byOwner.get(owner);
+    return terrain && blockSpanOf(terrain, gridSize, groundLiftOfBlock(ground, gridSize, terrain));
+  };
   return drawn.map((one) => {
     const gap = wallGapOf(one, isJoined(one.url));
     const motions = motionsOf?.(one.model.identifier);
-    const placed = blockModelOf(one, gridSize, ground, joins.get(one.terrain.identifier), kind, motions);
+    const { identifier } = one.terrain;
+    const reaching = joins.get(identifier);
+    const joined = reaching && joinsStanding(identifier, reaching, spanOf);
+    const placed = blockModelOf(one, gridSize, ground, joined, kind, motions);
     return gap ? { ...placed, gap } : placed;
   });
 }

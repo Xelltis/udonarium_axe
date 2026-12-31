@@ -16,6 +16,8 @@ interface CellsSeen {
   readonly cells: Readonly<Record<string, FillStyle>>;
   readonly after: Readonly<Record<string, number>>;
   readonly strokes: readonly StrokeSeen[];
+  /** What lies under the walls on its cells (see `floorsToWalls`). */
+  readonly split: NonNullable<CellLayer['split']>;
 }
 
 /** A stroke as it was: the way of one still being painted goes on in the same list. */
@@ -48,6 +50,7 @@ export function floorSeen({ cols, rows, cellPx, gridType, background, layers }: 
       cells: { ...layer.cells },
       after: { ...layer.after },
       strokes: (layer.strokes ?? []).map((stroke) => ({ stroke, length: stroke.points.length })),
+      split: layer.split ?? {},
     },
   ]);
   return { told: JSON.stringify([cols, rows, cellPx, gridType, background, bare]), cells: new Map(cells) };
@@ -87,6 +90,8 @@ function cellsChanged(was: CellsSeen, is: CellsSeen): string[] {
   for (const key in was.cells) if (!(key in is.cells)) changed.push(key);
   for (const key in is.after) if (!(key in is.cells) && was.after[key] !== is.after[key]) changed.push(key);
   for (const key in was.after) if (!(key in is.after) && !(key in is.cells)) changed.push(key);
+  for (const key in is.split) if (was.split[key] !== is.split[key]) changed.push(key);
+  for (const key in was.split) if (!(key in is.split)) changed.push(key);
   return changed;
 }
 

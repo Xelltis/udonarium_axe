@@ -1,10 +1,10 @@
 import { cellOriginOffset } from '@axe/domain/map-editor/grid-cells';
 import { type MapScene, sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
 import type { Stairwell } from '@axe/domain/map-editor/stairwells';
-import { type FloorLaid, SLAB_COLOUR } from '@axe/domain/map-editor/storeys';
+import { type FloorLaid, outlineOfSlab, type Slab, SLAB_COLOUR } from '@axe/domain/map-editor/storeys';
+import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import type { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { traceShape } from '@axe/domain/tabletop/shape-path';
-import { cellsPath, outlineCells } from '@axe/infrastructure/map-editor/cell-outline';
 
 /** How dark what lies under the storey worked on is drawn. */
 const UNDER_VEIL = 'rgba(12, 15, 24, 0.6)';
@@ -19,76 +19,72 @@ export function veilUnder(ctx: CanvasRenderingContext2D, scene: MapScene): void 
   ctx.restore();
 }
 
-/** Keeps what is drawn from here on off what is cut out of a floor for stairs. */
-function clipOutWells(ctx: CanvasRenderingContext2D, scene: MapScene, wells: readonly Stairwell[]): void {
-  const [width, height] = [sceneWidthPx(scene), sceneHeightPx(scene)];
-  for (const well of wells) {
-    ctx.beginPath();
-    ctx.rect(-width, -height, 3 * width, 3 * height);
-    traceShape(ctx, onScene(well, scene));
-    ctx.clip('evenodd');
-  }
+/** An outline told in cells, in the pixels of the map. */
+function onScene(outline: readonly MapSpot[], { cellPx }: MapScene): { readonly x: number; readonly y: number }[] {
+  return outline.map(({ x, y }) => ({ x: x * cellPx, y: y * cellPx }));
 }
 
-function onScene(well: Stairwell, { cellPx }: MapScene): { readonly x: number; readonly y: number }[] {
-  return well.map(({ x, y }) => ({ x: x * cellPx, y: y * cellPx }));
+/** The path round all the pieces of a floor taken together. */
+function floorPath(ctx: CanvasRenderingContext2D, scene: MapScene, slabs: readonly Slab[], grid: CellGrid): void {
+  ctx.beginPath();
+  for (const slab of slabs) traceShape(ctx, onScene(outlineOfSlab(slab, grid), scene));
 }
 
 /**
- * Draws the floor of a storey over what lies under it: what `paint` draws, within the cells of the floor alone and off the
- * stairs that come up to it, with a line round it and the shade the floor throws on what is under it past its edge, where
- * anything is drawn there.
+ * Draws the floor of a storey over what lies under it: what `paint` draws, within the pieces the floor is laid in alone,
+ * which end at the walls it runs up to and at the stairs that come up to it, with a line round it and the shade it throws
+ * on what is under it past its edge, where anything is drawn there.
  */
 export function drawStoreyFloor(
   ctx: CanvasRenderingContext2D,
   scene: MapScene,
-  { cells, wells }: Pick<FloorLaid, 'cells' | 'wells'>,
+  { slabs, wells }: Pick<FloorLaid, 'slabs' | 'wells'>,
   grid: CellGrid,
   paint: () => void,
   isOverOther = true
 ): void {
-  if (cells.size < 1) return;
+  if (slabs.length < 1) return;
   const corner = cellOriginOffset(scene.gridType, scene.cellPx);
   const onTable = (draw: () => void, aside = 0) => {
     ctx.translate(corner.x + aside, corner.y - aside);
     draw();
     ctx.translate(-corner.x - aside, aside - corner.y);
   };
+  const width = Math.max(1.5, scene.cellPx / 16);
   if (isOverOther) {
     ctx.save();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     onTable(() => {
-      clipOutWells(ctx, scene, wells);
-      cellsPath(ctx, grid, cells);
+      floorPath(ctx, scene, slabs, grid);
       ctx.fill();
     }, EDGE_SHADE * scene.cellPx);
+    // Half of the line falls under the floor, and with it those between its pieces.
+    ctx.strokeStyle = SLAB_COLOUR;
+    ctx.lineWidth = 2 * width;
+    onTable(() => {
+      floorPath(ctx, scene, slabs, grid);
+      ctx.stroke();
+    });
     ctx.restore();
   }
   ctx.save();
   onTable(() => {
-    cellsPath(ctx, grid, cells);
+    floorPath(ctx, scene, slabs, grid);
     ctx.clip();
-    clipOutWells(ctx, scene, wells);
   });
   paint();
+  if (isOverOther) onTable(() => outlineWells(ctx, scene, wells, width));
   ctx.restore();
-  if (isOverOther) onTable(() => outlineFloor(ctx, scene, { cells, wells }, grid));
 }
 
-/** Draws the line round a floor: along the outer sides of its cells, and round each stair as far as that lies in them. */
-function outlineFloor(
+/** Draws the line round each stair that comes up to a floor, as far as that falls on the floor. */
+function outlineWells(
   ctx: CanvasRenderingContext2D,
   scene: MapScene,
-  { cells, wells }: Pick<FloorLaid, 'cells' | 'wells'>,
-  grid: CellGrid
+  wells: readonly Stairwell[],
+  width: number
 ): void {
-  const width = Math.max(1.5, scene.cellPx / 16);
-  ctx.save();
-  clipOutWells(ctx, scene, wells);
-  outlineCells(ctx, grid, cells, SLAB_COLOUR, width);
-  cellsPath(ctx, grid, cells);
-  ctx.clip();
-  // Half of the line round a stair falls on the stair, where nothing of the floor is drawn.
+  ctx.strokeStyle = SLAB_COLOUR;
   ctx.lineWidth = 2 * width;
   for (const well of wells) {
     ctx.beginPath();
@@ -96,5 +92,4 @@ function outlineFloor(
     ctx.closePath();
     ctx.stroke();
   }
-  ctx.restore();
 }

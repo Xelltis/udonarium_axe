@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { doorKindAt } from '@axe/domain/map-editor/room-making';
 import { ROOM_STYLES } from '@axe/domain/map-editor/room-styles';
+import { besideCell } from '@axe/domain/map-editor/rooms';
 import type { CellLayer, FillStyle } from '@axe/domain/map-editor/scene';
-import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
+import { groundLiftOfThing, sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { floorsUnderWalls } from '@axe/domain/map-editor/wall-floors';
 import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
@@ -53,28 +56,88 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
     }
 
     describe('a house with floors on posts', () => {
+      const ground = () => sceneGroundOf(state.current);
       const heightAt = (col: number, row: number) => {
         const { x, y } = spot(col, row);
-        return sceneGroundOf(state.current).heightAt(x, y);
+        return ground().heightAt(x, y);
       };
-      /** How high over the board the top of what is built on a cell stands. */
-      const topAt = (col: number, row: number) => {
-        const { thing } = rooms['built']().get(cell(col, row))!;
-        return heightAt(col, row) + thing.lift + thing.look.height;
+      const standingAt = (col: number, row: number) => rooms['built']().get(cell(col, row))!.thing;
+      /** How high over the board the foot and the top of what is built on a cell stand. */
+      const reachAt = (col: number, row: number) => {
+        const thing = standingAt(col, row);
+        const foot = groundLiftOfThing(thing, ground()) + thing.lift;
+        return [foot, foot + thing.look.height].map((height) => Math.round(height * 100) / 100);
       };
       const fitAs = (kind: string) => {
         rooms.kindId.set(kind);
         expect(rooms.fit()).toBe(true);
       };
+      const looksOf = (col: number, row: number) => standingAt(col, row).look.wallLook;
 
-      it('lies over the ground with its walls, and a room of it to cook in on the ground, all their tops level', () => {
+      it('has its floor within its walls alone, which reach down past it to the ground', () => {
         rooms.takeStyle('mattedHouse');
         drag([2, 2], [10, 10]);
-        expect([heightAt(5, 5), heightAt(2, 5), heightAt(14, 5)]).toEqual([0.5, 0.5, 0]);
+        expect([heightAt(6, 6), heightAt(14, 6)]).toEqual([0.5, 0]);
+        const { x, y } = spot(2, 6);
+        expect([ground().heightAt(x - 0.3, y), ground().heightAt(x + 0.3, y)]).toEqual([0, 0.5]);
+        expect(reachAt(2, 6)).toEqual([0, 2.5]);
+      });
+
+      it('has boards as high as its floor before what opens out of it, and nowhere else', () => {
+        rooms.takeStyle('mattedHouse');
+        drag([2, 2], [12, 10]);
         fitAs('parlour');
+        const windows = things().filter(({ look }) => look.wallLook === 'window');
+        expect(windows.length).toBeGreaterThan(0);
+        const { x, y } = spot(7, 2);
+        expect(looksOf(7, 2)).toBe('window');
+        expect(ground().heightAt(x, y - 0.3)).toBe(0.5);
+        expect(reachAt(7, 2)).toEqual([0.5, 2.5]);
+        const south = spot(7, 10);
+        expect(ground().heightAt(south.x, south.y + 0.35)).toBe(0);
+        expect(reachAt(7, 10)).toEqual([0, 2.5]);
+      });
+
+      it('has those boards run on before the half of the wall beside that its paper doors reach over, and no further', () => {
+        rooms.takeStyle('mattedHouse');
+        drag([2, 2], [12, 10]);
+        fitAs('parlour');
+        const grid = rooms.grid();
+        const built = rooms['built']();
+        const isWindow = (one: number) => built.get(one)?.thing.look.wallLook === 'window';
+        let halves = 0;
+        for (const [one, sides] of floorsUnderWalls(state.current, grid)) {
+          if (isWindow(one) || built.get(one)!.kind !== 'wall') continue;
+          const outside = sides.filter(({ looksTo }) => looksTo === 'outside').map(({ rise }) => rise);
+          const near = besideCell(grid, one).filter(isWindow).length;
+          expect(outside.sort()).toEqual(near > 0 ? [0, 0.5] : [0]);
+          halves += near;
+        }
+        expect(halves).toBe(2);
+      });
+
+      it('has panels in place of the paper doors that looked out where another room comes to lie, but not of one let in there after', () => {
+        rooms.takeStyle('mattedHouse');
+        drag([2, 6], [12, 12]);
+        fitAs('parlour');
+        expect(looksOf(7, 6)).toBe('window');
+        rooms.unpick();
+        drag([2, 1], [12, 6]);
+        expect(looksOf(7, 6)).toBe('panel');
+        rooms['pick'].set({ kind: 'wall', cell: cell(7, 6) });
+        rooms.open('window');
+        rooms.unpick();
+        drag([12, 6], [16, 12]);
+        expect([looksOf(12, 9), looksOf(7, 6)]).toEqual(['panel', 'window']);
+      });
+
+      it('has a room of it to cook in on the ground, all the tops of the walls level', () => {
+        rooms.takeStyle('mattedHouse');
+        drag([2, 2], [10, 10]);
+        rooms.unpick();
         drag([10, 2], [18, 10]);
         fitAs('kitchen');
-        expect([heightAt(14, 5), heightAt(18, 6), heightAt(10, 6), heightAt(5, 5)]).toEqual([0, 0, 0.5, 0.5]);
+        expect([heightAt(14, 6), heightAt(6, 6)]).toEqual([0, 0.5]);
         for (const [col, row] of [
           [2, 6],
           [10, 6],
@@ -82,8 +145,26 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
           [14, 2],
           [14, 10],
         ]) {
-          expect([col, row, topAt(col, row)]).toEqual([col, row, 2.5]);
+          expect([col, row, reachAt(col, row)[1]]).toEqual([col, row, 2.5]);
         }
+        // The wall between the two stands on the edge of the higher floor.
+        expect(reachAt(10, 6)[0]).toBe(0.5);
+      });
+
+      it('has panels between two of its rooms side by side, paper doors up from one on the ground, and plaster where one is gone', () => {
+        rooms.takeStyle('mattedHouse');
+        drag([2, 2], [10, 10]);
+        rooms.unpick();
+        drag([10, 2], [18, 10]);
+        expect([looksOf(10, 6), looksOf(2, 6), looksOf(18, 6)]).toEqual(['panel', '', '']);
+        fitAs('kitchen');
+        expect(looksOf(10, 6)).toBe('window');
+        expect(reachAt(10, 6)).toEqual([0.5, 2.5]);
+        fitAs('bedroom');
+        expect(looksOf(10, 6)).toBe('panel');
+        rooms.remove();
+        expect(looksOf(10, 6)).toBe('');
+        expect(reachAt(10, 6)).toEqual([0, 2.5]);
       });
 
       it('has the walls of a room on the ground made taller with their tops level, those on the edge of the floor beside it as well', () => {
@@ -94,36 +175,24 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
         fitAs('kitchen');
         expect(rooms.roomHeight()).toBe(2.5);
         rooms.raise(3);
-        expect([topAt(10, 6), topAt(18, 6), topAt(14, 2)]).toEqual([3, 3, 3]);
+        expect([reachAt(10, 6)[1], reachAt(18, 6)[1], reachAt(14, 2)[1]]).toEqual([3, 3, 3]);
         expect(rooms.roomHeight()).toBe(3);
-        expect(topAt(2, 6)).toBe(2.5);
+        expect(reachAt(2, 6)[1]).toBe(2.5);
       });
 
       it('goes along with its floor as it is moved, and leaves the ground as it was once it is gone', () => {
         rooms.takeStyle('mattedHouse');
         drag([2, 2], [8, 8]);
         rooms.nudge(6, 0);
-        expect([heightAt(4, 5), heightAt(11, 5)]).toEqual([0, 0.5]);
+        expect([heightAt(5, 5), heightAt(11, 5)]).toEqual([0, 0.5]);
+        expect(reachAt(8, 5)).toEqual([0, 2.5]);
         rooms.remove();
         expect(heightAt(11, 5)).toBe(0);
         state.undo();
         expect(heightAt(11, 5)).toBe(0.5);
       });
 
-      it('leaves the wall it shared on the ground once only a room on the ground is left there', () => {
-        rooms.takeStyle('mattedHouse');
-        drag([10, 2], [18, 10]);
-        fitAs('kitchen');
-        rooms.unpick();
-        drag([2, 2], [10, 10]);
-        expect(heightAt(10, 6)).toBe(0.5);
-        expect(topAt(10, 6)).toBe(2.5);
-        rooms.remove();
-        expect(heightAt(10, 6)).toBe(0);
-        expect(topAt(10, 6)).toBe(2.5);
-      });
-
-      it('has a storey laid over it on the tops of its walls, whose own are all of one height, and none of its floor of earth', () => {
+      it('has a storey laid over it on the tops of its walls, whose own are all of one height, and eaves over what opens out', () => {
         rooms.takeStyle('mattedHouse');
         drag([2, 2], [10, 10]);
         fitAs('kitchen');
@@ -133,9 +202,13 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
         const storeys = TestBed.inject(MapEditorStoreys);
         storeys.add(true);
         expect(storeys.inHand().floorAt).toBe(2.5);
-        expect([...new Set(things().map(({ look }) => look.height))]).toEqual([2]);
+        const walls = things().filter(({ look }) => look.model !== 'prop_tileEaves');
+        expect([...new Set(walls.map(({ look }) => look.height))]).toEqual([2]);
+        const eaves = things().filter(({ look }) => look.model === 'prop_tileEaves');
+        expect(eaves.length).toBeGreaterThan(3);
+        expect(eaves.every(({ lift, y }) => lift < 0 && y < spot(14, 3).y)).toBe(true);
         const laid = new Set(Object.values(floors()[0].cells).map((fill) => fill.type === 'texture' && fill.textureId));
-        expect([...laid].sort()).toEqual(['tatami', 'veranda_boards']);
+        expect([...laid]).toEqual(['tatami']);
         rooms.takeStyle('mattedHouse');
         drag([4, 4], [8, 8]);
         expect(floors()[0].raised).toBeUndefined();
@@ -145,7 +218,7 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
         rooms.takeStyle('mattedHouse');
         drag([2, 2], [10, 10]);
         rooms.restyle('timberHouse');
-        expect([heightAt(5, 5), topAt(2, 6)]).toEqual([0, 2]);
+        expect([heightAt(6, 6), ...reachAt(2, 6)]).toEqual([0, 0, 2]);
       });
 
       it('is come into by a door of lattice, and has doors of paper between its rooms', () => {
@@ -159,6 +232,30 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
           return rooms.doorKind();
         };
         expect([doorAt(6, 10), doorAt(10, 6)]).toEqual(['door_lattice', 'door_fusuma']);
+      });
+
+      it('has a door between two of its rooms go along as one of them is laid on the ground, on the edge of the floor of the other', () => {
+        rooms.takeStyle('mattedHouse');
+        drag([2, 2], [10, 10]);
+        const hang = (col: number, row: number) => {
+          rooms['pick'].set({ kind: 'wall', cell: cell(col, row) });
+          rooms.open('door');
+          rooms.unpick();
+        };
+        const kindAt = (col: number, row: number) => doorKindAt(rooms['built'](), cell(col, row));
+        hang(10, 6);
+        expect([kindAt(10, 6), ...reachAt(10, 6)]).toEqual(['door_lattice', 0.5, 2.5]);
+        drag([10, 2], [18, 10]);
+        expect(kindAt(10, 6)).toBe('door_fusuma');
+        fitAs('kitchen');
+        expect([kindAt(10, 6), ...reachAt(10, 6)]).toEqual(['door_lattice', 0.5, 2.5]);
+        // One hung there afterwards stands on the same edge, as does the wall it is taken out of again.
+        rooms.unpick();
+        hang(10, 4);
+        expect([kindAt(10, 4), ...reachAt(10, 4)]).toEqual(['door_lattice', 0.5, 2.5]);
+        rooms['pick'].set({ kind: 'wall', cell: cell(10, 4) });
+        rooms.open('wall');
+        expect(reachAt(10, 4)).toEqual([0.5, 2.5]);
       });
     });
 

@@ -7,6 +7,7 @@ import {
   joinedPlacementsOf,
   type KitPart,
   kitPartOf,
+  postsOf,
   type WallKit,
   wallStandsOf,
 } from '@axe/infrastructure/table-3d/wall-placement';
@@ -223,6 +224,41 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     expect(heightsOf(50, 0.25, 0.5)).toEqual(Array.from({ length: 4 }, () => [12.5, 25]));
   });
 
+  it('stands an arm that hangs in the wall beside it on the foot of that one and as tall', () => {
+    const model = block({
+      heightPx: 125,
+      joins: [cell(125, 75, arm(0, { stands: { basePx: 25, heightPx: 100 } }), arm(180))],
+    });
+    const [arms] = joinedPlacementsOf(model, kitOf({}));
+
+    expect(arms.map((matrix) => [at(matrix, 0, 0, 0)[1], at(matrix, 0, 1, 0)[1]])).toEqual([
+      [25, 125],
+      [0, 125],
+    ]);
+  });
+
+  it('leaves out the posts between those a run of a look slides past, and puts one up in every cell of any other', () => {
+    const run = (look: 'panel' | 'window') =>
+      block({
+        joins: [1, 2, 3, 4].map((along) => ({
+          ...cell(75 + along * 50, 75, arm(0, { look }), arm(180, { look })),
+          along,
+        })),
+      });
+    const kit = { ...kitOf({ hub: true }, { look: 'panel' }, { look: 'window' }), posts: { panel: 2 } };
+    const postsIn = (model: TableWorldModel) =>
+      joinedPlacementsOf(model, kit)[0].map((matrix) => at(matrix, 0, 0, 0)[0]);
+
+    expect(postsIn(run('panel'))).toEqual([175, 275]);
+    expect(postsIn(run('window'))).toEqual([125, 175, 225, 275]);
+    expect(postsIn(block({ joins: [cell(125, 75, arm(0, { look: 'panel' }))] }))).toEqual([125]);
+  });
+
+  it('reads how far apart the posts of a kit stand, and nothing out of what tells none', () => {
+    expect(postsOf({ panel: 2, window: 3, roof: 2, grate: 1.5 })).toEqual({ panel: 2, window: 3 });
+    expect([postsOf(undefined), postsOf(2), postsOf({ panel: 1 })]).toEqual([undefined, undefined, undefined]);
+  });
+
   it('reads which part a mesh is from its node, or from the nearest one it hangs from that says', () => {
     const named = new Group();
     named.userData = { look: '', of: [0, 1], cells: 2 };
@@ -238,6 +274,8 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     expect(kitPartOf(hub)).toEqual({ look: '', holds: 'top' });
     hub.userData = { look: '', holds: [0.5, 0.25] };
     expect(kitPartOf(hub)).toEqual({ look: '' });
+    hub.userData = { part: 'hub', holds: 'foot' };
+    expect(kitPartOf(hub)).toEqual({ hub: true, holds: 'foot' });
   });
 
   it('tells a kit of many parts by how many stretches it is dealt out over', () => {

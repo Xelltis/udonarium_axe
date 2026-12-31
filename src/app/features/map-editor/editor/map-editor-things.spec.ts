@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { doorInHand } from '@axe/domain/map-editor/doors';
+import { layRoomFloor } from '@axe/domain/map-editor/room-floor';
+import { groundLiftOfThing, sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { SHELF_THINGS, thingOffShelf } from '@axe/domain/map-editor/thing-shelves';
+import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
@@ -120,6 +123,39 @@ describe('MapEditorThings', () => {
     expect(things.picked().map(({ id }) => id)).toEqual([door.id]);
     state.undo();
     expect(doors()).toMatchObject([{ x: 4.5, y: 4.5 }]);
+  });
+
+  it('hangs a door in the outer wall of a house with floors on posts at the height of the floor, and has the wall whole again behind it', () => {
+    const { cols, rows, cellPx, gridType } = state.current;
+    const grid = cellGridOf(cols, rows, cellPx, gridType);
+    const cells = [3, 4, 5, 6].flatMap((col) => [2, 3, 4].map((row) => cellIndexOf(grid, col, row)));
+    for (const col of [3.5, 4.5, 5.5, 6.5]) setDown('stone_room_wall', col, 5.5);
+    const tall = things.all().map((wall) => ({ ...wall, look: { ...wall.look, height: 2.5 } }));
+    state.applyCommitted((scene) => {
+      scene.things = tall;
+      layRoomFloor(scene, cells, { type: 'solid', color: '#786' }, 'floor', grid, 0.5);
+    });
+    const standing = (x: number) => {
+      const thing = things.all().find((one) => one.x === x && one.y === 5.5)!;
+      const foot = groundLiftOfThing(thing, sceneGroundOf(state.current)) + thing.lift;
+      return [thing.look.doorStyle !== 'none', foot, foot + thing.look.height];
+    };
+    things.hold(doorInHand('door_wood', '木の扉', 'face'));
+    things.bring({ x: 4.5, y: 5.5 });
+    things.setDown();
+    things.hold(null);
+    expect([standing(4.5), standing(5.5)]).toEqual([
+      [true, 0.5, 2.5],
+      [false, 0, 2.5],
+    ]);
+
+    things.takeHold({ x: 4.5, y: 5.5 });
+    things.carry({ x: 5.5, y: 5.5 });
+    things.letGo();
+    expect([standing(4.5), standing(5.5)]).toEqual([
+      [false, 0, 2.5],
+      [true, 0.5, 2.5],
+    ]);
   });
 
   it('shows a door turned in the hand as it would hang in the wall under it', () => {

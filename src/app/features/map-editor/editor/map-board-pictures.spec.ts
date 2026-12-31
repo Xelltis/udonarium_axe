@@ -1,3 +1,7 @@
+import { layRoomFloor } from '@axe/domain/map-editor/room-floor';
+import { roomBuilt } from '@axe/domain/map-editor/room-making';
+import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
+import { cellsOfBox } from '@axe/domain/map-editor/rooms';
 import {
   type CellLayer,
   createLayer,
@@ -8,21 +12,25 @@ import {
   type TextLayer,
 } from '@axe/domain/map-editor/scene';
 import { storeysLaid } from '@axe/domain/map-editor/storeys';
+import { GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND } from '@axe/domain/tabletop/ground/ground-surface';
 import { MapBoardPictures } from '@axe/features/map-editor/editor/map-board-pictures';
+import { roomBuilder } from '@axe/testing/room-builder';
 
 const RED: FillStyle = { type: 'solid', color: '#f00' };
 
 /** A canvas that takes down what is filled on it and the pictures laid on it. */
 function canvasOf(width = 0, height = 0) {
   const canvas = { width, height };
-  const drawn = { rects: [] as number[][], pictures: [] as unknown[], texts: [] as string[] };
+  const drawn = { rects: [] as number[][], pictures: [] as unknown[], texts: [] as string[], lines: [] as number[] };
   let matrix = [1, 0, 0, 1, 0, 0];
   const acts: Record<string, unknown> = {
     canvas,
     rect: (...box: number[]) => drawn.rects.push(box),
     fillRect: (...box: number[]) => drawn.rects.push(box),
     fillText: (text: string) => drawn.texts.push(text),
+    moveTo: (x: number) => drawn.lines.push(x),
+    lineTo: (x: number) => drawn.lines.push(x),
     drawImage: (picture: unknown) => drawn.pictures.push(picture),
     measureText: () => ({ width: 10 }),
     getTransform: () => ({ a: matrix[0], b: matrix[1], c: matrix[2], d: matrix[3], e: matrix[4], f: matrix[5] }),
@@ -77,6 +85,23 @@ describe('the parts of the map seen from above', () => {
     trap.visible = false;
     draw();
     expect(draw()).toEqual({ anew: false, laid: 2 });
+  });
+
+  it('tells how high a floor on posts lies no further out than the walls round it, and lays none of it over the floor', () => {
+    const scene = { ...createScene(10, 8, 50), gridVisible: false };
+    const builder = roomBuilder(GridType.SQUARE, 10, 8);
+    const box = { col: 2, row: 2, width: 5, height: 5 };
+    const { inside, edge } = cellsOfBox(box, builder.grid);
+    scene.things = roomBuilt([], box, roomStyleOf('mattedHouse'), 2, builder);
+    layRoomFloor(scene, inside, RED, 'floors', builder.grid, 0.5);
+    layRoomFloor(scene, edge, RED, 'floors', builder.grid);
+    pictures.drawWorkings(canvasOf(500, 400).ctx, scene);
+    const { lines, rects } = kept[kept.length - 1].drawn;
+    const across = lines.filter((x) => x > 0);
+    expect(across.length).toBeGreaterThan(4);
+    // The walls run down the middles of the third column and the seventh; the shade at the foot of a drop falls a little past.
+    expect([Math.min(...across) > 125 - 20, Math.max(...across) < 325 + 20]).toEqual([true, true]);
+    expect(rects.filter(([, , width]) => width === 50)).toEqual([]);
   });
 
   it('leaves out the text that is being written, and shows it again once it is not', () => {

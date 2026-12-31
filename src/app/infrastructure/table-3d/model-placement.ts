@@ -21,7 +21,7 @@ import {
   type FlamePlacement,
   flamePlacementOf,
 } from '@axe/infrastructure/table-3d/flame-placement';
-import { joinedPlacementsOf, type KitPart, kitPartOf } from '@axe/infrastructure/table-3d/wall-placement';
+import { joinedPlacementsOf, type KitPart, kitPartOf, type WallKit } from '@axe/infrastructure/table-3d/wall-placement';
 import { Box3, Matrix4, Mesh, type Object3D, Vector3 } from 'three/webgpu';
 
 /**
@@ -70,6 +70,8 @@ export interface ModelMeasure {
   readonly bays?: number;
   /** For a joined wall with parts that hold to its foot or its top, how tall it was made, in cells (see `KitPart.holds`). */
   readonly tall?: number;
+  /** For a joined wall whose posts stand further apart than its cells (see `WallKit.posts`). */
+  readonly posts?: WallKit['posts'];
   readonly parts?: readonly Pick<
     ModelPart,
     'within' | 'opening' | 'spin' | 'flame' | 'role' | 'look' | 'kit' | 'edge'

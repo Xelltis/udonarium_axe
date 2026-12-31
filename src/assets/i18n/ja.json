@@ -4471,7 +4471,8 @@
           "vaultingBox": "跳び箱",
           "ballCart": "ボールかご",
           "grandPiano": "グランドピアノ",
-          "handWash": "手洗い場"
+          "handWash": "手洗い場",
+          "panel": "襖の仕切り"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -7635,7 +7636,8 @@
         "model_plaster_wall": "漆喰の壁",
         "model_shoji_wall": "障子の壁",
         "model_school_wall": "教室の壁",
-        "model_prop_stepStone": "沓脱石"
+        "model_prop_stepStone": "沓脱石",
+        "model_prop_tileEaves": "瓦の庇"
       },
       "shelf": {
         "search": "素材を探す",
@@ -7938,7 +7940,8 @@
         "kind_science": "理科室",
         "kind_music": "音楽室",
         "kind_doorway": "昇降口",
-        "kind_gymStore": "体育倉庫"
+        "kind_gymStore": "体育倉庫",
+        "opening_panel": "襖"
       },
       "soft": {
         "title": "塗り方",

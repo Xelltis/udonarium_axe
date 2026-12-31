@@ -40,10 +40,8 @@ export interface RoomStyle {
   readonly rise?: number;
   /** The parts whose rooms have their floor on the ground even where the others lie over it. */
   readonly onGround?: readonly DungeonRoomRoleValue[];
-  /** What is laid under its walls and out past them, where that is not what its rooms are paved with. */
-  readonly sill?: TextureId;
-  /** What is laid under its outer walls and out past them instead, where nothing is of posts. */
-  readonly apron?: TextureId;
+  /** What a kind of its rooms is paved with, where not as the others of its part are. */
+  readonly kindFloors?: Readonly<Record<string, TextureId>>;
   /** The door it is come into by from out of doors, where that is another than hangs between its rooms. */
   readonly outerDoor?: Pick<RoomStyle, 'door' | 'doorStyle' | 'hangsOwnDoors'>;
   /** The kinds of its rooms that look out, by windows in the wall across from the one they are come into by. */
@@ -212,8 +210,10 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
   house('stoneHouse', 'stone_room_wall', 'wall_rubble', 'wood_plank'),
   house('logHouse', 'log_wall', 'wall_timber', 'wood_plank'),
   dwelling({
-    ...{ id: 'mattedHouse', wall: 'plaster_wall', face: 'wall_plaster', floor: 'tatami', sill: 'veranda_boards' },
+    ...{ id: 'mattedHouse', wall: 'plaster_wall', face: 'wall_plaster', floor: 'tatami' },
     ...{ rise: 0.5, onGround: [DeadEnd], partFloors: { [DeadEnd]: 'school_yard' } },
+    // The hearth is let into the boards of the room next to the earth floor, and mats are laid in the ones beyond.
+    kindFloors: { hearthside: 'home_planks' },
     windowed: ['parlour', 'hearthside', 'bedroom'],
     ...{ door: 'door_fusuma', doorStyle: 'slide', plans: MATTED_PLANS, lamp: 'andon' },
     outerDoor: { door: 'door_lattice', doorStyle: 'slide', hangsOwnDoors: true },
@@ -227,12 +227,18 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
     ...{ id: 'school', wall: 'school_wall', face: 'wall_concrete', floor: 'home_planks' },
     windowed: ['classroom', 'science', 'music'],
     partFloors: { [Chamber]: 'school_corridor', [DeadEnd]: 'concrete_floor' },
-    ...{ door: 'door_classroom', doorStyle: 'slide', plans: SCHOOL_PLANS, apron: 'concrete_floor' },
+    ...{ door: 'door_classroom', doorStyle: 'slide', plans: SCHOOL_PLANS },
     outerDoor: { door: 'door_steel', doorStyle: 'swing', hangsOwnDoors: true },
     lighting: { wall: ['fluorescent'], open: [], colors: ['#f4f7ff'] },
     roomSets: { hall: ['classroom', 'science'], chamber: ['music', 'doorway'], deadEnd: ['gymStore'] },
   }),
 ];
+
+/** What a room of a style is paved with, for the kind it is fitted out as; null for one of none yet. */
+export function floorOfKind(style: RoomStyle, kind: RoomKind | null): TextureId {
+  if (!kind) return style.floor;
+  return style.kindFloors?.[kind.id] ?? style.partFloors[kind.role] ?? style.floor;
+}
 
 export function roomStyleOf(id: string): RoomStyle {
   return ROOM_STYLES.find((style) => style.id === id) ?? ROOM_STYLES[0];

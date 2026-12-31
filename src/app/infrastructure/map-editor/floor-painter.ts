@@ -1,4 +1,5 @@
 import { type CellsBox, floorChangedIn, type FloorSeen, floorSeen } from '@axe/domain/map-editor/floor-changes';
+import { floorsToWalls } from '@axe/domain/map-editor/floors-to-walls';
 import { type MapScene, sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
 import { type RenderHelpers, renderScene } from '@axe/infrastructure/map-editor/render-scene';
 import type { MapBox } from '@axe/infrastructure/map-editor/soft-layer';
@@ -18,11 +19,12 @@ export class FloorPainter {
    * was missing may be there now, and all of the floor is drawn again.
    */
   painted(
-    scene: MapScene,
+    map: MapScene,
     helpersFor: (ctx: CanvasRenderingContext2D) => RenderHelpers,
     longest: number,
     pictures: number
   ): HTMLCanvasElement | null {
+    const scene = floorsToWalls(map);
     const [width, height] = [sceneWidthPx(scene), sceneHeightPx(scene)];
     const scale = Math.min(1, longest / Math.max(width, height));
     const [across, down] = [width, height].map((side) => Math.max(1, Math.round(side * scale)));

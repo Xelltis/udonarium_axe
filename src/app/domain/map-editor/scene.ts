@@ -62,6 +62,12 @@ export interface SoftStroke {
   readonly points: readonly number[];
 }
 
+/** What is laid under one side of a cell of wall, by which corners of the cell it is of; null for nothing. */
+export interface SplitFloor {
+  readonly corners: readonly number[];
+  readonly fill: FillStyle | null;
+}
+
 export interface CellLayer extends BaseLayer {
   kind: 'cell';
   cells: Record<string, FillStyle>;
@@ -76,6 +82,11 @@ export interface CellLayer extends BaseLayer {
   rooms?: true;
   /** How far over the ground the floor of a cell is laid, on posts, in cells; a cell not told of has its floor on the ground. */
   raised?: Record<string, number>;
+  /**
+   * What lies under the walls on its cells, side by side of them, in place of what those cells are painted with. It is
+   * worked out for a map to be drawn by (see `floorsToWalls`), and no map is kept with it.
+   */
+  split?: Readonly<Record<string, readonly SplitFloor[]>>;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'polyline' | 'curve' | 'closedCurve';

@@ -18,6 +18,8 @@ import { type Stairwell, wellsOverGround, wellsOverStairs } from '@axe/domain/ma
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { isJoinedWall, wallDressed } from '@axe/domain/map-editor/thing-look';
+import { footingsOf } from '@axe/domain/map-editor/wall-floors';
+import { cellsLookedTo, outlinesOfCorners, WITHIN_WALLS } from '@axe/domain/map-editor/wall-sides';
 import { cutOut } from '@axe/domain/tabletop/convex-outline';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import {
@@ -49,8 +51,11 @@ export const STOREY_CELLS = { least: 1.5, most: 12, step: 0.25 } as const;
 const PLAIN_STOREY = 2.5;
 /** The most cells the floor of a storey runs in one piece either way. */
 const LONGEST_SLAB = 12;
-/** How far in from the side of its cell the wall of a kit stands, in cells, and how far in a floor is laid behind a solid one. */
-const KIT_WALL_INSET = 0.42;
+/**
+ * How far in from the side of its cell a floor ends within a joined wall, in cells, short of the face of the thinnest for
+ * its edge to show under none of them; and how far in it is laid behind a solid one.
+ */
+const KIT_WALL_INSET = 0.47;
 const SOLID_WALL_INSET = 0.02;
 /** The least of a cell, out of all a square one covers, that is laid as a piece of its own beside a stair. */
 const LEAST_PIECE = 0.004;
@@ -67,13 +72,14 @@ export function floorAtOf(scene: MapScene, storey: number): number {
 
 /** How high over a storey the next is laid unless told otherwise: on the tallest of its walls, over the floors on posts they stand on. */
 export function riseOver(scene: MapScene): number {
-  const { things = [], layers } = scene;
+  const { things = [] } = scene;
   const grid = gridOfScene(scene);
-  const raised = raisedCellsOf(layers, grid);
-  const footOf = ({ x, y }: SceneThing) => raised.get(cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx)) ?? 0;
+  const footings = footingsOf(scene, grid);
+  const footOf = ({ x, y }: SceneThing) =>
+    footings.get(cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx))?.lowest ?? 0;
   const tallest = Math.max(
     0,
-    ...things.filter(isWall).map((wall) => (raised.size > 0 ? footOf(wall) : 0) + wall.lift + wall.look.height)
+    ...things.filter(isWall).map((wall) => (footings.size > 0 ? footOf(wall) : 0) + wall.lift + wall.look.height)
   );
   if (tallest < STOREY_CELLS.least) return PLAIN_STOREY;
   return Math.min(STOREY_CELLS.most, tallest);
@@ -220,6 +226,21 @@ export interface PieceBeside {
   readonly cut: FloorCut;
 }
 
+/** The outline of a piece of a floor, in cells: a hex, a rectangle ending where its sides do, or what a stair or the walls leave of a cell. */
+export function outlineOfSlab(slab: Slab, grid: CellGrid): readonly MapSpot[] {
+  const { col, row, width, height, inset, beside } = slab;
+  if (beside) return beside.cut.map(({ x, y }) => ({ x: beside.x + x, y: beside.y + y }));
+  if (isHexGrid(grid.type)) return outlineOfCell(grid, cellIndexOf(grid, col, row));
+  const [left, top] = [col + inset.left, row + inset.top];
+  const [right, bottom] = [col + width - inset.right, row + height - inset.bottom];
+  return [
+    { x: left, y: top },
+    { x: right, y: top },
+    { x: right, y: bottom },
+    { x: left, y: bottom },
+  ];
+}
+
 /** The floor of a storey as it is laid. */
 export interface FloorLaid {
   /** The cells of it that are stood on: those with floor under the middle of them, be it cut along a stair. */
@@ -259,6 +280,8 @@ export function floorLaidOver(
       else if (pieces[0] !== outline) shared.set(cell, by);
     }
   }
+  const trimmed = trimmedToWalls(cells, walls, grid);
+  for (const cell of trimmed.keys()) if (!shared.has(cell)) shared.set(cell, []);
   const mask = new Uint8Array(grid.cols * grid.rows);
   for (const cell of cells) if (!shared.has(cell)) mask[cell] = 1;
   const isHex = isHexGrid(grid.type);
@@ -269,7 +292,8 @@ export function floorLaidOver(
   });
   const cut = [...shared].flatMap(([cell, near]) => {
     const box = { ...cellColRow(grid, cell), width: 1, height: 1 };
-    const pieces = leftOf(outlineOfCell(grid, cell, insetOf(box)), near);
+    const outlines = trimmed.get(cell) ?? [outlineOfCell(grid, cell, insetOf(box))];
+    const pieces = outlines.flatMap((outline) => leftOf(outline, near));
     return pieces.map((piece, part): Slab => ({ ...box, inset: NO_INSET, beside: pieceBeside(piece, part) }));
   });
   const floor = new Set(cells);
@@ -318,6 +342,24 @@ function pieceBeside(piece: readonly MapSpot[], part: number): PieceBeside {
   return { part, x, y, width: Math.max(...xs) - x, depth: Math.max(...ys) - y, cut };
 }
 
+/** What is laid of the cells of hexes with outer walls on them: what lies within those, for the floor not to stand out past them. */
+function trimmedToWalls(
+  floor: ReadonlySet<number>,
+  walls: readonly SceneThing[],
+  grid: CellGrid
+): Map<number, readonly (readonly MapSpot[])[]> {
+  const trimmed = new Map<number, readonly (readonly MapSpot[])[]>();
+  if (!isHexGrid(grid.type)) return trimmed;
+  const built = builtOn(walls, grid);
+  for (const cell of floor) {
+    if (!built.has(cell)) continue;
+    const looks = cellsLookedTo(cell, built, grid);
+    const within = [...looks.keys()].filter((corner) => looks[corner] === WITHIN_WALLS || floor.has(looks[corner]));
+    if (within.length > 0 && within.length < looks.length) trimmed.set(cell, outlinesOfCorners(cell, within, grid));
+  }
+  return trimmed;
+}
+
 /** Tells how far in from the sides of a box of cells the floor laid in it ends, where walls run along them. */
 function insetsAlong(
   floor: ReadonlySet<number>,
@@ -328,9 +370,11 @@ function insetsAlong(
   const built = builtOn(walls, grid);
   const insetAlong = (cells: readonly number[], beyond: readonly number[]): number => {
     if (beyond.some((cell) => cell >= 0 && floor.has(cell))) return 0;
-    const along = cells.map((cell) => built.get(cell)?.thing);
-    if (!along.every((thing) => thing !== undefined)) return 0;
-    return along.every((thing) => isJoinedWall(thing)) ? KIT_WALL_INSET : SOLID_WALL_INSET;
+    const along = cells.map((cell) => built.get(cell));
+    if (!along.every((one) => one !== undefined)) return 0;
+    // A door is as thick as the walls it hangs in, whichever those are.
+    const hung = along.filter(({ kind }) => kind === 'wall');
+    return hung.every(({ thing }) => isJoinedWall(thing)) ? KIT_WALL_INSET : SOLID_WALL_INSET;
   };
   return ({ col, row, width, height }) => {
     const down = (at: number) => Array.from({ length: height }, (_, k) => cellIndexOf(grid, at, row + k));
@@ -429,11 +473,10 @@ export function storeysLaid(whole: MapScene, ground: GroundSurface, before: read
 /** The least a wall of a storey begun over another stands, in cells. */
 const LEAST_WALL = 0.5;
 
-/** What a storey is begun with: the walls of it, not named yet, the cells its floor is laid in, and which of those lie under its walls. */
+/** What a storey is begun with: the walls of it, not named yet, the cells its floor is laid in. */
 export interface StoreyBegun {
   readonly walls: readonly Omit<SceneThing, 'id'>[];
   readonly floor: ReadonlySet<number>;
-  readonly sill: ReadonlySet<number>;
 }
 
 /**
@@ -456,14 +499,15 @@ export function begunOver(storey: MapScene): StoreyBegun {
   const beside = [...built.keys()].filter((cell) => aroundCell(grid, cell).some((one) => indoors.has(one)));
   const house = [...beside, ...cornersPast(new Set(beside), built, grid)];
   const outer = house.filter(isOuter);
-  const raised = raisedCellsOf(storey.layers, grid);
-  const highest = Math.max(0, ...raised.values());
+  const footings = footingsOf(storey, grid);
+  const highest = Math.max(0, ...raisedCellsOf(storey.layers, grid).values());
   const lookAt = (cell: number): ThingLook | null => {
     const at = [cell, ...aroundCell(grid, cell)].find((one) => built.get(one)?.kind === 'wall');
     if (at === undefined) return null;
     const look = wallDressed(built.get(at)!.thing.look, '');
-    const reachesDown = highest - (raised.get(at) ?? 0);
-    return reachesDown > 0 ? { ...look, height: Math.max(LEAST_WALL, look.height - reachesDown) } : look;
+    const { lift, look: worn } = built.get(at)!.thing;
+    const over = (footings.get(at)?.lowest ?? 0) + lift + worn.height - highest;
+    return over === worn.height ? look : { ...look, height: Math.max(LEAST_WALL, over) };
   };
   const byLook = new Map<string, { look: ThingLook; mask: Uint8Array }>();
   for (const cell of outer) {
@@ -482,6 +526,5 @@ export function begunOver(storey: MapScene): StoreyBegun {
       return { ...middle, width: w, depth: h, turn: 0, lift: 0, look };
     })
   );
-  const isHouse = indoors.size > 0;
-  return { walls, floor: new Set(isHouse ? [...indoors, ...house] : []), sill: new Set(isHouse ? house : []) };
+  return { walls, floor: indoors.size > 0 ? new Set([...indoors, ...house]) : new Set() };
 }

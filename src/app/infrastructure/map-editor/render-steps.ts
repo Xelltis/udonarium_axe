@@ -1,5 +1,6 @@
 import { isRaised } from '@axe/domain/map-editor/raised-floor';
 import type { CellLayer, ReliefLayer } from '@axe/domain/map-editor/scene';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { type StepMark, stepMarksOf } from '@axe/domain/map-editor/step-marks';
 import type { GridType } from '@axe/domain/tabletop/grid-type';
@@ -34,6 +35,8 @@ export interface StepsBoard {
   readonly rows: number;
   readonly cellPx: number;
   readonly gridType: GridType;
+  /** What is set down on it: a floor on posts ends at the walls built there. */
+  readonly things?: readonly SceneThing[];
 }
 
 interface Drawn {
@@ -47,9 +50,9 @@ interface Drawn {
 /** What the levelled ground of a layer came to last, for a map drawn again and again to be laid out once. */
 const drawnBefore = new WeakMap<ReliefLayer | CellLayer, Drawn>();
 
-function drawnOf(layer: ReliefLayer | CellLayer, { cols, rows, cellPx, gridType }: StepsBoard): Drawn {
+function drawnOf(layer: ReliefLayer | CellLayer, { cols, rows, cellPx, gridType, things }: StepsBoard): Drawn {
   const key = [cols, rows, cellPx, gridType].join();
-  const ground = sceneGroundOf({ layers: [layer], cols, rows, cellPx, gridType });
+  const ground = sceneGroundOf({ layers: [layer], things, cols, rows, cellPx, gridType });
   const before = drawnBefore.get(layer);
   if (before?.key === key && before.ground === ground) return before;
   const { hexes, box } = boardShapeOf(cols, rows, cellPx, gridType);

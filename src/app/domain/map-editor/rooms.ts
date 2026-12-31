@@ -9,6 +9,7 @@ import {
   cellIndexAt,
   cellIndexOf,
   type CellPoint,
+  cellPolygonOf,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 
@@ -84,6 +85,34 @@ export function besideCell(grid: CellGrid, cell: number): number[] {
   const { col, row } = cellColRow(grid, cell);
   const steps = isHexGrid(grid.type) ? hexSideStepsAt(isFlatTopGrid(grid.type), col, row) : ORTHOGONAL_STEPS;
   return steps.map(([dx, dy]) => cellIndexOf(grid, col + dx, row + dy));
+}
+
+/**
+ * The cells beside a cell, in the order of its sides, clockwise from the one after the first corner of its outline; less
+ * than nought for one off the board.
+ */
+export function cellsBySide(grid: CellGrid, cell: number): number[] {
+  const beside = besideCell(grid, cell);
+  if (!isHexGrid(grid.type)) return beside;
+  const outline = cellPolygonOf(grid, cell);
+  const middle = cellCenterOf(grid, cell);
+  const { col, row } = cellColRow(grid, cell);
+  const steps = hexSideStepsAt(isFlatTopGrid(grid.type), col, row);
+  const wayTo = (x: number, y: number) => Math.atan2(y - middle.y, x - middle.x);
+  // Every other column or row lies half a cell on, told as the cells of a board that goes on past its edge.
+  const far = { ...grid, cols: grid.cols + 4, rows: grid.rows + 4 };
+  const lift = { col: col + 2, row: row + 2 };
+  const from = cellCenterOf(far, cellIndexOf(far, lift.col, lift.row));
+  const ways = steps.map(([dx, dy]) => {
+    const { x, y } = cellCenterOf(far, cellIndexOf(far, lift.col + dx, lift.row + dy));
+    return Math.atan2(y - from.y, x - from.x);
+  });
+  return outline.map((corner, at) => {
+    const next = outline[(at + 1) % outline.length];
+    const way = wayTo((corner.x + next.x) / 2, (corner.y + next.y) / 2);
+    const off = ways.map((one) => Math.abs(Math.atan2(Math.sin(one - way), Math.cos(one - way))));
+    return beside[off.indexOf(Math.min(...off))];
+  });
 }
 
 /** The cells round a cell, those at its corners among them on squares. */

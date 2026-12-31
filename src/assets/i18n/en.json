@@ -4471,7 +4471,8 @@
           "vaultingBox": "Vaulting box",
           "ballCart": "Ball cart",
           "grandPiano": "Grand piano",
-          "handWash": "Hand-washing sinks"
+          "handWash": "Hand-washing sinks",
+          "panel": "Fusuma partition"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -7635,7 +7636,8 @@
         "model_plaster_wall": "Plaster wall",
         "model_shoji_wall": "Shoji wall",
         "model_school_wall": "Classroom wall",
-        "model_prop_stepStone": "Stepping-up stone"
+        "model_prop_stepStone": "Stepping-up stone",
+        "model_prop_tileEaves": "Tiled eaves"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -7938,7 +7940,8 @@
         "kind_science": "Science room",
         "kind_music": "Music room",
         "kind_doorway": "Entrance hall",
-        "kind_gymStore": "Gym storeroom"
+        "kind_gymStore": "Gym storeroom",
+        "opening_panel": "Fusuma"
       },
       "soft": {
         "title": "How to paint",

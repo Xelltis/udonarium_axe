@@ -4471,7 +4471,8 @@
           "vaultingBox": "뜀틀",
           "ballCart": "공 바구니",
           "grandPiano": "그랜드 피아노",
-          "handWash": "수돗가"
+          "handWash": "수돗가",
+          "panel": "맹장지 칸막이"
         },
         "summary": {
           "title": "던전 개요",
@@ -7635,7 +7636,8 @@
         "model_plaster_wall": "회벽",
         "model_shoji_wall": "장지문 벽",
         "model_school_wall": "교실 벽",
-        "model_prop_stepStone": "섬돌"
+        "model_prop_stepStone": "섬돌",
+        "model_prop_tileEaves": "기와 처마"
       },
       "shelf": {
         "search": "소재 찾기",
@@ -7938,7 +7940,8 @@
         "kind_science": "과학실",
         "kind_music": "음악실",
         "kind_doorway": "현관",
-        "kind_gymStore": "체육 창고"
+        "kind_gymStore": "체육 창고",
+        "opening_panel": "맹장지"
       },
       "soft": {
         "title": "칠하는 방법",

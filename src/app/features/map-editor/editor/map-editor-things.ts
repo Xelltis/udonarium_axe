@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { cellUnder, doorRehung } from '@axe/domain/map-editor/doors';
 import { doorCarried, doorHungIn, hungIn } from '@axe/domain/map-editor/room-making';
+import { restoodAfter } from '@axe/domain/map-editor/room-rise';
 import { builtKindOf, builtOn } from '@axe/domain/map-editor/rooms';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
@@ -271,8 +272,9 @@ export class MapEditorThings {
   /** Hangs the door held in the wall on a cell, which is cut open for it, and picks it. */
   private hang(door: ThingInHand, cell: number): boolean {
     const before = new Set(this.all());
-    const things = doorHungIn(this.all(), cell, door, { grid: this.grid(), newId });
-    if (!things) return false;
+    const cut = doorHungIn(this.all(), cell, door, { grid: this.grid(), newId });
+    if (!cut) return false;
+    const things = this.restood(this.all(), cut);
     const made = things.filter((thing) => !before.has(thing));
     for (const { id } of made) this.ofWalls.add(id);
     this.commit(things);
@@ -490,7 +492,12 @@ export class MapEditorThings {
     const isOverWall = !free && isNarrow && cell >= 0 && builtOn(before, grid).has(cell);
     const standing = { ...door, ...this.standOf(door, to, free) };
     const things = doorCarried(before, door, { cell: isOverWall ? cell : null, free: standing }, { grid, newId });
-    if (things) this.showAll(things);
+    if (things) this.showAll(this.restood(before, things));
+  }
+
+  /** The things of the map with its walls and its doors standing on their feet, now that a door hangs in another of them than before. */
+  private restood(before: readonly SceneThing[], after: readonly SceneThing[]): SceneThing[] {
+    return restoodAfter(this.state.current, before, after, { grid: this.grid(), newId });
   }
 
   /** Turns the one thing picked to face a point, by whole steps unless the hand is free, until {@link letGo}. */

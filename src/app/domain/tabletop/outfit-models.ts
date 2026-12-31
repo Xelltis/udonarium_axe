@@ -148,6 +148,7 @@ export const OUTFIT_MODELS: readonly OutfitRow[] = [
   ['prop_courtLines', 3, 3, 0.03, 3, false, false],
   ['prop_hopscotch', 1, 3, 0.03, 3, false, false],
   ['prop_stepStone', 1.22, 0.54, 0.292, 1.22, false, false],
+  ['prop_tileEaves', 1, 0.928, 0.64, 1, false, false],
 ];
 
 const OUTFIT_IDS: ReadonlySet<string> = new Set(OUTFIT_MODELS.map(([id]) => id));

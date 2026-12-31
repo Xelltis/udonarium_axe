@@ -92,10 +92,7 @@ export class MapBoardPictures {
   /** Draws what the cells of a storey do, how its ground lies and its grid, over whatever is on the canvas. */
   drawWorkings(ctx: CanvasRenderingContext2D, scene: MapScene): void {
     // Of a floor laid on posts, only how it stands over the ground is told here: what it is laid with is of the floor.
-    const over = scene.layers.flatMap((layer) => {
-      if (!isOfFloor(layer)) return [layer];
-      return isRaised(layer) ? [{ ...layer, cells: {}, strokes: undefined, after: undefined }] : [];
-    });
+    const over = scene.layers.filter((layer) => !isOfFloor(layer) || isRaised(layer));
     const { cols, rows, cellPx, gridType, gridVisible, gridColor } = scene;
     const told = over.map((layer) =>
       layer.kind === 'function' ? functionTold(layer) : [layer.visible, layer.opacity]
@@ -104,7 +101,7 @@ export class MapBoardPictures {
     const by = [cols, rows, cellPx, gridType, gridVisible, gridColor, ground, JSON.stringify(told), this.images.tick()];
     this.workings.draw(ctx, by, (on) => {
       const drawn = { ...scene, background: 'transparent', layers: over };
-      renderScene(on, drawn, this.images.helpersFor(on), { drawFunctionLayers: true, over: true });
+      renderScene(on, drawn, this.images.helpersFor(on), { drawFunctionLayers: true, drawFloors: false, over: true });
     });
   }
 

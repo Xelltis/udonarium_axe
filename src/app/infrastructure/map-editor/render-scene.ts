@@ -1,5 +1,6 @@
 import { clamp01 } from '@axe/core/util/clamp';
 import { catmullRomSegments } from '@axe/domain/map-editor/curve-geometry';
+import { floorsToWalls } from '@axe/domain/map-editor/floors-to-walls';
 import { functionInkOf } from '@axe/domain/map-editor/function-layer';
 import { cellCenter, cellOriginOffset, pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { objectPlacementsOf } from '@axe/domain/map-editor/object-placements';
@@ -23,7 +24,8 @@ import {
   StrokeStyle,
   TextItem,
 } from '@axe/domain/map-editor/scene';
-import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { outlinesOfCorners } from '@axe/domain/map-editor/wall-sides';
+import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import {
   GROUND_CHUNK_SAMPLES,
@@ -62,6 +64,8 @@ export interface RenderOptions {
    * alone rather than with the workings hatched across it.
    */
   drawFunctionLayers?: boolean;
+  /** Whether what cells are laid with is drawn, as it is unless told not to be: a floor drawn already has only its height over the ground told over it. */
+  drawFloors?: boolean;
   /** The part of the map to draw afresh, whatever is drawn elsewhere being left as it is; all of it where none is told. */
   within?: MapBox;
   /** Whether it is drawn over what is on the canvas already, rather than in place of it. */
@@ -524,25 +528,36 @@ function drawReliefPaint(
 function drawCells(
   ctx: CanvasRenderingContext2D,
   keys: readonly string[],
-  { cells }: CellLayer,
+  { cells, split = {} }: CellLayer,
   scene: MapScene,
   helpers: RenderHelpers,
   within?: MapBox
 ): boolean {
   const isIn = cellsWithin(scene, within);
-  const byFill = new Map<string, { readonly fill: FillStyle | undefined; readonly at: number[][] }>();
+  const byFill = new Map<
+    string,
+    { readonly fill: FillStyle | undefined; readonly at: number[][]; readonly sides: SplitAt[] }
+  >();
+  const heldOf = (fill: FillStyle | undefined) => {
+    const told = fill ? fillTold(fill) : '';
+    const held = byFill.get(told) ?? { fill, at: [], sides: [] };
+    byFill.set(told, held);
+    return held;
+  };
   for (const key of keys) {
     const fill = cells[key];
     const { col, row } = parseCellKey(key);
     if (!isIn(col, row)) continue;
-    const told = fill ? fillTold(fill) : '';
-    const held = byFill.get(told) ?? { fill, at: [] };
-    byFill.set(told, held);
-    (held.at[row] ??= []).push(col);
+    if (split[key]) {
+      for (const { corners, fill: under } of split[key]) if (under) heldOf(under).sides.push({ col, row, corners });
+      continue;
+    }
+    (heldOf(fill).at[row] ??= []).push(col);
   }
   const geometry = cellGeometryOf(scene);
   let isWhole = true;
-  for (const { fill, at } of byFill.values()) {
+  const grid = cellGridOf(scene.cols, scene.rows, scene.cellPx, scene.gridType);
+  for (const { fill, at, sides } of byFill.values()) {
     const resolved = fill ? resolveFill(fill, helpers, scene.cellPx) : '#000';
     isWhole &&= resolved !== null;
     if (!resolved) continue;
@@ -550,10 +565,39 @@ function drawCells(
     ctx.fillStyle = resolved;
     ctx.beginPath();
     at.forEach((cols, row) => traceRow(ctx, scene, cols, row, geometry));
+    for (const side of sides) traceSide(ctx, scene, side, grid);
     ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
   return isWhole;
+}
+
+/** One side of a cell of wall, by the corners of the cell it is of. */
+interface SplitAt {
+  readonly col: number;
+  readonly row: number;
+  readonly corners: readonly number[];
+}
+
+/** Adds the outline of one side of a cell of wall to the path being traced. */
+function traceSide(
+  ctx: CanvasRenderingContext2D,
+  scene: MapScene,
+  { col, row, corners }: SplitAt,
+  grid: CellGrid
+): void {
+  const cell = cellIndexOf(grid, col, row);
+  if (cell < 0) return;
+  // The picture of a map of hexes begins half a cell off the corner of the table.
+  const { x: dx, y: dy } = cellOriginOffset(scene.gridType, scene.cellPx);
+  for (const outline of outlinesOfCorners(cell, corners, grid)) {
+    outline.forEach(({ x, y }, at) => {
+      const [px, py] = [x * scene.cellPx + dx, y * scene.cellPx + dy];
+      if (at === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+  }
 }
 
 /** Tells whether any of a cell lies in a part of the map. */
@@ -566,6 +610,11 @@ function cellsWithin(scene: MapScene, within: MapBox | undefined): (col: number,
     // No corner of a cell of either kind lies further from its middle than this.
     return x + cellPx > within.x && x - cellPx < right && y + cellPx > within.y && y - cellPx < bottom;
   };
+}
+
+/** The cells anything of a layer is laid in, those with walls on them that hold a floor on one side alone among them. */
+function keysOf({ cells, split }: CellLayer): string[] {
+  return split ? [...new Set([...Object.keys(cells), ...Object.keys(split)])] : Object.keys(cells);
 }
 
 function fillTold(fill: FillStyle): string {
@@ -603,7 +652,7 @@ function drawStrokedCells(
   within?: MapBox
 ): void {
   const after = layer.after ?? {};
-  const byOrder = new Map<number, string[]>([[0, Object.keys(layer.cells).filter((key) => !after[key])]]);
+  const byOrder = new Map<number, string[]>([[0, keysOf(layer).filter((key) => !after[key])]]);
   for (const [key, order] of Object.entries(after)) {
     const held = byOrder.get(order);
     if (held) held.push(key);
@@ -717,11 +766,12 @@ function contourIn(corners: readonly number[], height: number): readonly [number
  */
 export function renderScene(
   ctx: CanvasRenderingContext2D,
-  scene: MapScene,
+  map: MapScene,
   helpers: RenderHelpers,
   options?: RenderOptions
 ): void {
   if (!ctx) return;
+  const scene = floorsToWalls(map);
   const width = sceneWidthPx(scene);
   const height = sceneHeightPx(scene);
   const within = options?.within;
@@ -743,8 +793,9 @@ export function renderScene(
     ctx.globalAlpha = layer.opacity;
     switch (layer.kind) {
       case 'cell': {
+        if (options?.drawFloors === false) break;
         if (layer.strokes?.length) drawStrokedCells(ctx, layer, scene, helpers, within);
-        else drawCells(ctx, Object.keys(layer.cells), layer, scene, helpers, within);
+        else drawCells(ctx, keysOf(layer), layer, scene, helpers, within);
         break;
       }
       case 'shape':

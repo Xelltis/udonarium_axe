@@ -5,6 +5,7 @@ import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { type ModelEffectNodes, modelShownOf } from '@axe/infrastructure/table-3d/model-effect-nodes';
 import { type MadeMaterial, madeMaterialOf } from '@axe/infrastructure/table-3d/model-materials';
 import { type ModelPart, modelPartsOf, standingBoxOf } from '@axe/infrastructure/table-3d/model-placement';
+import { postsOf, type WallKit } from '@axe/infrastructure/table-3d/wall-placement';
 import { disposeObject } from '@axe/infrastructure/three-kit/dispose';
 import { meshesOf } from '@axe/infrastructure/three-kit/model-faces';
 import type { VrmRig } from '@axe/infrastructure/three-kit/vrm-rig';
@@ -72,6 +73,8 @@ export interface LoadedModel {
   readonly bays?: number;
   /** How tall a joined wall's kit was made, in cells, for one with parts that hold to its foot or its top (see `KitPart.holds`). */
   readonly tall?: number;
+  /** How far apart a joined wall's posts stand in a run of wall of a look, for one that has them so (see `WallKit.posts`). */
+  readonly posts?: WallKit['posts'];
   /** How long its door takes to open or to shut, in milliseconds, where its scene says, as `{ "opensMs": 900 }` in its extras. */
   readonly opensMs?: number;
   /** Its meshes, each where it stands within the model measured from the model's foot. */
@@ -202,6 +205,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
     height?: unknown;
     bays?: unknown;
     tall?: unknown;
+    posts?: unknown;
     round?: unknown;
     opensMs?: unknown;
   };
@@ -212,6 +216,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
   const joined = fit === 'joined';
   const { parts, spouts } = modelPartsOf(gltf.scene, fromFoot, fit);
   const stretch = fit === 'stretch';
+  const posts = joined ? postsOf(extras.posts) : undefined;
   return {
     gltf,
     size,
@@ -227,6 +232,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
     joined,
     ...(joined && Number.isInteger(extras.bays) ? { bays: extras.bays as number } : {}),
     ...(joined && typeof extras.tall === 'number' && extras.tall > 0 ? { tall: extras.tall } : {}),
+    ...(posts ? { posts } : {}),
     ...(Number.isFinite(extras.opensMs) ? { opensMs: extras.opensMs as number } : {}),
     ...(spouts.length ? { spouts } : {}),
   };

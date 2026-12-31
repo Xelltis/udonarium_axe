@@ -1,5 +1,5 @@
 import type { CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
-import type { WallGap, WallLook } from '@axe/domain/tabletop/wall-look';
+import { type WallGap, type WallLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
 import { hidesWhatIsBehind, LOW_WALL_CELLS } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import type { WallArm, WallJoinCell } from '@axe/domain/tabletop/world/wall-joins';
@@ -40,6 +40,11 @@ export interface WallKit {
   readonly bays?: number;
   /** How tall it was made, in cells, for a kit with parts that hold to the foot or to the top of its walls. */
   readonly tall?: number;
+  /**
+   * How many cells apart its posts stand in a straight run of wall of a look, for looks that slide past where a post
+   * would be: the hubs between are left out there. In every cell for any other.
+   */
+  readonly posts?: Readonly<Partial<Record<WallLook, number>>>;
   readonly parts?: readonly {
     readonly within: Matrix4;
     readonly kit?: KitPart;
@@ -50,12 +55,12 @@ export interface WallKit {
 /**
  * Which part of a joined wall's kit a mesh is, as its node, or the nearest one it hangs from that says,
  * says in its extras: `{ "part": "hub" }`, or `{ "look": "grate" }` with the cells an arch is made over
- * as `cells` and the stretches a picture is for as `of`, and `holds` for how it stands in a wall of another height.
+ * as `cells` and the stretches a picture is for as `of`, and `holds` in either for how it stands in a wall of another height.
  */
 export function kitPartOf(object: Object3D): KitPart {
   for (let node: Object3D | null = object; node; node = node.parent) {
     const said = node.userData as { part?: unknown; look?: unknown; cells?: unknown; of?: unknown; holds?: unknown };
-    if (said.part === 'hub') return { hub: true };
+    if (said.part === 'hub') return { hub: true, ...(holdsOf(said.holds) ? { holds: holdsOf(said.holds) } : {}) };
     if (typeof said.look !== 'string') continue;
     return {
       look: said.look as KitPart['look'],
@@ -65,6 +70,13 @@ export function kitPartOf(object: Object3D): KitPart {
     };
   }
   return {};
+}
+
+/** How far apart a kit says its posts stand, in the extras of its scene as `{ "posts": { "panel": 2 } }`; nothing for one that does not. */
+export function postsOf(said: unknown): WallKit['posts'] {
+  if (typeof said !== 'object' || said === null) return undefined;
+  const told = Object.entries(said).filter(([look, apart]) => wallLookOf(look) && Number.isInteger(apart) && apart > 1);
+  return told.length > 0 ? (Object.fromEntries(told) as WallKit['posts']) : undefined;
 }
 
 /** How a part says it holds to the height of its wall, or nothing for one that is stretched with it. */
@@ -133,7 +145,8 @@ export function joinedPlacementsOf(model: TableWorldModel, kit: WallKit): Matrix
 /**
  * Where a joined wall stands on every cell of a block: its hub in the middle of each cell, and its arm
  * from there out to each side the cell reaches out to, as far as that side and turned to it, all
- * brought to the block's height, stretched to it or holding to its foot or its top. A block that reaches out to nothing runs along its longer side, as
+ * brought to the block's height, stretched to it or holding to its foot or its top, or to that of the wall beside it
+ * for an arm that stands as that one does. A block that reaches out to nothing runs along its longer side, as
  * a tile does, from one end of each cell to the other.
  *
  * A kit with looks draws each stretch of wall as the look it wears, and stone standing alone as a part of
@@ -156,10 +169,11 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
   const loweredBy = (tall: Matrix4, by: number) => new Matrix4().makeTranslation(0, -by, 0).multiply(tall);
   return (kit.parts ?? []).map(({ within, kit: part }) => {
     const stands: WallStand[] = [];
-    for (const { x, y, arms, look } of cells) {
+    for (const { x, y, arms, look, along } of cells) {
       const middle = new Matrix4().makeTranslation(x, base, y);
       const alone = look !== undefined && hasLook(kit, look);
       if (alone ? part?.look === look : part?.hub) {
+        if (!alone && !hasPost(kit, arms, along)) continue;
         const tall = middle
           .multiply(uprightOf(kit, part, height, cell))
           .multiply(new Matrix4().makeScale(cell, 1, cell))
@@ -175,10 +189,10 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
         const onlyLow = spanned && arm.gap === 'arch';
         if ((spanned && !(onlyLow && sunk > 0)) || !wears(kit, part, arm, x, y)) continue;
         const turn = arm.deg * RADIANS;
-        const tall = middle
-          .clone()
+        const foot = arm.stands ? new Matrix4().makeTranslation(x, arm.stands.basePx, y) : middle.clone();
+        const tall = foot
           .multiply(new Matrix4().makeRotationY(-turn))
-          .multiply(uprightOf(kit, part, height, cell))
+          .multiply(uprightOf(kit, part, arm.stands?.heightPx ?? height, cell))
           .multiply(new Matrix4().makeScale(arm.lengthPx * 2, 1, cell))
           .multiply(within);
         stands.push({
@@ -191,6 +205,12 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
     }
     return stands;
   });
+}
+
+/** Whether a post stands in the middle of a cell: in all but those a run of wall slides on through between two of its posts. */
+function hasPost(kit: WallKit, arms: readonly WallArm[], along: number | undefined): boolean {
+  const apart = arms[0]?.look && kit.posts?.[arms[0].look];
+  return !apart || along === undefined || along % apart === 0;
 }
 
 /** The middle of the cell a cell reaches out to with an arm, in table pixels. */

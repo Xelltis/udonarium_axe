@@ -1,3 +1,4 @@
+import { floorsToWalls } from '@axe/domain/map-editor/floors-to-walls';
 import type { MapScene } from '@axe/domain/map-editor/scene';
 import { thingsWaiting } from '@axe/domain/map-editor/scene-things';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
@@ -19,7 +20,8 @@ export interface SceneOnTable {
 export const NOTHING_ON_TABLE: SceneOnTable = { floor: '', painted: {} };
 
 /** All of a map that its floor is painted from, told in full, to tell whether it was changed. */
-export function floorOf({ cols, rows, cellPx, gridType, background, layers }: MapScene): string {
+export function floorOf(scene: MapScene): string {
+  const { cols, rows, cellPx, gridType, background, layers } = floorsToWalls(scene);
   const painted = layers.filter(({ kind }) => kind !== 'function' && kind !== 'relief');
   return JSON.stringify([cols, rows, cellPx, gridType, background, painted]);
 }

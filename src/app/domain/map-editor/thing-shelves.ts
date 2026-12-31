@@ -73,7 +73,7 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ],
   [
     'wafu',
-    /^prop_(tansu|zataku|byobu|tokonoma|futon|irori|kamado|torii|stepStone|offertoryBox|waterBasin|bambooFence|taiko|foodStall)$/,
+    /^prop_(tansu|zataku|byobu|tokonoma|futon|irori|kamado|torii|stepStone|tileEaves|offertoryBox|waterBasin|bambooFence|taiko|foodStall)$/,
   ],
   [
     'school',

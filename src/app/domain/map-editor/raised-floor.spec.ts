@@ -2,13 +2,20 @@ import { levelledTo, treadsOfCells } from '@axe/domain/map-editor/ground-shapes'
 import { raisedCellsOf, withRaisedFloors } from '@axe/domain/map-editor/raised-floor';
 import { groundChangeOf, reliefLayerOf, sceneReliefChunks, sceneSpeaksForRelief } from '@axe/domain/map-editor/relief';
 import { layRoomFloor, liftRoomFloor, moveRoomFloor, roomFloorOf } from '@axe/domain/map-editor/room-floor';
+import { roomBuilt } from '@axe/domain/map-editor/room-making';
+import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
+import { besideCell, builtOn, cellsOfBox } from '@axe/domain/map-editor/rooms';
 import { cellKey, createScene, type MapScene } from '@axe/domain/map-editor/scene';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
 import { gridOfScene } from '@axe/domain/map-editor/storeys';
+import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND } from '@axe/domain/tabletop/ground/ground-surface';
+import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
+import { steppedGroundPlan } from '@axe/domain/tabletop/world/stepped-ground-mesh';
+import { roomBuilder } from '@axe/testing/room-builder';
 
 const FILL = { type: 'texture', textureId: 'tatami', scale: 1, rotation: 0 } as const;
 
@@ -64,6 +71,35 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       liftRoomFloor(scene, floor.map(to), grid);
       expect(raisedCellsOf(scene.layers, grid).size).toBe(0);
       expect(sceneReliefChunks(scene)).toEqual([]);
+    });
+
+    it('end on the very lines of the walls round them, whichever way those run, with nothing of them standing out past one', () => {
+      const scene = sceneWith();
+      const builder = roomBuilder(gridType, 14, 12);
+      const { grid } = builder;
+      const box = { col: 2, row: 2, width: 8, height: 8 };
+      scene.things = roomBuilt([], box, roomStyleOf('mattedHouse'), 2, builder);
+      const { inside } = cellsOfBox(box, grid);
+      lay(scene, [...inside], 0.5);
+      const built = builtOn(scene.things, grid);
+      const lines = [...built.keys()].flatMap((cell) => {
+        const from = cellCenterOf(grid, cell);
+        return besideCell(grid, cell).flatMap((near) =>
+          built.has(near) ? [{ from, to: cellCenterOf(grid, near) }] : []
+        );
+      });
+      const offLines = ({ x, y }: MapSpot) =>
+        Math.min(
+          ...lines.map(({ from, to }) => {
+            const [dx, dy] = [to.x - from.x, to.y - from.y];
+            const along = Math.min(1, Math.max(0, ((x - from.x) * dx + (y - from.y) * dy) / (dx * dx + dy * dy)));
+            return Math.hypot(from.x + dx * along - x, from.y + dy * along - y);
+          })
+        );
+      const { hexes, box: board } = boardShapeOf(14, 12, 50, gridType);
+      const { edges } = steppedGroundPlan(hexes, board, sceneGroundOf(scene), 50);
+      expect(edges.length).toBeGreaterThan(20);
+      expect(Math.max(...edges.flatMap(({ from, to }) => [offLines(from), offLines(to)]))).toBeLessThan(1);
     });
 
     it('have the table lie flat again once the map no longer holds them', () => {

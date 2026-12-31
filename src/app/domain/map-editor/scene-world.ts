@@ -4,6 +4,7 @@ import { sceneReliefChunks } from '@axe/domain/map-editor/relief';
 import type { MapScene } from '@axe/domain/map-editor/scene';
 import { blockOfThing, type SceneThing } from '@axe/domain/map-editor/scene-things';
 import { planFunctionPaint } from '@axe/domain/map-editor/table-apply';
+import { floorsUnderWalls } from '@axe/domain/map-editor/wall-floors';
 import { type DrawnBlock, drawnBlockOf } from '@axe/domain/tabletop/drawn-block';
 import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { groundLiftOfBlock, type GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
@@ -13,6 +14,7 @@ import { blockFacesOf, isFlatBlock } from '@axe/domain/tabletop/world/block-face
 import {
   blockModelOf,
   blockModelsOf,
+  blockSpanOf,
   gapLookOf,
   joinableBlocksOf,
   type ModelledBlock,
@@ -20,7 +22,7 @@ import {
 } from '@axe/domain/tabletop/world/block-models';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { boardOfSize, EMPTY_TABLE_WORLD, type TableWorld } from '@axe/domain/tabletop/world/table-world';
-import { type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
+import { joinsStanding, type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
 
 /** Where what a map is drawn with is read from; empty for what is not to hand yet. */
 export interface SceneWorldSources {
@@ -79,11 +81,25 @@ export function sceneGroundOf(scene: GroundedScene): GroundSurface {
     id,
     ...[chunks, paint, treads].flatMap((held) => ['', ...Object.entries(held).flat()]),
   ]);
-  if (raised.length > 0) shapedBy.push([scene.cols, scene.rows, scene.gridType, ...raised].join());
+  if (raised.length > 0) {
+    const grid = cellGridOf(scene.cols, scene.rows, scene.cellPx, scene.gridType);
+    const under = [...floorsUnderWalls(scene, grid)].map(([cell, floors]) => [
+      cell,
+      floors.map(({ corners, rise }) => [corners, rise]),
+    ]);
+    shapedBy.push([scene.cols, scene.rows, scene.gridType, ...raised, JSON.stringify(under)].join());
+  }
   const before = groundsRead.find((one) => sameList(one.shapedBy, shapedBy));
   const read = before ?? { shapedBy, ground: groundSurfaceOf(sceneReliefChunks(scene)) };
   groundsRead = [read, ...groundsRead.filter((one) => one !== before)].slice(0, MOST_READ);
   return read.ground;
+}
+
+/** How far the floors on posts under a thing raise it over the ground as that lies without them, in cells: at the lowest under its own outline. */
+export function raisedUnder(scene: GroundedScene, thing: SceneThing): number {
+  if (!scene.layers.some(isRaised)) return 0;
+  const layers = scene.layers.map((layer) => (isRaised(layer) ? { ...layer, raised: undefined } : layer));
+  return groundLiftOfThing(thing, sceneGroundOf(scene)) - groundLiftOfThing(thing, sceneGroundOf({ ...scene, layers }));
 }
 
 /** The grounds read last, each by all it was read from, for one that was not touched to be the very same again. */
@@ -180,14 +196,23 @@ function modelsDrawn(
   isJoined: (url: string) => boolean
 ): readonly TableWorldModel[] {
   const joins = joinsAmong(walls, grid);
+  const liftOf = (block: DrawnBlock) => liftKept(ground, block, () => groundLiftOfBlock(ground, grid.sizePx, block));
+  const byOwner = new Map(walls.map((wall) => [wall.identifier, wall]));
+  const spanOf = (owner: string) => {
+    const wall = byOwner.get(owner);
+    return wall && blockSpanOf(wall, grid.sizePx, liftOf(wall));
+  };
   const models = modelled.map((one) => {
     const { terrain, url } = one;
-    const lift = liftKept(ground, terrain, () => groundLiftOfBlock(ground, grid.sizePx, terrain));
-    const by = [url, grid.sizePx, lift, joins.get(terrain.identifier), isJoined(url)];
+    const reaching = joins.get(terrain.identifier);
+    const joined = reaching && joinsStanding(terrain.identifier, reaching, spanOf);
+    // Those that stand as the wall beside them does are told by how that one stands besides.
+    const stood = joined === reaching ? '' : JSON.stringify(joined);
+    const by = [url, grid.sizePx, liftOf(terrain), reaching, stood, isJoined(url)];
     const before = modelsBefore.get(terrain);
     if (before && sameList(before.by, by)) return before.model;
     const gap = wallGapOf(one, isJoined(url));
-    const placed = blockModelOf(one, grid.sizePx, ground, joins.get(terrain.identifier), BLOCK_KIND);
+    const placed = blockModelOf(one, grid.sizePx, ground, joined, BLOCK_KIND);
     const model = gap ? { ...placed, gap } : placed;
     modelsBefore.set(terrain, { by, model });
     return model;

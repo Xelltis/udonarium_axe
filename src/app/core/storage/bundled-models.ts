@@ -126,10 +126,10 @@ crop_vegetable 210e16416ce5c127
 crop_wheat 5f8c42f157cafd09
 door_bulkhead c3f7f44caf33c26d
 door_classroom e939581d7cbbd110
-door_fusuma 3f9953bd121ac360
+door_fusuma cb038b4d5e888193
 door_iris 1230e5fe2a2fc6fa
 door_iron_grate a670a7f46be6ec01
-door_lattice 52fc5af20783b164
+door_lattice 69d855b13a18b284
 door_pressure d866ea806efafb40
 door_saloon 03f9ac99dec33ea5
 door_segment e060f68a2483d637
@@ -186,7 +186,7 @@ palisade_spikes a8218a75dfebf5f7
 pier_wood 4ddb111060a56011
 plank_wall 2f25069cdea1eded
 planter 8f08a087bd68c4fc
-plaster_wall ba64d94d4b0081a4
+plaster_wall e9d9273d452a3941
 prop_alchemyTable 10fbb0197971199f
 prop_altar 24099f91fb6ea1ca
 prop_andon e42f3a5596d305f5
@@ -409,6 +409,7 @@ prop_television 5f27109bd24130f3
 prop_tent 7431e0db17d3ae0e
 prop_throne f7545b58066fe5e2
 prop_throneSigil 58f6779fbf34c54c
+prop_tileEaves 2aa0ef380230e39b
 prop_tokonoma 9f2880981cee248f
 prop_torii 8800ce6ca16a1d79
 prop_tortureRack cc5b80891ca1b06c
@@ -453,7 +454,7 @@ roof_solar 882e80a27a247735
 roof_stair b7324b7f271544ec
 roof_tank 91f1ae4fd82e2cd1
 school_wall c61b382294129dcb
-shoji_wall 06cd267815488433
+shoji_wall ddda752789f7a1ce
 shop_front 59f3c0878494ed76
 sign_bakery fc2abaa9d160dc84
 sign_inn 6fc6cb23805b6a12

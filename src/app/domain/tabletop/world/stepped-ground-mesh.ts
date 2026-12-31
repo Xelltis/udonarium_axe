@@ -767,6 +767,10 @@ class SteppedMaker {
       else this.layTop(cell.shape.outline, whole);
       return;
     }
+    if (cell.sides()) {
+      this.layParted(cell.shape, cell.sides()!);
+      return;
+    }
     const { step } = this;
     const { a0, b0, a1, b1, outline } = cell.shape;
     for (let b = b0; b <= b1; b++) {
@@ -797,6 +801,22 @@ class SteppedMaker {
     }
   }
 
+  /** A cell of a hex board parted along the walls on it, the part before each of its corners lying as that is told to, and the drops between them. */
+  private layParted({ outline, middle }: HexShape, sides: readonly Patch[]): void {
+    const count = outline.length;
+    const between = outline.map((from, k) => {
+      const to = outline[(k + 1) % count];
+      return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    });
+    outline.forEach((corner, k) => {
+      const [before, after] = [between[(k + count - 1) % count], between[k]];
+      this.layTop([middle, before, corner, after], sides[k]);
+      const next = sides[(k + 1) % count];
+      this.layFace(after, middle, next, sides[k]);
+      this.layFace(middle, after, sides[k], next);
+    });
+  }
+
   /** The drops from a cell of a hex board to the cell across one of its sides, or to the board's edge. */
   private layHexEdge(cell: HexPatches, other: HexPatches | null, from: Point, to: Point): void {
     // Ground as its samples have it goes on from cell to cell without a drop.
@@ -805,7 +825,8 @@ class SteppedMaker {
     const [start, end] = [to, from];
     const { step } = this;
     const at = (t: number): Point => ({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t });
-    const cuts = new Set([0, 1]);
+    // One parted along its walls is so in the middle of its sides.
+    const cuts = new Set(cell.sides() || other?.sides() ? [0, 0.5, 1] : [0, 1]);
     for (const [a, b] of [
       [start.x, end.x],
       [start.y, end.y],
@@ -894,11 +915,15 @@ function hexBoardOf(hexes: readonly (readonly Point[])[], gridSize: number): Hex
   return board;
 }
 
+/** How far out towards a corner of a hex the tread lies that tells of all before it: clear of the walls on either side as of the next cell. */
+const PART_AT = 0.62;
+
 /** The treads lying in a cell of a hex board, those of its rim that belong to the next cell read as the nearest of its own. */
 class HexPatches {
   private readonly known: (Patch | undefined)[] = [];
   private one: Patch | null | undefined;
   private bare: boolean | undefined;
+  private parted: readonly Patch[] | null | undefined;
 
   constructor(
     readonly shape: HexShape,
@@ -964,9 +989,41 @@ class HexPatches {
     return here;
   }
 
+  /**
+   * What lies before each of its corners, for one a floor on posts lies over a part of: such a floor ends within a cell
+   * at walls alone, which run from the middle of it to the middles of its sides, and is cut along them as the walls run
+   * rather than as its treads lie. Null for any other.
+   */
+  sides(): readonly Patch[] | null {
+    if (this.parted === undefined) this.parted = this.isBare || this.whole() ? null : this.partsOf();
+    return this.parted;
+  }
+
+  private partsOf(): readonly Patch[] | null {
+    const { a0, b0, a1, b1, outline, middle, step } = this.shape;
+    let isFloored = false;
+    for (let b = b0; b <= b1; b++) {
+      for (let a = a0; a <= a1; a++) {
+        const patch = this.at(a, b);
+        if (isFlight(patch)) return null;
+        isFloored ||= patch.height !== null && patch.face === 'underfloor';
+      }
+    }
+    if (!isFloored) return null;
+    return outline.map(({ x, y }) => {
+      const [inX, inY] = [middle.x + (x - middle.x) * PART_AT, middle.y + (y - middle.y) * PART_AT];
+      return this.at(Math.floor(inX / step), Math.floor(inY / step));
+    });
+  }
+
   /** What lies by a point of its rim. */
   near({ x, y }: Point): Patch {
-    const { middle, step } = this.shape;
+    const { middle, outline, step } = this.shape;
+    const sides = this.sides();
+    if (sides) {
+      const far = outline.map((corner) => Math.hypot(corner.x - x, corner.y - y));
+      return sides[far.indexOf(Math.min(...far))];
+    }
     const k = Math.min(1, (step * 0.2) / Math.max(1e-6, Math.hypot(middle.x - x, middle.y - y)));
     return this.at(Math.floor((x + (middle.x - x) * k) / step), Math.floor((y + (middle.y - y) * k) / step));
   }

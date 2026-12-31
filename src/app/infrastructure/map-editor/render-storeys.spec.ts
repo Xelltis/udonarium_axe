@@ -1,7 +1,11 @@
 import { cellOriginOffset } from '@axe/domain/map-editor/grid-cells';
 import { createScene } from '@axe/domain/map-editor/scene';
-import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { floorLaidOver } from '@axe/domain/map-editor/storeys';
+import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { cellCenterOf, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { drawStoreyFloor } from '@axe/infrastructure/map-editor/render-storeys';
 
 interface Point {
@@ -67,10 +71,11 @@ describe('the floor of a storey on the plan', () => {
     return { x: x * 50 + corner.x, y: y * 50 + corner.y };
   };
 
-  function paintedAt(point: Point, wells: readonly (typeof well)[]) {
+  function paintedAt(point: Point, wells: readonly (typeof well)[], walls: readonly SceneThing[] = []) {
     const canvas = pointed(point);
     let isPainted = false;
-    drawStoreyFloor(canvas.ctx, scene, { cells, wells }, grid, () => (isPainted = canvas.shows()));
+    const laid = floorLaidOver(cells, wells, walls, grid);
+    drawStoreyFloor(canvas.ctx, scene, laid, grid, () => (isPainted = canvas.shows()));
     expect(canvas.kept).toEqual([]);
     return { isPainted, ...canvas };
   }
@@ -91,9 +96,21 @@ describe('the floor of a storey on the plan', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(100, 6);
   });
 
+  it('ends at the walls round it, in the middle of their cells, and is not painted out past them', () => {
+    const wallOn = (cell: number): SceneThing => {
+      const { x, y } = cellCenterOf(grid, cell);
+      return { ...bundledThing(placeableModelOf('plaster_wall')!, 'wall'), id: `${cell}`, x: x / 50, y: y / 50 };
+    };
+    const topRow = Array.from({ length: 8 }, (_, cell) => wallOn(cell));
+    const { x, y } = cellCenterOf(grid, 3);
+    const on = (aside: number) => inFrom(x / 50, y / 50 + aside);
+    expect([-0.3, 0.3].map((aside) => paintedAt(on(aside), [], topRow).isPainted)).toEqual([false, true]);
+    expect([-0.3, 0.3].map((aside) => paintedAt(on(aside), []).isPainted)).toEqual([true, true]);
+  });
+
   it('is nothing where no floor is laid', () => {
     const canvas = pointed({ x: 100, y: 100 });
-    drawStoreyFloor(canvas.ctx, scene, { cells: new Set(), wells: [well] }, grid, () => expect.unreachable());
+    drawStoreyFloor(canvas.ctx, scene, { slabs: [], wells: [well] }, grid, () => expect.unreachable());
     expect(canvas.filled).toEqual([]);
   });
 });

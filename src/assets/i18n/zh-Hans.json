@@ -4471,7 +4471,8 @@
           "vaultingBox": "跳箱",
           "ballCart": "球车",
           "grandPiano": "三角钢琴",
-          "handWash": "洗手台"
+          "handWash": "洗手台",
+          "panel": "襖隔断"
         },
         "summary": {
           "title": "地下城概要",
@@ -7635,7 +7636,8 @@
         "model_plaster_wall": "灰泥墙",
         "model_shoji_wall": "障子墙",
         "model_school_wall": "教室墙",
-        "model_prop_stepStone": "踏脚石阶"
+        "model_prop_stepStone": "踏脚石阶",
+        "model_prop_tileEaves": "瓦檐"
       },
       "shelf": {
         "search": "搜索素材",
@@ -7938,7 +7940,8 @@
         "kind_science": "科学教室",
         "kind_music": "音乐教室",
         "kind_doorway": "出入口",
-        "kind_gymStore": "体育器材室"
+        "kind_gymStore": "体育器材室",
+        "opening_panel": "襖"
       },
       "soft": {
         "title": "涂绘方式",
