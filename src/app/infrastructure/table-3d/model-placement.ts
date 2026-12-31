@@ -3,6 +3,13 @@ import type { WaterCurrent } from '@axe/domain/tabletop/water/water-current';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import {
+  openedBy,
+  openingFrom,
+  openShareOf,
+  type PartOpening,
+  partOpeningOf,
+} from '@axe/infrastructure/table-3d/door-opening';
+import {
   facadePartOf,
   facadePlacementsOf,
   type KitLook,
@@ -14,18 +21,18 @@ import {
   type FlamePlacement,
   flamePlacementOf,
 } from '@axe/infrastructure/table-3d/flame-placement';
-import { joinedPlacementsOf, type KitPart, kitPartOf, swungAbout } from '@axe/infrastructure/table-3d/wall-placement';
+import { joinedPlacementsOf, type KitPart, kitPartOf } from '@axe/infrastructure/table-3d/wall-placement';
 import { Box3, Matrix4, Mesh, type Object3D, Vector3 } from 'three/webgpu';
 
 /**
- * One mesh of a model, where it stands within the model measured from the model's foot, and for a leaf
- * of a door that swings on a hinge of its own, as a saloon's do, the point it turns about, measured the
- * same way, and how far it turns open, in degrees about the upright as the model was made.
+ * One mesh of a model, where it stands within the model measured from the model's foot, and for a part
+ * of a door that opens by itself, as a saloon's leaves do, what it does as the door opens, measured the
+ * same way.
  */
 export interface ModelPart {
   readonly mesh: Mesh;
   readonly within: Matrix4;
-  readonly swing?: { readonly hinge: Vector3; readonly deg: number };
+  readonly opening?: PartOpening;
   /**
    * For a part that turns for as long as it is drawn, as the sails of a windmill do: the point its axis
    * runs through and the axis, measured from the model's foot as the rest is, how many degrees a
@@ -61,7 +68,10 @@ export interface ModelMeasure {
   readonly joined?: boolean;
   /** For a joined wall of more than one picture of its plain stretch, how many stretches its kit is dealt out over. */
   readonly bays?: number;
-  readonly parts?: readonly Pick<ModelPart, 'within' | 'swing' | 'spin' | 'flame' | 'role' | 'look' | 'kit' | 'edge'>[];
+  readonly parts?: readonly Pick<
+    ModelPart,
+    'within' | 'opening' | 'spin' | 'flame' | 'role' | 'look' | 'kit' | 'edge'
+  >[];
 }
 
 /** How many radians a degree is. */
@@ -119,8 +129,8 @@ export function placementOf(model: TableWorldModel, loaded: ModelMeasure): Matri
 
 /**
  * A model's placement in two: where it stands, turned and tipped, and how it is scaled as it was made;
- * a leaf that swings on a hinge of its own is swung between the two. An open door whose model has no
- * such leaves is moved whole, as its faces are.
+ * a part that opens by itself is moved between the two. An open door whose model has no such parts is
+ * moved whole, as its faces are, as far as it has opened.
  */
 export function placementPartsOf(model: TableWorldModel, loaded: ModelMeasure): { frame: Matrix4; scaling: Matrix4 } {
   const pivot = model.pivotPx;
@@ -133,14 +143,15 @@ export function placementPartsOf(model: TableWorldModel, loaded: ModelMeasure): 
           (turned ? model.boxPx.widthPx : model.boxPx.depthPx) / Math.max(loaded.size.z, 1e-6)
         )
       : uniformScale(model, loaded);
-  const door = model.door?.open && !(loaded.parts ?? []).some((part) => part.swing) ? model.door : null;
+  const door = (loaded.parts ?? []).some((part) => part.opening) ? undefined : model.door;
+  const share = door ? openShareOf(model) : 0;
   const frame = new Matrix4()
     .makeTranslation(
-      model.foot.x + (door?.shiftX ?? 0),
-      model.foot.z + model.altitudePx + pivot + (door?.liftPx ?? 0),
-      model.foot.y + (door?.shiftY ?? 0)
+      model.foot.x + (door?.shiftX ?? 0) * share,
+      model.foot.z + model.altitudePx + pivot + (door?.liftPx ?? 0) * share,
+      model.foot.y + (door?.shiftY ?? 0) * share
     )
-    .multiply(new Matrix4().makeRotationY(-(model.rotateDeg + (door?.turnDeg ?? 0)) * RADIANS))
+    .multiply(new Matrix4().makeRotationY(-(model.rotateDeg + (door?.turnDeg ?? 0) * share) * RADIANS))
     .multiply(new Matrix4().makeRotationZ(-model.rollDeg * RADIANS))
     .multiply(new Matrix4().makeTranslation(0, -pivot, 0))
     .multiply(new Matrix4().makeRotationY(-model.model.turnDeg * RADIANS));
@@ -148,9 +159,9 @@ export function placementPartsOf(model: TableWorldModel, loaded: ModelMeasure): 
 }
 
 /**
- * Where each mesh of a model is drawn for a piece or block at a moment: placed with the model, a leaf
- * that swings on a hinge of its own swung open about it while its door stands open, and a part made
- * to turn turned as far as it has by then.
+ * Where each mesh of a model is drawn for a piece or block at a moment: placed with the model, a part
+ * that opens with its door as far open as the door is, and a part made to turn turned as far as it has
+ * by then.
  */
 export function partPlacementsOf(model: TableWorldModel, loaded: ModelMeasure, timeMs = 0): Matrix4[][] {
   return placedPartsOf(model, loaded, timeMs).placements;
@@ -162,7 +173,7 @@ export function partPlacementsOf(model: TableWorldModel, loaded: ModelMeasure, t
  * and its scaling with it, for whoever lays the copy and has its parts turn after. A part that turns
  * is drawn from what is handed back of it, so a copy turned as time goes stands where placing it
  * afresh at that moment would stand it. None turns in a model laid out of a kit, whose parts are
- * placed by the block, or while it swings open as a leaf.
+ * placed by the block, or while its door stands open where it opens with that.
  *
  * A flame is handed back apart, with no place of its own among the meshes', as where it is drawn goes by
  * the eye as well (see `flamePlacedAt`); a model whose fire is out has none.
@@ -183,13 +194,20 @@ export function placedPartsOf(
   const placement = frame.clone().multiply(scaling);
   const spins: SpinPlacement[] = [];
   const flames: FlamePlacement[] = [];
+  const share = openShareOf(model);
   const placements = (loaded.parts ?? []).map((part, index) => {
     if (part.flame) {
       if (!model.putOut) flames.push(flamePlacementOf(placement, part.within, part.flame, index));
       return [];
     }
-    if (swingsOpen(model, part)) {
-      return [frame.clone().multiply(swungAbout(scaling, part.swing!)).multiply(scaling).multiply(part.within)];
+    if (part.opening && share > 0) {
+      return [
+        frame
+          .clone()
+          .multiply(openedBy(scaling, part.opening, share))
+          .multiply(scaling)
+          .multiply(part.within),
+      ];
     }
     if (!part.spin) return [placement.clone().multiply(part.within)];
     const spin = spinPlacementOf(frame, scaling, part.within, part.spin, index, model.current);
@@ -227,10 +245,6 @@ export function spinPlacedAt(spin: SpinPlacement, timeMs: number, into = new Mat
 /** Whether a model is drawn one mesh to a part where it stands, rather than laid out of a kit over its block. */
 function placedPartByPart(model: TableWorldModel, loaded: ModelMeasure): boolean {
   return !((loaded.facade || loaded.tile || loaded.joined) && model.boxPx);
-}
-
-function swingsOpen(model: TableWorldModel, part: Pick<ModelPart, 'swing'>): boolean {
-  return model.door?.open === true && part.swing !== undefined;
 }
 
 /**
@@ -344,27 +358,6 @@ export function tileEdgeOf(object: Object3D): TileEdge | undefined {
 }
 
 /**
- * The hinge a mesh of a door swings on and how far, as its node (or one it hangs from) says in its
- * extras: `{ "hinge": [x, y, z], "swing": degrees }`, the hinge where it stands in the model as made.
- */
-function swingOf(object: Object3D): { hinge: Vector3; deg: number } | null {
-  for (let node: Object3D | null = object; node; node = node.parent) {
-    const data = node.userData as { hinge?: unknown; swing?: unknown };
-    const hinge = data.hinge;
-    if (
-      Array.isArray(hinge) &&
-      hinge.length === 3 &&
-      hinge.every((value) => typeof value === 'number' && Number.isFinite(value)) &&
-      typeof data.swing === 'number' &&
-      Number.isFinite(data.swing)
-    ) {
-      return { hinge: new Vector3(hinge[0], hinge[1], hinge[2]), deg: data.swing };
-    }
-  }
-  return null;
-}
-
-/**
  * The box a model stands in, which it is fitted to its piece or block by: round all of it that does
  * not turn and is no flame. A part made to turn, as the sails of a windmill are, sweeps past the body it
  * turns on, so it may reach out of the box, and below the model's foot as a mill wheel dips into its
@@ -417,7 +410,7 @@ export function spinOf(object: Object3D): { node: Object3D; at: Vector3; axis: V
  * The meshes of a model's scene, its matrices worked out, as its parts, and the mouths its nodes say
  * water pours from, both measured from its foot. The parts of a building's kit, as `fit` names one,
  * are placed as they were made, by the block, and pour nothing; the parts of any other model are
- * placed from its foot, with the hinges they swing on and the axes they turn about.
+ * placed from its foot, with what they do as their door opens and the axes they turn about.
  */
 export function modelPartsOf(
   scene: Object3D,
@@ -434,7 +427,7 @@ export function modelPartsOf(
     const spout = kit ? null : spoutOf(object);
     if (spout) spouts.push(spout.applyMatrix4(object.matrixWorld).applyMatrix4(fromFoot));
     if (!(object instanceof Mesh)) return;
-    const swing = swingOf(object);
+    const opening = partOpeningOf(object);
     if (kit) {
       parts.push({
         mesh: object,
@@ -442,7 +435,7 @@ export function modelPartsOf(
         ...(facade ? facadePartOf(object) : {}),
         ...(joined ? { kit: kitPartOf(object) } : {}),
         ...(fit === 'tile' ? { edge: tileEdgeOf(object) } : {}),
-        ...(joined && swing ? { swing } : {}),
+        ...(joined && opening ? { opening } : {}),
       });
       return;
     }
@@ -453,7 +446,7 @@ export function modelPartsOf(
     parts.push({
       mesh: object,
       within,
-      ...(swing ? { swing: { hinge: swing.hinge.applyMatrix4(fromFoot), deg: swing.deg } } : {}),
+      ...(opening ? { opening: openingFrom(opening, fromFoot) } : {}),
       ...(spin ? { spin: turnOf(object, within, spin, fromFoot) } : {}),
       ...(flame ? { flame: { ...flame, at: flame.at.applyMatrix4(fromFoot) } } : {}),
     });

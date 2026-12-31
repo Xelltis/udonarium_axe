@@ -33,6 +33,17 @@ export interface BarDeed {
   readonly takesAway?: boolean;
 }
 
+/** One of several a bar over the map chooses between, told by its picture. */
+export interface BarChoice {
+  readonly id: string;
+  /** Its picture, or the icon it is told by where it has none. */
+  readonly picture: string | null;
+  readonly icon?: string;
+  readonly labelKey: string;
+  readonly on: boolean;
+  readonly run: () => void;
+}
+
 /** Where a bar was moved to from where it would stand, in pixels, as it was left the last time. */
 function offsetKept(): { x: number; y: number } {
   try {
@@ -63,6 +74,14 @@ export class MapEditorFloatBarComponent {
   readonly over = input.required<{ readonly x: number; readonly y: number }>();
   readonly name = input('');
   readonly deeds = input.required<readonly BarDeed[]>();
+  /**
+   * What is chosen between, in a row of its own on the far side of its buttons from what it stands over, for them to
+   * stay where they are as the row comes; and what that is. None where there is nothing to choose.
+   */
+  readonly choices = input<readonly BarChoice[]>([]);
+  readonly choicesLabelKey = input('');
+  /** Whether it stands under what it is of rather than over it. */
+  readonly isUnder = input(false);
   /** How wide what it stands over is, in pixels, for it to be kept within; as wide as may be where not told. */
   readonly room = input<number | null>(null);
 
@@ -78,6 +97,7 @@ export class MapEditorFloatBarComponent {
     afterRenderEffect({
       read: () => {
         this.deeds();
+        this.choices();
         this.name();
         this.room();
         const bar = this.bar()?.nativeElement;

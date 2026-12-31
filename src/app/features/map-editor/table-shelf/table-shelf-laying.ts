@@ -115,7 +115,9 @@ export class TableShelfLaying {
   async lay(): Promise<void> {
     const { laid = {} } = this.state.current;
     const locked = this.holdsDown();
-    const added = this.laidSinceRead().map((thing) => ({ ...thing, look: { ...thing.look, locked } }));
+    const added = this.laidSinceRead().map((thing) =>
+      this.things.isOfWall(thing) ? thing : { ...thing, look: { ...thing.look, locked } }
+    );
     const standing = new Set(this.things.all().map(({ id }) => id));
     const remove = Object.entries(laid).flatMap(([id, { identifier }]) => (standing.has(id) ? [] : [identifier]));
     if (added.length < 1 && remove.length < 1) return;

@@ -1,6 +1,7 @@
 import { PIECE_MODEL_AS_MADE } from '@axe/domain/tabletop/piece-model';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import type { WallArm } from '@axe/domain/tabletop/world/wall-joins';
+import type { PartOpening } from '@axe/infrastructure/table-3d/door-opening';
 import {
   isWallKit,
   joinedPlacementsOf,
@@ -11,11 +12,16 @@ import {
 } from '@axe/infrastructure/table-3d/wall-placement';
 import { Group, Matrix4, Mesh, Vector3 } from 'three/webgpu';
 
+/** What a leaf that swings about an upright hinge does as its door opens. */
+const swingAbout = (at: Vector3, deg: number): PartOpening => [
+  { at, axis: new Vector3(0, 1, 0), deg, shift: new Vector3(), from: 0, to: 1 },
+];
+
 describe('a joined wall drawn out of a kit of many parts', () => {
   /** A kit of these parts, told by their order. */
-  const kitOf = (...parts: (KitPart & { swing?: { hinge: Vector3; deg: number } })[]): WallKit => ({
+  const kitOf = (...parts: (KitPart & { opening?: PartOpening })[]): WallKit => ({
     bays: 4,
-    parts: parts.map(({ swing, ...kit }) => ({ within: new Matrix4(), kit, ...(swing ? { swing } : {}) })),
+    parts: parts.map(({ opening, ...kit }) => ({ within: new Matrix4(), kit, ...(opening ? { opening } : {}) })),
   });
   const block = (fields: Partial<TableWorldModel>): TableWorldModel => ({
     owner: 'wall',
@@ -121,7 +127,7 @@ describe('a joined wall drawn out of a kit of many parts', () => {
   });
 
   it('swings the leaves of a door open about their hinges, its frame standing', () => {
-    const kit = kitOf({ look: 'door' }, { look: 'door', swing: { hinge: new Vector3(-0.4, 0, 0), deg: 90 } });
+    const kit = kitOf({ look: 'door' }, { look: 'door', opening: swingAbout(new Vector3(-0.4, 0, 0), 90) });
     const open = { open: true, shiftX: 9, shiftY: 9, turnDeg: 80, liftPx: 0 };
     const model = block({ gap: { look: 'door', cells: 1, deg: 0 }, door: open });
 
@@ -156,7 +162,7 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     expect(at(arch.low!, 0, 1, 0)[1]).toBeLessThan(0);
     expect(arch.door).toBeUndefined();
 
-    const kit = kitOf({ look: 'door' }, { look: 'door', swing: { hinge: new Vector3(), deg: 90 } });
+    const kit = kitOf({ look: 'door' }, { look: 'door', opening: swingAbout(new Vector3(), 90) });
     const door = (heightPx: number) => wallStandsOf(block({ heightPx, gap: { look: 'door', cells: 1, deg: 0 } }), kit);
     const [[frame], [leaf]] = door(100);
     expect([frame.door, leaf.door]).toEqual([true, true]);

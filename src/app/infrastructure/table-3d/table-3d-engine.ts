@@ -294,7 +294,8 @@ class ThreeTableEngine implements Table3dEngine {
     (spouts) => {
       this.spouts = spouts;
       this.spoutsHeard?.(spouts);
-    }
+    },
+    () => this.lights.piecesMoved()
   );
   private readonly skirt = new BoardSkirt();
   /** The faces the board's ground drops by where it is levelled, and the stairs on it. */

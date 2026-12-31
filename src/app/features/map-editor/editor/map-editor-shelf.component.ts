@@ -10,9 +10,20 @@ import { ModelStorage } from '@axe/core/storage/model-storage';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { answersSearch, foundBy, readShelfWords } from '@axe/domain/map-editor/shelf-search';
 import { roomModelThing, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
-import { SHELF_THINGS, type ShelfThing, THING_SHELVES, thingOffShelf } from '@axe/domain/map-editor/thing-shelves';
+import {
+  type BlockPictures,
+  SHELF_THINGS,
+  type ShelfThing,
+  THING_SHELVES,
+  thingOffShelf,
+} from '@axe/domain/map-editor/thing-shelves';
 import { LAYINGS, type Strewing } from '@axe/domain/map-editor/thing-strew';
-import { TEXTURE_ASSET_URLS, WALL_TEXTURE_ASSET_URLS, WALL_TOP_TEXTURE } from '@axe/domain/media/texture-catalog';
+import {
+  DUNGEON_PROP_ASSET_URLS,
+  TEXTURE_ASSET_URLS,
+  WALL_TEXTURE_ASSET_URLS,
+  WALL_TOP_TEXTURE,
+} from '@axe/domain/media/texture-catalog';
 import { dungeonKitPictureUrl } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import { placeableModelIconUrl, placeableModelLabelKey } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
@@ -166,6 +177,7 @@ export class MapEditorShelfComponent {
       const place = this.t(`feature.tabletop.dungeonGenerator.atmosphere.${thing.id.replace(/^wall_/, '')}`);
       return this.t('feature.mapEditor.shelf.wallOf', { place });
     }
+    if (thing.kind === 'door') return this.t(`feature.tabletop.dungeonGenerator.doorKind.${thing.id}`);
     if (thing.id === 'clear') return this.t('feature.mapEditor.shelf.clearBlock');
     return this.t(`common.textures.${thing.id}`);
   }
@@ -176,16 +188,22 @@ export class MapEditorShelfComponent {
     return placeableModelIconUrl(thing.id) ?? '';
   }
 
-  /** Takes a thing off the shelf, the room holding the pictures a block wears from now on, and remembers it as the last taken. */
+  /** Takes a thing off the shelf, the room holding the pictures a block or a door wears from now on, and remembers it as the last taken. */
   private take(thing: ShelfThing, name: string): ThingInHand {
-    const pictures =
-      thing.kind === 'block' && thing.id !== 'clear'
-        ? {
-            wall: this.dungeonBuild.registerAsset(WALL_TEXTURE_ASSET_URLS[thing.id]),
-            top: this.dungeonBuild.registerAsset(TEXTURE_ASSET_URLS[WALL_TOP_TEXTURE[thing.id]]),
-          }
-        : null;
-    return thingOffShelf(thing, name, pictures);
+    return thingOffShelf(thing, name, this.picturesFor(thing));
+  }
+
+  private picturesFor(thing: ShelfThing): BlockPictures | null {
+    const held = (url: string) => this.dungeonBuild.registerAsset(url);
+    if (thing.kind === 'door') {
+      const face = held(DUNGEON_PROP_ASSET_URLS[thing.id]);
+      return { wall: face, top: face };
+    }
+    if (thing.kind !== 'block' || thing.id === 'clear') return null;
+    return {
+      wall: held(WALL_TEXTURE_ASSET_URLS[thing.id]),
+      top: held(TEXTURE_ASSET_URLS[WALL_TOP_TEXTURE[thing.id]]),
+    };
   }
 
   private remember(id: string): void {

@@ -70,6 +70,8 @@ export interface LoadedModel {
   readonly joined?: boolean;
   /** How many stretches of wall a joined wall's kit deals its plain pictures out over (see `KitPart.of`). */
   readonly bays?: number;
+  /** How long its door takes to open or to shut, in milliseconds, where its scene says, as `{ "opensMs": 900 }` in its extras. */
+  readonly opensMs?: number;
   /** Its meshes, each where it stands within the model measured from the model's foot. */
   readonly parts: readonly ModelPart[];
   /**
@@ -193,7 +195,13 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
   const middle = box.getCenter(new Vector3());
   const foot = new Vector3(middle.x, box.min.y, middle.z);
   const fromFoot = new Matrix4().makeTranslation(-foot.x, -foot.y, -foot.z);
-  const extras = gltf.scene.userData as { fit?: unknown; height?: unknown; bays?: unknown; round?: unknown };
+  const extras = gltf.scene.userData as {
+    fit?: unknown;
+    height?: unknown;
+    bays?: unknown;
+    round?: unknown;
+    opensMs?: unknown;
+  };
   const fit = extras.fit;
   const facade = fit === 'facade';
   const tile = fit === 'tile';
@@ -215,6 +223,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
     madeHeight,
     joined,
     ...(joined && Number.isInteger(extras.bays) ? { bays: extras.bays as number } : {}),
+    ...(Number.isFinite(extras.opensMs) ? { opensMs: extras.opensMs as number } : {}),
     ...(spouts.length ? { spouts } : {}),
   };
 }

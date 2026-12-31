@@ -97,6 +97,10 @@ export const FURNISHING_MODEL_IDS = [
   'door_stone',
   'door_shutter',
   'door_saloon',
+  'door_bulkhead',
+  'door_pressure',
+  'door_iris',
+  'door_segment',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -143,7 +147,8 @@ export const FURNISHING_SEGMENT_MODELS: readonly FurnishingId[] = [
 
 /**
  * The model each kind of door is stood as: a leaf one wide, two tall and a quarter deep, hinged at
- * its west end, which the table stretches to the door's own size and swings, slides or lifts with it.
+ * its west end, which the table stretches to the door's own size and swings, slides or lifts with it, or one made
+ * in parts that part, turn or gather up by themselves, which stands as it is while they do.
  */
 export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModelId>>> = {
   door_wood: 'door_wood',
@@ -152,6 +157,10 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_stone: 'door_stone',
   door_shutter: 'door_shutter',
   door_saloon: 'door_saloon',
+  door_bulkhead: 'door_bulkhead',
+  door_pressure: 'door_pressure',
+  door_iris: 'door_iris',
+  door_segment: 'door_segment',
 };
 
 /**
@@ -171,6 +180,10 @@ export const DOOR_KINDS = [
   'door_stone',
   'door_shutter',
   'door_saloon',
+  'door_bulkhead',
+  'door_pressure',
+  'door_iris',
+  'door_segment',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -183,7 +196,17 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_stone: 'sink',
   door_shutter: 'lift',
   door_saloon: 'swing',
+  door_bulkhead: 'slide',
+  door_pressure: 'swing',
+  door_iris: 'slide',
+  door_segment: 'lift',
 };
+
+/**
+ * The doors that open from the middle, or up into what is over them, within a frame of their own: one fills a doorway
+ * however wide, as two side by side would run into one another.
+ */
+export const DOORS_HUNG_WHOLE: readonly DungeonPropId[] = ['door_bulkhead', 'door_iris', 'door_segment'];
 
 /** The doors that hang at waist height, which what stands on either side sees over. */
 export const DOORS_SEEN_OVER: readonly DungeonPropId[] = ['door_saloon'];

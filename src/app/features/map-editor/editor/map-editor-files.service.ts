@@ -10,6 +10,7 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { downloadBlob } from '@axe/core/util/download-blob';
 import { paintedAsThings } from '@axe/domain/map-editor/painted-things';
+import { groundLevelled, sceneSpeaksForRelief } from '@axe/domain/map-editor/relief';
 import type { MapLayer, MapScene } from '@axe/domain/map-editor/scene';
 import {
   allOnTable,
@@ -28,6 +29,7 @@ import { SLAB_COLOUR } from '@axe/domain/map-editor/storeys';
 import { objectModelsOf, planFunctionPaint, sceneSpeaksFor } from '@axe/domain/map-editor/table-apply';
 import { sceneFromTable, type TableSnapshot } from '@axe/domain/map-editor/table-import';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import type { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
 import { isZipArchive } from '@axe/infrastructure/map-editor/scene-archive';
@@ -46,6 +48,12 @@ interface ToLay {
 interface HeldByTable {
   readonly laid: LaidThings | undefined;
   readonly onTable: SceneOnTable;
+}
+
+/** What is left on the table of another place: how many blocks, and whether its ground is raised or painted. */
+export interface Strangers {
+  readonly blocks: number;
+  readonly ground: boolean;
 }
 
 /**
@@ -169,12 +177,22 @@ export class MapEditorFilesService {
   }
 
   /**
-   * How many blocks stand on the table that the map knows nothing of, for a map that was not read from the table:
-   * laid over another place, those of that place would stand among its own. None for a map the table was read as,
-   * which leaves alone what came to the table since.
+   * What is on the table that the map knows nothing of, for a map that was not read from the table: how many blocks,
+   * and whether its ground is raised or painted where the map says nothing of the ground. Laid over another place, those
+   * of that place would stand among its own, on its hills. Nothing for a map the table was read as, which leaves alone
+   * what came to the table since.
    */
-  strangersOnTable(): number {
-    return this.onTable().floor === '' ? this.strangers(this.functionalPaint.snapshot()).length : 0;
+  strangersOnTable(): Strangers {
+    const snapshot = this.onTable().floor === '' ? this.functionalPaint.snapshot() : null;
+    return {
+      blocks: this.strangers(snapshot).length,
+      ground: this.strangeGround(snapshot, this.state.whole).length > 0,
+    };
+  }
+
+  /** The ground of the table laid flat, where it is not and the map says nothing of it. */
+  private strangeGround(snapshot: TableSnapshot | null, scene: MapScene): GroundChunkData[] {
+    return snapshot && !sceneSpeaksForRelief(scene) ? groundLevelled(snapshot.groundChunks ?? []) : [];
   }
 
   private strangers(snapshot: TableSnapshot | null): string[] {
@@ -206,7 +224,7 @@ export class MapEditorFilesService {
    * Lays the map on the table with the floor it was baked into, or with the one the table wears, as one
    * action to be taken back ({@link takeBack}), once the bundled models its things are drawn as are held in
    * the room: read only where the map can be laid at all, and all of them, or nothing is laid. `clearing` takes
-   * the blocks the map knows nothing of off the table along with it ({@link strangersOnTable}).
+   * what the map knows nothing of off the table along with it ({@link strangersOnTable}).
    */
   private async lay(
     floor: ImageFile | null,
@@ -283,9 +301,11 @@ export class MapEditorFilesService {
     const plan = planFunctionPaint(scene, snapshot, (model) => models.get(model) ?? model);
     if (!plan) return 'gridMismatch';
     const { add, change, found, remove } = plan.things ?? { add: [], change: [], found: [], remove: [] };
-    const made = this.functionalPaint.apply(
-      going.length > 0 ? { ...plan, things: { add, change, found, remove: [...remove, ...going] } } : plan
-    );
+    const made = this.functionalPaint.apply({
+      ...plan,
+      ...(going.length > 0 ? { things: { add, change, found, remove: [...remove, ...going] } } : {}),
+      ...(clearing ? { ground: [...(plan.ground ?? []), ...this.strangeGround(snapshot, scene)] } : {}),
+    });
     if (!made) return 'noTable';
     if (plan.things) this.state.keepLaid(laidByPlan(scene.things ?? [], scene.laid ?? {}, plan.things, made));
     return 'done';

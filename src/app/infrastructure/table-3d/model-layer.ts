@@ -6,6 +6,7 @@ import { lookOf, motionsOf } from '@axe/domain/tabletop/piece-model-setup';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import { DOOR_OPENS_MS, DoorsMoving } from '@axe/infrastructure/table-3d/door-opening';
 import {
   flameOf,
   type FlamePart,
@@ -240,12 +241,17 @@ export class ModelLayer {
   private readonly sinking = new WallSinking();
   /** How far the doors near the eye that a piece in a hand stands behind have sunk into the floor. */
   private readonly opening = new WallSinking();
+  /** How far the doors have opened, each on its way open or shut. */
+  private readonly doors = new DoorsMoving();
+  /** The copies of each model drawn together, as they were last laid, by the herd they are drawn in. */
+  private flocks = new Map<string, Flock>();
 
   constructor(
     private readonly dress: (material: ModelSceneMaterial, moonlit: boolean, taking: ModelTaking) => void,
     private readonly arrived: () => void,
     private readonly renderer: () => WebGPURenderer,
-    private readonly spoutsMoved: (spouts: readonly WaterSpout[]) => void = () => undefined
+    private readonly spoutsMoved: (spouts: readonly WaterSpout[]) => void = () => undefined,
+    private readonly doorsMoved: () => void = () => undefined
   ) {
     this.reader = new HeldModelReader(() => this.renderer());
   }
@@ -311,6 +317,7 @@ export class ModelLayer {
   set(models: readonly TableWorldModel[]): void {
     if (models === this.laid) return;
     this.laid = models;
+    this.doors.set(models);
     this.lay();
   }
 
@@ -367,8 +374,30 @@ export class ModelLayer {
       for (const herd of this.herds.values()) if (herd.walls) this.placeWalls(herd, herd.walls);
       this.changed = true;
     }
-    if (fastest === 'fast' || sinking) return true;
+    const opened = this.openDoors(timeMs);
+    if (fastest === 'fast' || sinking || opened) return true;
     return fastest === 'slow' || turning ? 'slowly' : false;
+  }
+
+  /** Moves the doors that are on their way on to a moment, in milliseconds; answers whether any moved. */
+  private openDoors(timeMs: number): boolean {
+    const takesMs = (owner: string) => {
+      const model = this.laid.find((one) => one.owner === owner);
+      return (model && this.loaded.get(modelReadKeyOf(model))?.opensMs) ?? DOOR_OPENS_MS;
+    };
+    const moved = this.doors.advance(timeMs, this.turns, takesMs);
+    if (moved.size < 1) return false;
+    for (const [herdKey, flock] of this.flocks) {
+      const loaded = flock.models.some(({ owner }) => moved.has(owner)) && this.loaded.get(flock.key);
+      if (loaded) this.herd(herdKey, loaded, flock);
+    }
+    for (const model of this.laid) {
+      const loaded = moved.has(model.owner) && this.stood.has(model.owner) && this.loaded.get(modelReadKeyOf(model));
+      if (loaded) this.stand(model, loaded);
+    }
+    this.changed = true;
+    this.doorsMoved();
+    return true;
   }
 
   /** Turns the flames of the models to the eye of a camera, by where it stands in the scene. */
@@ -605,6 +634,7 @@ export class ModelLayer {
       this.unherd(herd);
       this.herds.delete(herdKey);
     }
+    this.flocks = flocks;
     for (const [herdKey, flock] of flocks) this.herd(herdKey, this.loaded.get(flock.key)!, flock);
     this.noteUnused();
     this.tellSpouts();
@@ -729,7 +759,8 @@ export class ModelLayer {
   }
 
   /** Stands a model that moves where its piece is, as a copy of its own, doing what its piece asks of it. */
-  private stand(model: TableWorldModel, loaded: LoadedModel): void {
+  private stand(laid: TableWorldModel, loaded: LoadedModel): void {
+    const model = this.doors.drawn(laid);
     let stood = this.stood.get(model.owner);
     if (!stood) {
       stood = this.instanceOf(model, loaded);
@@ -780,7 +811,8 @@ export class ModelLayer {
    * too small. A herd is kept by the model and by whether its copies throw shadows, which none of them
    * does where it is shadowless.
    */
-  private herd(herdKey: string, loaded: LoadedModel, { models: flock, shadowless }: Flock): void {
+  private herd(herdKey: string, loaded: LoadedModel, { models, shadowless }: Flock): void {
+    const flock = models.map((model) => this.doors.drawn(model));
     const walls = loaded.joined && flock.every((model) => model.boxPx) ? wallsOf(flock, loaded) : null;
     const placed = walls ? [] : flock.map((model) => placedPartsOf(model, loaded, this.turns ? this.turnedToMs : 0));
     const placements = placed.map((copy) => copy.placements);

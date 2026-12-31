@@ -4,6 +4,7 @@ import {
   DEFAULT_DOUBLE_DOOR_PERCENT,
   doorWidthsFor,
   hangDoors,
+  leavesHungWhole,
   MAX_DOOR_WIDTH,
   MIN_DOOR_WIDTH,
 } from '@axe/domain/tabletop/dungeon/door-hanging';
@@ -44,6 +45,35 @@ describe('door widths', () => {
     expect(clampDoubleDoorPercent(undefined)).toBe(DEFAULT_DOUBLE_DOOR_PERCENT);
     expect(clampDoubleDoorPercent(-20)).toBe(0);
     expect(clampDoubleDoorPercent(400)).toBe(100);
+  });
+});
+
+describe('leavesHungWhole()', () => {
+  const leaf = (over: Partial<DungeonDoorLeaf>): DungeonDoorLeaf => ({
+    ...{ x: 3, y: 4, w: 1, h: 1, across: 'y', rooms: [0, 1], locked: false, mirrored: false },
+    ...over,
+  });
+
+  it('makes the leaves of an opening one, as wide as a door may be, and leaves those of others apart', () => {
+    const pair = [leaf({}), leaf({ x: 4, mirrored: true })];
+    expect(leavesHungWhole(pair)).toEqual([leaf({ w: 2 })]);
+    expect(pair[0].w).toBe(1);
+    const row = Array.from({ length: 6 }, (_, index) => leaf({ across: 'x', y: index, mirrored: index > 0 }));
+    expect(leavesHungWhole(row).map(({ y, h }) => [y, h])).toEqual([
+      [0, MAX_DOOR_WIDTH],
+      [MAX_DOOR_WIDTH, 2],
+    ]);
+    const others = [leaf({}), leaf({ x: 4, locked: true }), leaf({ x: 6, locked: true })];
+    expect(leavesHungWhole(others)).toHaveLength(3);
+  });
+
+  it('fills every opening of a dungeon hung wide with doors that part by themselves, none beside another', () => {
+    const layout = build({ doorWidth: { least: 2, most: 4 }, doubleDoorPercent: 100 });
+    expect(layout.doorLeaves.some(({ mirrored }) => mirrored)).toBe(true);
+    const whole = leavesHungWhole(layout.doorLeaves);
+    const cells = (leaves: readonly DungeonDoorLeaf[]) => leaves.reduce((sum, { w, h }) => sum + w * h, 0);
+    expect(cells(whole)).toBe(cells(layout.doorLeaves));
+    expect(whole.every(({ mirrored }) => !mirrored)).toBe(true);
   });
 });
 

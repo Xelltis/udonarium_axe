@@ -375,8 +375,12 @@ export function isPropOwnWallTextureId(value: string): boolean {
 }
 
 export const DUNGEON_PROP_IDS = [
+  'door_bulkhead',
+  'door_iris',
   'door_iron_grate',
+  'door_pressure',
   'door_saloon',
+  'door_segment',
   'door_shutter',
   'door_steel',
   'door_stone',
@@ -392,8 +396,12 @@ export type DungeonPropId = (typeof DUNGEON_PROP_IDS)[number];
 export const DUNGEON_PROP_ASSET_URLS: Record<DungeonPropId, string> = servedFrom('dungeon', DUNGEON_PROP_IDS);
 
 export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
+  door_bulkhead: '#818285',
+  door_iris: '#767f84',
   door_iron_grate: '#323336',
+  door_pressure: '#78695a',
   door_saloon: '#5a3c25',
+  door_segment: '#707274',
   door_shutter: '#636567',
   door_steel: '#4a4d51',
   door_stone: '#4f4e4c',

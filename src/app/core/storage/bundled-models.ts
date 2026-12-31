@@ -124,8 +124,12 @@ crop_corn ca521c63eee15732
 crop_rice 8559bdd1f0a4b674 59e81a5a0dbf5933
 crop_vegetable 210e16416ce5c127
 crop_wheat 5f8c42f157cafd09
+door_bulkhead c3f7f44caf33c26d
+door_iris 1230e5fe2a2fc6fa
 door_iron_grate a670a7f46be6ec01
+door_pressure d866ea806efafb40
 door_saloon 03f9ac99dec33ea5
+door_segment e060f68a2483d637
 door_shutter a9f7d680398e7d07
 door_steel f7498b44a6de9e68
 door_stone 957d9db6838ef034
@@ -240,6 +244,7 @@ prop_fallenPillar cc89b180393fbfaa
 prop_fileCabinets af785f7939e0598f
 prop_fireplace 3d13f52fd5e7df2a
 prop_floorCracks 446b1bae4180fe7f
+prop_floorHatch d1403d2938c47f18
 prop_flourSacks a8afc83e3a0ff6b8
 prop_footprints e8de3d083a3a9177
 prop_forge 05bb57c5f319d6f5

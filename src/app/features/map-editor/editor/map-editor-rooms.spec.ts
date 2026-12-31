@@ -138,6 +138,25 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(rooms.room()).toBeNull();
     });
 
+    it('hangs another kind of door where one is picked, turns it round, and hangs the one of its walls again', () => {
+      drag([4, 4], [11, 10]);
+      press(7, 4);
+      expect(rooms.doorKind()).toBeUndefined();
+      rooms.hang('door_pressure');
+      expect(rooms.wall()?.opening).toBe('door');
+      expect(rooms.doorKind()).toBe('door_pressure');
+      const { turn } = rooms.pickedThing()!;
+      rooms.turnDoorRound();
+      expect((rooms.pickedThing()!.turn - turn + 360) % 360).toBe(180);
+      rooms.hang('door_iris');
+      expect((rooms.pickedThing()!.turn - turn + 360) % 360).toBe(180);
+      rooms.hang(null);
+      expect(rooms.doorKind()).toBeNull();
+      expect(rooms.wallStyle()?.id).toBe(rooms.style().id);
+      state.undo();
+      expect(rooms.doorKind()).toBe('door_iris');
+    });
+
     it('starts a room on a wall of another, which the two share, and another inside with Shift', () => {
       drag([2, 3], [8, 9]);
       drag([8, 3], [14, 9]);

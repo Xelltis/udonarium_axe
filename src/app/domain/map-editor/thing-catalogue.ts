@@ -1,6 +1,7 @@
 import { bundledMapModelName, bundledModelName } from '@axe/core/storage/bundled-models';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
+import { openingStyleOf } from '@axe/domain/tabletop/opening-models';
 import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { DoorStyle, TerrainViewState } from '@axe/domain/tabletop/terrain';
 
@@ -94,12 +95,13 @@ export function modelledLook(
 export function bundledThing(model: PlaceableModel, name: string): ThingInHand {
   const across = Math.max(model.made.wide, model.made.deep);
   const scale = across > 0 ? model.size / across : 1;
+  const look = modelledLook(model.id, name, model.made.tall * scale, model.blocksMove, model.blocksSight);
   return {
     width: model.made.wide * scale,
     depth: model.made.deep * scale,
     turn: 0,
     lift: 0,
-    look: modelledLook(model.id, name, model.made.tall * scale, model.blocksMove, model.blocksSight),
+    look: { ...look, doorStyle: openingStyleOf(model.id) },
   };
 }
 

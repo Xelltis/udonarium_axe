@@ -1,6 +1,7 @@
 import {
   dabRelief,
   groundChangeOf,
+  groundLevelled,
   IMPORTED_RELIEF_LAYER_NAME,
   reliefChunksOf,
   reliefLayerOf,
@@ -110,6 +111,16 @@ describe('the relief layer of the map editor', () => {
       [0, 128, true],
       [2, 0, true],
     ]);
+  });
+
+  it('levels what a table has raised or painted, and writes nothing over what lies flat and bare', () => {
+    const paint = new Uint8Array(chunk(0, 0, 0).paint?.length ?? GROUND_CHUNK_SAMPLE_COUNT * 4).fill(9);
+    const kept = [chunk(0, 0, 64), chunk(1, 0, 0), { ...chunk(2, 0, 0), paint }];
+    const levelled = groundLevelled(kept);
+    expect(levelled.map(({ cx }) => cx)).toEqual([0, 2]);
+    expect(levelled.every(({ heights, paint: laid }) => laid === null && heights.every((height) => height === 0))).toBe(
+      true
+    );
   });
 
   it('is brought in from a table that raises its ground, and not from one that keeps it flat', () => {

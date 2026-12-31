@@ -8,8 +8,10 @@ import { TableSetDownService } from '@axe/application/tabletop/table-set-down.se
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { doorInHand } from '@axe/domain/map-editor/doors';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { DEFAULT_FUNCTION_SPEC, type TerrainBlock } from '@axe/domain/tabletop/function-paint';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { blankTableSnapshot } from '@axe/domain/tabletop/table-snapshot';
@@ -153,6 +155,30 @@ describe('TableShelfComponent', () => {
       await fixture.whenStable();
     }
     expect(laid.map(({ things: [one] }) => one.look.locked)).toEqual([false, true]);
+  });
+
+  it('hangs a door in a wall of the table, what the wall is cut into held as it was', async () => {
+    const wall: TerrainBlock = {
+      ...{ identifier: 'wall', col: 3, row: 5, width: 5, height: 1 },
+      spec: { ...DEFAULT_FUNCTION_SPEC.terrain, height: 2, blocksClimb: true, locked: true },
+    };
+    vi.spyOn(TestBed.inject(FunctionalPaintService), 'snapshot').mockReturnValue({
+      ...blankTableSnapshot({ cols: 20, rows: 15, cellPx: 50, gridType: GridType.SQUARE }),
+      terrainBlocks: [wall],
+    });
+    things.hold(doorInHand('door_pressure', 'ハッチ', 'face'));
+    await fixture.whenStable();
+    send('pointerdown', 55, 54, { button: 0 });
+    send('pointerup', 55, 54);
+    await fixture.whenStable();
+
+    const [{ things: set, remove }] = laid;
+    expect(remove).toEqual(['wall']);
+    expect(set.map(({ x, look }) => [x, look.model, look.height, look.locked]).sort()).toEqual([
+      [4, '', 2, true],
+      [5.5, 'door_pressure', 2, true],
+      [7, '', 2, true],
+    ]);
   });
 
   it('gives way to the table on a phone, which holds the thing ready until it is let go of', async () => {

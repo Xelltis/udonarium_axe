@@ -11,8 +11,10 @@ import {
   DungeonRoomRole,
   type DungeonRoomRoleValue,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { type DungeonKitId, dungeonKitPictureUrl } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import type { FurnishingPlan } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import type { MapLighting } from '@axe/domain/tabletop/map-blocks';
+import { placeableModelIconUrl } from '@axe/domain/tabletop/placeable-models';
 
 /** What a room of a style may be: the part it plays, and which of the kinds of room kept for that part. */
 export interface RoomKind {
@@ -148,6 +150,11 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
 
 export function roomStyleOf(id: string): RoomStyle {
   return ROOM_STYLES.find((style) => style.id === id) ?? ROOM_STYLES[0];
+}
+
+/** Where the picture of the walls of a style is served from. */
+export function wallsPictureUrl({ wall }: Pick<RoomStyle, 'wall'>): string {
+  return placeableModelIconUrl(wall) ?? dungeonKitPictureUrl(wall as DungeonKitId);
 }
 
 /** The style walls of a model are first found in, or null for a wall of none. */

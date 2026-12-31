@@ -4,6 +4,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { modelNameOf } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { clamp } from '@axe/core/util/clamp';
+import { doorMirroredTo } from '@axe/domain/map-editor/doors';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import { wholeTurn } from '@axe/domain/map-editor/thing-hands';
@@ -168,7 +169,8 @@ export class MapEditorThingDetailsComponent {
   }
 
   protected setFlag(key: LookFlag, on: boolean): void {
-    this.setLook({ [key]: on });
+    if (key !== 'doorMirrored') return this.setLook({ [key]: on });
+    this.things.change((things) => things.map((thing) => doorMirroredTo(thing, on)));
   }
 
   protected setName(name: string): void {

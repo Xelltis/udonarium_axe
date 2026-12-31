@@ -3,7 +3,8 @@ import type { WallGap, WallLook } from '@axe/domain/tabletop/wall-look';
 import { hidesWhatIsBehind, LOW_WALL_CELLS } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import type { WallArm, WallJoinCell } from '@axe/domain/tabletop/world/wall-joins';
-import { Matrix4, type Object3D, type Vector3 } from 'three/webgpu';
+import { openedBy, openShareOf, type PartOpening } from '@axe/infrastructure/table-3d/door-opening';
+import { Matrix4, type Object3D } from 'three/webgpu';
 
 const RADIANS = Math.PI / 180;
 
@@ -34,7 +35,7 @@ export interface WallKit {
   readonly parts?: readonly {
     readonly within: Matrix4;
     readonly kit?: KitPart;
-    readonly swing?: { readonly hinge: Vector3; readonly deg: number };
+    readonly opening?: PartOpening;
   }[];
 }
 
@@ -183,7 +184,7 @@ function stretchNumber(arm: WallArm, x: number, y: number): number {
  * Where a door or an arch of a kit stands over the gap it fills: round the middle of its block, as the
  * wall on either side runs, as large as it was made in cells, and as tall as its walls. Of the arches,
  * the one made over as many cells is drawn, or the widest the kit has, stretched to the gap, as the
- * doorway, made over one, is. A leaf of the door stands open about its own hinge while the door does.
+ * doorway, made over one, is. The parts of the door that open are as far open as it is.
  */
 function gapStandsOf(model: TableWorldModel, kit: WallKit, gap: NonNullable<TableWorldModel['gap']>): WallStand[][] {
   const box = model.boxPx!;
@@ -204,11 +205,12 @@ function gapStandsOf(model: TableWorldModel, kit: WallKit, gap: NonNullable<Tabl
     const along = (index - (gap.cells - 1) / 2) * cell;
     return { x: model.foot.x + Math.cos(turn) * along, y: model.foot.y + Math.sin(turn) * along };
   });
-  return parts.map(({ within, swing, kit: part }) => {
+  const share = openShareOf(model);
+  return parts.map(({ within, opening, kit: part }) => {
     if (part?.look !== gap.look || (part.cells ?? made) !== made) return [];
     const hung = (tall: number) => {
-      const swung = swing && model.door?.open ? swungAbout(standing(tall), swing) : new Matrix4();
-      return placed.clone().multiply(swung).multiply(standing(tall)).multiply(within);
+      const opened = opening ? openedBy(standing(tall), opening, share) : new Matrix4();
+      return placed.clone().multiply(opened).multiply(standing(tall)).multiply(within);
     };
     const tall = hung(height);
     if (!hidesWhatIsBehind(height / cell)) return [{ tall, low: null, over }];
@@ -218,15 +220,6 @@ function gapStandsOf(model: TableWorldModel, kit: WallKit, gap: NonNullable<Tabl
     }
     return [{ tall, low: new Matrix4().makeTranslation(0, -height - 1, 0).multiply(tall), over }];
   });
-}
-
-/** The turn a leaf swings open by, about its hinge where the scaling puts it, so that it swings unstretched. */
-export function swungAbout(scaling: Matrix4, swing: { readonly hinge: Vector3; readonly deg: number }): Matrix4 {
-  const hinge = swing.hinge.clone().applyMatrix4(scaling);
-  return new Matrix4()
-    .makeTranslation(hinge.x, hinge.y, hinge.z)
-    .multiply(new Matrix4().makeRotationY(swing.deg * RADIANS))
-    .multiply(new Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z));
 }
 
 /**

@@ -245,7 +245,11 @@
       "marsh_ground": "Marsh",
       "rocky_ground": "Rocky ground",
       "castle_flags": "Castle flagstones",
-      "great_hall": "Marble hall floor"
+      "great_hall": "Marble hall floor",
+      "door_bulkhead": "Bulkhead door",
+      "door_pressure": "Pressure hatch",
+      "door_iris": "Iris door",
+      "door_segment": "Blast shutter"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -4502,7 +4506,11 @@
           "door_iron_grate": "Iron grates",
           "door_stone": "Stone doors",
           "door_shutter": "Shutters",
-          "door_saloon": "Saloon doors"
+          "door_saloon": "Saloon doors",
+          "door_bulkhead": "Bulkhead doors",
+          "door_pressure": "Pressure hatches",
+          "door_iris": "Iris doors",
+          "door_segment": "Blast shutters"
         },
         "kind": {
           "battlefield": "Battlefield",
@@ -7155,6 +7163,8 @@
         "putOutDone": "The map is on the table",
         "loadConfirm": "Discard what is being edited and open this file?",
         "clearTable": "The table has {{count}} pieces of terrain this map knows nothing of. Clear them away as you put it out? You can still undo it afterwards.",
+        "clearGround": "The ground of the table still has rises or paint this map knows nothing of. Level it as you put the map out? You can still undo it afterwards.",
+        "clearTableAndGround": "The table has {{count}} pieces of terrain this map knows nothing of, and its ground has rises or paint left on it. Clear it all away as you put the map out? You can still undo it afterwards.",
         "clearTableOk": "Clear and put out",
         "clearTableKeep": "Keep and put out"
       },
@@ -7491,7 +7501,8 @@
         "model_prop_cobweb": "Cobweb",
         "model_prop_cartRuts": "Cart ruts",
         "model_prop_furPelt": "Fur rug",
-        "model_prop_blueCarpet": "Blue carpet"
+        "model_prop_blueCarpet": "Blue carpet",
+        "model_prop_floorHatch": "Floor hatch"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -7499,6 +7510,7 @@
         "of_all": "All",
         "of_mine": "Favourites",
         "of_wall": "Walls, fences",
+        "of_door": "Doors",
         "of_block": "Blocks",
         "of_light": "Lights",
         "of_plant": "Bushes, crops",
@@ -7539,7 +7551,7 @@
         "light_sconce": "Wall torch",
         "light_brazier": "Brazier",
         "light_campfire": "Campfire",
-        "words": "chair=seat;stool=chair seat;bench=chair seat;pew=bench chair;sofa=couch seat;desk=table;table=desk;bed=bunk sleep;barrel=cask keg;crate=box;chest=box trunk coffer;container=box cargo;safe=box vault;jar=pot vase;shelf=rack storage;bookshelf=bookcase library;wardrobe=closet cupboard;candelabra=candle light;fireplace=fire hearth;hearth=fire;campfire=fire;torch=fire light;lamp=light;street=road;oak=tree;beech=tree;birch=tree;poplar=tree;willow=tree;pine=tree;fir=tree;spruce=tree;cherry=tree;maple=tree;ginkgo=tree;mangrove=tree;grove=trees wood forest;bush=shrub grass;cactus=desert;rock=stone boulder;boulder=rock stone;mountain=hill;rubble=debris;stalagmite=cave;wall=fence;fence=wall;palisade=barricade wall;battlement=castle wall;block=box terrain;tower=keep;bridge=crossing;pier=dock;house=home building;shop=store building;inn=building;church=building temple;cart=wagon;banner=flag;sign=board;stall=market;fountain=water;well=water;circle=ritual summoning;altar=ritual temple;shrine=temple;coffin=grave tomb;sarcophagus=coffin tomb;bone=skeleton;skeleton=bones;rack=torture;chain=prison;ladder=climb;lever=switch;cauldron=pot;anvil=smith forge;forge=smith;counter=bar;pipe=tube;pillar=column;stairs=steps;brazier=light fire;campfire=light",
+        "words": "chair=seat;stool=chair seat;bench=chair seat;pew=bench chair;sofa=couch seat;desk=table;table=desk;bed=bunk sleep;barrel=cask keg;crate=box;chest=box trunk coffer;container=box cargo;safe=box vault;jar=pot vase;shelf=rack storage;bookshelf=bookcase library;wardrobe=closet cupboard;candelabra=candle light;fireplace=fire hearth;hearth=fire;campfire=fire;torch=fire light;lamp=light;street=road;oak=tree;beech=tree;birch=tree;poplar=tree;willow=tree;pine=tree;fir=tree;spruce=tree;cherry=tree;maple=tree;ginkgo=tree;mangrove=tree;grove=trees wood forest;bush=shrub grass;cactus=desert;rock=stone boulder;boulder=rock stone;mountain=hill;rubble=debris;stalagmite=cave;wall=fence;fence=wall;palisade=barricade wall;battlement=castle wall;block=box terrain;tower=keep;bridge=crossing;pier=dock;house=home building;shop=store building;inn=building;church=building temple;cart=wagon;banner=flag;sign=board;stall=market;fountain=water;well=water;circle=ritual summoning;altar=ritual temple;shrine=temple;coffin=grave tomb;sarcophagus=coffin tomb;bone=skeleton;skeleton=bones;rack=torture;chain=prison;ladder=climb;lever=switch;cauldron=pot;anvil=smith forge;forge=smith;counter=bar;pipe=tube;pillar=column;stairs=steps;brazier=light fire;campfire=light;hatch=door lid;shutter=door;grate=door;iris=door hatch",
         "of_aged": "Old furniture",
         "aged": "Old {{thing}}",
         "opened": "Opened {{thing}}",
@@ -7776,7 +7788,10 @@
         "kind_hall": "Living room",
         "kind_bedroom": "Bedroom",
         "kind_kitchen": "Kitchen",
-        "kind_deadEnd": "Storeroom"
+        "kind_deadEnd": "Storeroom",
+        "doors": "Kind of door",
+        "doorOfWalls": "As the walls have theirs",
+        "turnRound": "Open to the other side"
       },
       "soft": {
         "title": "How to paint",

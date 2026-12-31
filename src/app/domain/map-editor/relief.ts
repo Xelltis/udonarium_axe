@@ -171,6 +171,13 @@ export function sceneSpeaksForRelief(scene: MapScene): boolean {
   return scene.paintedRelief === true || scene.layers.some((layer) => layer.kind === 'relief');
 }
 
+/** What a table's ground is written as to lie flat, with nothing painted on it: each of its chunks that does not already. */
+export function groundLevelled(kept: readonly GroundChunkData[]): GroundChunkData[] {
+  return kept
+    .filter(({ heights, paint, treads }) => !isFlat(heights) || isPainted(paint) || hasTreads(treads))
+    .map(({ cx, cy }) => ({ cx, cy, heights: new Int16Array(GROUND_CHUNK_SAMPLE_COUNT), paint: null }));
+}
+
 /**
  * A relief layer holding the heights and the paint of a table's ground, or none where the ground is
  * flat and painted nowhere.

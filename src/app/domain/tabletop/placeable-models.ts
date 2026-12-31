@@ -1,6 +1,7 @@
 import { BUNDLED_LIGHT_MODELS } from '@axe/core/storage/bundled-models';
 import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
 import { DUNGEON_KIT_IDS, DUNGEON_MODEL_IDS } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import { DOOR_KINDS } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { OUTFIT_MODELS } from '@axe/domain/tabletop/outfit-models';
 
 /** The shelves the bundled models that may be painted onto a map are kept on, in the order offered. */
@@ -327,10 +328,11 @@ export function isBundledModelName(id: string): boolean {
   return bundledModelUrl(id) !== null;
 }
 
-/** The models pictured though they are not on the shelf themselves: a dungeon's own furniture and stairs, the groves of a battlefield, the lights. */
+/** The models pictured though they are not on the shelf themselves: a dungeon's own furniture and stairs, the groves of a battlefield, the lights, the doors. */
 const PICTURED_BESIDES: ReadonlySet<string> = new Set([
   ...DUNGEON_MODEL_IDS.filter((id) => !(DUNGEON_KIT_IDS as readonly string[]).includes(id)),
   ...Object.keys(BUNDLED_LIGHT_MODELS),
+  ...DOOR_KINDS,
   ...['', 'Autumn', 'Burnt', 'Desert', 'Marsh', 'Spring', 'Winter'].map((season) => `grove_quad${season}`),
 ]);
 

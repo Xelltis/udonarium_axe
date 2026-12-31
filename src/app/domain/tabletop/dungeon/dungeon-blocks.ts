@@ -1,5 +1,6 @@
 import { DungeonPropId, TextureId } from '@axe/domain/media/texture-catalog';
 import { type Side, TURN_TO_FACE } from '@axe/domain/tabletop/cell-steps';
+import { leavesHungWhole } from '@axe/domain/tabletop/dungeon/door-hanging';
 import { DungeonAtmosphere, WaterwayPlan } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import {
   cellAt,
@@ -24,6 +25,7 @@ import {
   DOOR_MODELS,
   type DoorKind,
   doorModelTurn,
+  DOORS_HUNG_WHOLE,
   DOORS_SEEN_OVER,
   FURNISHING_MODELS,
   FURNISHING_SEGMENT_MODELS,
@@ -619,7 +621,8 @@ export function layoutToBlocks(
   if (options.placeDoors) {
     const prop = options.door ?? doorPropFor(atmosphere);
     const doorStyle = options.door ? DOOR_KIND_STYLES[options.door] : atmosphere.doorStyle;
-    for (const leaf of layout.doorLeaves) {
+    const leaves = DOORS_HUNG_WHOLE.includes(prop) ? leavesHungWhole(layout.doorLeaves) : layout.doorLeaves;
+    for (const leaf of leaves) {
       const hung = { x: leaf.x, y: leaf.y, w: leaf.w, h: leaf.h };
       // A door dressed as its wall is drawn as that wall too: a model of a door would give it away.
       const gate = kit && !options.door && !atmosphere.ownDoors && !isHexGrid(gridType) ? kit : undefined;

@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { clamp } from '@axe/core/util/clamp';
+import { doorTurnedRound, isDoor } from '@axe/domain/map-editor/doors';
 import { type Fitter, roomBared, roomFitted } from '@axe/domain/map-editor/room-fitting';
 import {
   hasRoomFloor,
@@ -12,6 +13,7 @@ import {
   roomFloorOf,
 } from '@axe/domain/map-editor/room-floor';
 import {
+  doorKindAt,
   openedAt,
   type Opening,
   openingAt,
@@ -58,6 +60,7 @@ import {
   WALL_TEXTURE_ASSET_URLS,
   WALL_TOP_TEXTURE,
 } from '@axe/domain/media/texture-catalog';
+import type { DoorKind } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import {
   cellCenterOf,
   type CellGrid,
@@ -486,6 +489,33 @@ export class MapEditorRooms {
       if (isPaved) liftRoomFloor(this.state.current, cells, this.grid());
       else this.pave(cells, this.roomStyle().floor);
     });
+  }
+
+  /** The kind of door at the cell of wall picked, null for one as its walls have theirs; undefined where there is no door. */
+  readonly doorKind = computed(() => {
+    const wall = this.wall();
+    return wall ? doorKindAt(this.built(), wall.cell) : undefined;
+  });
+
+  /** The style of the walls beside the cell of wall picked; null for none, or for walls of no style. */
+  readonly wallStyle = computed(() => {
+    const wall = this.wall();
+    return wall && styleOfWall(this.wallModelAt(wall.cell));
+  });
+
+  /** Hangs another kind of door at the cell of wall picked, or the one its walls have for null. */
+  hang(kind: DoorKind | null): void {
+    const wall = this.wall();
+    if (!wall || this.doorKind() === kind) return;
+    const beside = besideCell(this.grid(), wall.cell).filter((cell) => cell >= 0);
+    this.write(openedAt(this.things(), wall.cell, 'door', beside, this.builder(), kind));
+  }
+
+  /** Hangs the door at the cell of wall picked the other way round, for it to open to the other side. */
+  turnDoorRound(): void {
+    const door = this.pickedThing();
+    if (!door || !isDoor(door)) return;
+    this.write(this.things().map((thing) => (thing === door ? doorTurnedRound(door) : thing)));
   }
 
   /** Makes the cell of wall picked something else. */

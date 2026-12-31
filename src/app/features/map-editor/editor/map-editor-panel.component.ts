@@ -60,7 +60,11 @@ import type { GroundPoint } from '@axe/domain/tabletop/ground/ground-along';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import { MapEditorDraftsService } from '@axe/features/map-editor/editor/map-editor-drafts.service';
-import { FunctionApplyResult, MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
+import {
+  FunctionApplyResult,
+  MapEditorFilesService,
+  type Strangers,
+} from '@axe/features/map-editor/editor/map-editor-files.service';
 import { type FingersMove, MapEditorFingers } from '@axe/features/map-editor/editor/map-editor-fingers';
 import { MapEditorFunctionPaintComponent } from '@axe/features/map-editor/editor/map-editor-function-paint.component';
 import { MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-gesture';
@@ -2011,7 +2015,7 @@ export class MapEditorPanelComponent {
     this.busy.set(true);
     try {
       const strangers = this.files.strangersOnTable();
-      const clearing = strangers > 0 && (await this.asksToClear(strangers));
+      const clearing = (strangers.blocks > 0 || strangers.ground) && (await this.asksToClear(strangers));
       if (this.reportFunctionApply(await this.files.putOut(this.exportScale(), clearing)))
         this.saidPutOut('putOutDone');
     } catch {
@@ -2021,10 +2025,11 @@ export class MapEditorPanelComponent {
     }
   }
 
-  /** Asks whether the blocks of another place still on the table are to go as the map is put out; left where they are otherwise. */
-  private asksToClear(count: number): Promise<boolean> {
+  /** Asks whether what is on the table of another place is to go as the map is put out; left as it is otherwise. */
+  private asksToClear({ blocks, ground }: Strangers): Promise<boolean> {
+    const asked = blocks < 1 ? 'clearGround' : ground ? 'clearTableAndGround' : 'clearTable';
     return this.confirm.ask({
-      message: this.t('feature.mapEditor.actions.clearTable', { count }),
+      message: this.t(`feature.mapEditor.actions.${asked}`, { count: blocks }),
       okLabel: this.t('feature.mapEditor.actions.clearTableOk'),
       cancelLabel: this.t('feature.mapEditor.actions.clearTableKeep'),
     });

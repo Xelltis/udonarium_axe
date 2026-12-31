@@ -7,6 +7,7 @@ import { serializeScene } from '@axe/domain/map-editor/serialize';
 import { TableSnapshot } from '@axe/domain/map-editor/table-import';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
@@ -142,13 +143,28 @@ describe('MapEditorFilesService', () => {
     vi.spyOn(paint, 'snapshot').mockReturnValue(table({ terrainBlocks: [block('a', 1), block('b', 3)] }));
     vi.spyOn(files, 'bake').mockResolvedValue(ImageFile.createEmpty('baked'));
     const apply = vi.spyOn(paint, 'apply').mockReturnValue(new Map());
-    expect(files.strangersOnTable()).toBe(2);
+    expect(files.strangersOnTable()).toEqual({ blocks: 2, ground: false });
 
     await files.putOut(1, true);
     expect([...apply.mock.calls[0][0].things!.remove].sort()).toEqual(['a', 'b']);
 
     await files.bringInTable(() => Promise.resolve(true));
-    expect(files.strangersOnTable()).toBe(0);
+    expect(files.strangersOnTable()).toEqual({ blocks: 0, ground: false });
+  });
+
+  it('levels the hills of another place only where told to clear, and where the map says nothing of the ground', async () => {
+    const hill = { cx: 0, cy: 0, heights: new Int16Array(GROUND_CHUNK_SAMPLE_COUNT).fill(64), paint: null };
+    vi.spyOn(paint, 'snapshot').mockReturnValue(table({ groundChunks: [hill] }));
+    vi.spyOn(files, 'bake').mockResolvedValue(ImageFile.createEmpty('baked'));
+    const apply = vi.spyOn(paint, 'apply').mockReturnValue(new Map());
+    expect(files.strangersOnTable()).toEqual({ blocks: 0, ground: true });
+
+    await files.putOut(1, true);
+    const [level] = apply.mock.calls[0][0].ground!;
+    expect(level.heights.every((height) => height === 0)).toBe(true);
+
+    state.current.paintedRelief = true;
+    expect(files.strangersOnTable()).toEqual({ blocks: 0, ground: false });
   });
 
   describe('laying 3D objects painted', () => {

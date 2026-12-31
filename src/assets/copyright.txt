@@ -23,7 +23,8 @@ Comment: 本プロジェクトで作成した素材です。作り方は次の�
  images/walls/wall_neon_bar.webpは、本プロジェクトで描いたmodels/dungeon/wall_neonBar.glbの壁の絵から切り出したもの。
  images/walls/wall_bar_brick.webpとimages/tiles/bar_terrazzo.webpはAdobe Fireflyによる
  生成で、焼き込まれた照り返しと色むらを均し、繰り返しても継ぎ目が出ないよう切り出したもの。
- images/tiles/metal_grate.webpとimages/dungeon/*.webpは作図。
+ images/tiles/metal_grate.webpとimages/dungeon/*.webpは作図。ただし
+ images/dungeon/のdoor_bulkhead・door_pressure・door_iris・door_segmentは、models/props/の同じ名前の扉を正面から描いたもの。
  images/lights/*.webpはローカルのComfyUIによる生成で、背景を抜いたもの。
  images/tiles/poison_pool.webpとimages/walls/cactus_skin.webpもローカルの
  ComfyUIによる生成で、繰り返しても継ぎ目が出ないよう処理したもの。
@@ -234,7 +235,8 @@ Copyright: 2026 SavageChieftain / Xelltis（形・ぬめりと汚れの絵・看
  ambientCG (ambientcg.com)（木・樹皮・金属・塗装した金属・革・布・コンクリート・岩の写真）
 License: MIT and CC0-1.0
 Comment: ダンジョンの家具（木箱・スツール・事務机・賭博台・瓦礫・コンテナ・カウンター・売り台・
- バーのテーブル）と扉（板戸・鉄の扉・鉄格子・石の扉・シャッター・サルーンの扉）、下水道の物
+ バーのテーブル）と扉（板戸・鉄の扉・鉄格子・石の扉・シャッター・サルーンの扉と、宇宙船の
+ 隔壁扉・気密ハッチ・絞り羽根の扉・装甲シャッター）、下水道の物
  （排水管・樽・バルブの付いた配管・鉄のはしご・配管の直管とバルブ付きと曲がりと端）の3Dモデル。
  違法BARの物（ネオン看板3種・バーカウンター・酒棚・ボックス席・ローテーブル・ジュークボックス・
  スロット台・アーケード筐体・ルーレット台・自販機・商品棚・金庫・大机・蒸留器・スピーカー・水槽・
@@ -251,7 +253,8 @@ Comment: ダンジョンの家具（木箱・スツール・事務机・賭博�
  まだらに混ぜたもの。大聖堂と地下墓地と溶岩の坑道と奈落の城の迷宮の物は、Blenderで陰と細かな凹凸を
  絵に焼き込んだもので、Rock023・Rock030・Rock048・Planks037A・Metal063から。鉱脈の結晶の色と光と、
  拷問台と吊り鎖の血の染み、床に彫って血を流した魔法陣の溝は本プロジェクトで作成した（MIT）。火薬の樽の導火線はFabric030、帯の赤い板と
- 炎の印は本プロジェクトで描いた（MIT）。排水管の口のぬめりと壁を伝う汚れの絵は本プロジェクトで
+ 炎の印は本プロジェクトで描いた（MIT）。宇宙船の扉4点は、形も、塗装・鋼・汚れ・縞・光る表示の絵も本プロジェクトで
+ 作成し、Blenderで陰と細かな凹凸を焼き込んだもの（MIT）。排水管の口のぬめりと壁を伝う汚れの絵は本プロジェクトで
  描いた（MIT）。
  ネオン看板の絵記号、画面・リールの絵、缶や瓶のラベル、ルーレットの盤面、本の背表紙、魔法陣と
  ルーン、羊皮紙、炎と熾火、金貨、布団や袋の織り目、祭壇の掛け布の太陽、看板などの絵は、

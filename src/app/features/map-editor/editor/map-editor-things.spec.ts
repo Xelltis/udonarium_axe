@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { doorInHand } from '@axe/domain/map-editor/doors';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { SHELF_THINGS, thingOffShelf } from '@axe/domain/map-editor/thing-shelves';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
@@ -66,6 +67,47 @@ describe('MapEditorThings', () => {
 
     things.bring({ x: 5.53, y: 5.61 }, true);
     expect(things.inHandAt()).toEqual({ x: 5.53, y: 5.61, turn: 0 });
+  });
+
+  it('hangs a door in the wall it is let go over, one at a press however things are laid, and sets it on bare ground', () => {
+    const [x, y] = [5.5, 4.5];
+    for (const col of [4.5, 5.5, 6.5]) setDown('stone_room_wall', col, y);
+    const walls = things.all().length;
+    things.hold(doorInHand('door_bulkhead', '隔壁扉', 'face'));
+    things.laying.set('row');
+    things.bring({ x: x + 0.3, y: y - 0.4 });
+    expect(things.inHandAt()).toEqual({ x, y, turn: 0 });
+    things.beginStroke({ x: x + 0.3, y: y - 0.4 }, false);
+    things.strokeTo({ x: 9, y });
+    things.endStroke();
+
+    expect(things.all()).toHaveLength(walls);
+    const [door] = things.picked();
+    expect(door).toMatchObject({ x, y, look: { model: 'door_bulkhead' } });
+    expect(things.isOfWall(door)).toBe(true);
+    state.undo();
+    expect(things.all().every(({ look }) => look.doorStyle === 'none')).toBe(true);
+
+    things.laying.set('one');
+    things.bring({ x, y }, true);
+    expect(things.setDown()).toBe(true);
+    expect(things.all()).toHaveLength(walls + 1);
+    expect(things.isOfWall(things.all().at(-1)!)).toBe(false);
+  });
+
+  it('swaps a door for another where it hangs, as tall and as locked as it was', () => {
+    setDown('stone_room_wall', 5.5, 4.5);
+    things.hold(doorInHand('door_wood', '板戸', 'face'));
+    things.bring({ x: 5.5, y: 4.5 });
+    things.setDown();
+    things.change((picked) => picked.map((one) => ({ ...one, look: { ...one.look, doorLocked: true, height: 3 } })));
+    things.swapFor(doorInHand('door_iris', '絞り', 'face'));
+    expect(things.all()).toHaveLength(1);
+    expect(things.all()[0]).toMatchObject({
+      x: 5.5,
+      y: 4.5,
+      look: { model: 'door_iris', doorLocked: true, height: 3 },
+    });
   });
 
   it('carries one thing as it would be let go, as a single step however far it goes', () => {

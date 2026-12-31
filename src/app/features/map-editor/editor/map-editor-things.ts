@@ -1,4 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { cellUnder, doorRehung, hangsInWalls, isDoor } from '@axe/domain/map-editor/doors';
+import { doorHungIn, hungIn } from '@axe/domain/map-editor/room-making';
+import { builtOn } from '@axe/domain/map-editor/rooms';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { cellsFilledBy, isWall, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
@@ -25,7 +28,7 @@ import {
   type Strewing,
   strewnInCell,
 } from '@axe/domain/map-editor/thing-strew';
-import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 
 /** How far copies are set down from what they were copied from, in cells, for both to be seen. */
@@ -74,6 +77,9 @@ export class MapEditorThings {
   readonly inHandAt = signal<ThingStand | null>(null);
   private readonly pickedIds = signal<ReadonlySet<string>>(new Set());
   private carried: Carried | null = null;
+  /** The cell of wall the door in hand would hang in where it was brought to, and what of the walls was cut for doors so far. */
+  private doorway: number | null = null;
+  private readonly ofWalls = new Set<string>();
   /** The things put out of sight while the rest of the map is worked on; they are on the table all the same. */
   readonly hidden = signal<ReadonlySet<string>>(new Set());
   /** How what is held is set down: one at a press, one to a cell along the way of the hand, or strewn about. */
@@ -137,7 +143,12 @@ export class MapEditorThings {
   swapFor(thing: ThingInHand): void {
     this.swapping.set(false);
     this.change((things) =>
-      things.map(({ look: { locked }, ...was }) => {
+      things.map((one) => {
+        if (isDoor(one) && isDoor(thing) && hangsInWalls(thing)) return doorRehung(one, thing.look);
+        const {
+          look: { locked },
+          ...was
+        } = one;
         const { turn: _turn, lift: _lift, ...other } = thing;
         return { ...was, ...other, look: { ...other.look, locked } };
       })
@@ -153,6 +164,15 @@ export class MapEditorThings {
   private readonly walls = computed<ReadonlySet<string>>(
     () => new Set(this.all().filter(isWall).flatMap(cellsFilledBy))
   );
+
+  private readonly built = computed(() => builtOn(this.all(), this.grid()));
+
+  /** The cell of what is built there a door held at a point would hang in; null for anything else, or over bare ground. */
+  private doorwayAt(thing: Pick<SceneThing, 'look'>, at: MapSpot, free: boolean): number | null {
+    if (free || !hangsInWalls(thing)) return null;
+    const cell = cellUnder(at, this.grid());
+    return this.built().has(cell) ? cell : null;
+  }
 
   /** Where a thing let go at a point comes to stand: against a wall for one with a back, unless the hand asks to be free. */
   private standOf(thing: ThingShape & Pick<SceneThing, 'look'>, at: MapSpot, free: boolean): ThingStand {
@@ -206,6 +226,7 @@ export class MapEditorThings {
   hold(thing: ThingInHand | null): void {
     this.inHand.set(thing);
     this.inHandAt.set(null);
+    this.doorway = null;
     this.reach.set(null);
     if (thing) this.pickedIds.set(new Set());
   }
@@ -215,9 +236,36 @@ export class MapEditorThings {
     const thing = this.inHand();
     const { cols, rows } = this.state.current;
     const over = at !== null && at.x >= 0 && at.y >= 0 && at.x <= cols && at.y <= rows;
-    this.inHandAt.set(thing && at && over ? this.standOf(thing, at, free) : null);
+    const doorway = thing && at && over ? this.doorwayAt(thing, at, free) : null;
+    this.doorway = doorway;
+    if (thing && doorway !== null) this.inHandAt.set(this.hungStand(thing, doorway));
+    else this.inHandAt.set(thing && at && over ? this.standOf(thing, at, free) : null);
     const strews = thing !== null && this.laying() === 'strew' && at !== null && over;
     this.reach.set(strews ? { x: at.x, y: at.y, radius: this.strewing().radius } : null);
+  }
+
+  /** Where a door would stand hung in what is built on a cell. */
+  private hungStand(thing: ThingInHand, cell: number): ThingStand | null {
+    const grid = this.grid();
+    const hung = hungIn(this.built(), cell, thing.turn, grid);
+    const { x, y } = cellCenterOf(grid, cell);
+    return hung && { x: x / grid.sizePx, y: y / grid.sizePx, turn: hung.turn };
+  }
+
+  /** Whether a thing is not one the hand set down, but what a wall was cut into for a door, or that door, which stays held as the wall was. */
+  isOfWall({ id }: SceneThing): boolean {
+    return this.ofWalls.has(id);
+  }
+
+  /** Hangs the door held in the wall on a cell, which is cut open for it, and picks it. */
+  private hang(door: ThingInHand, cell: number): boolean {
+    const before = new Set(this.all().map(({ id }) => id));
+    const things = doorHungIn(this.all(), cell, door, { grid: this.grid(), newId });
+    if (!things) return false;
+    for (const { id } of things) if (!before.has(id)) this.ofWalls.add(id);
+    this.commit(things);
+    this.pickedIds.set(new Set([things[things.length - 1].id]));
+    return true;
   }
 
   /** Sets what is held down where it was brought to, keeping it in hand for another, and picks it. */
@@ -225,6 +273,7 @@ export class MapEditorThings {
     const thing = this.inHand();
     const stand = this.inHandAt();
     if (!thing || !stand) return false;
+    if (this.doorway !== null) return this.hang(thing, this.doorway);
     const made: SceneThing = { ...thing, ...stand, id: newId() };
     this.commit([...this.all(), made]);
     this.pickedIds.set(new Set([made.id]));
@@ -236,6 +285,11 @@ export class MapEditorThings {
    * such things off it: one step of the history from here until {@link endStroke}.
    */
   beginStroke(at: MapSpot, clears: boolean): void {
+    // A door is hung one at a press however other things are laid: a wall is no ground to lay a row of them along.
+    if (this.doorway !== null) {
+      this.setDown();
+      return;
+    }
     const before = this.all();
     const taken = new Set(
       before.filter(({ look }) => look.height >= TAKES_FROM).flatMap((thing) => cellsFilledBy(thing))

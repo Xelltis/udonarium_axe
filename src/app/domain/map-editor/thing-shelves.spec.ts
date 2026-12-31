@@ -37,6 +37,7 @@ describe('the shelves of the map editor', () => {
     ['prop_catapult', 'war'],
     ['prop_loom', 'village'],
     ['span_ice', 'bridge'],
+    ['prop_floorHatch', 'door'],
   ])('keeps %s on the shelf %s', (model, shelf) => {
     expect(shelfOfModel(model)).toBe(shelf);
   });
@@ -55,6 +56,12 @@ describe('the shelves of the map editor', () => {
     }
     expect(off('wall_brick', { wall: 'held', top: 'top' }).look.images).toMatchObject({ wall: 'held', floor: 'top' });
     expect(off('clear').look.images).toMatchObject({ wall: '', floor: '' });
+  });
+
+  it('hands out a door that is no wall, wearing the picture of its kind where no model is drawn', () => {
+    const door = off('door_pressure', { wall: 'held', top: 'held' });
+    expect(isWall(door)).toBe(false);
+    expect(door).toMatchObject({ width: 1, depth: 0.25, look: { model: 'door_pressure', images: { wall: 'held' } } });
   });
 
   it('leaves out nothing a generated dungeon is furnished with', () => {
