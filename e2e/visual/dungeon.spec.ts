@@ -14,13 +14,13 @@ import {
   snap,
 } from './fixtures';
 
-/** The same dungeon every run: the generator lays rooms and walls out from the seed alone. */
 /**
  * What the page's randomness is started over from as a map is generated: not what it was started from as the page was
  * opened, whose numbers would come again. The scene tells its parts apart by numbers drawn from it, and two of the
  * same number were taken for one, the board being left without its picture.
  */
 const GENERATED_FROM = 0x51ed270b;
+/** The same dungeon every run: the generator lays rooms and walls out from the seed alone. */
 const SEED = '1278372739';
 /** Few rooms, so a board a software rasteriser has to draw stays small enough to settle. */
 const ROOMS = '3';
