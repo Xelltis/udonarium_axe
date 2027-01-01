@@ -12,8 +12,8 @@ import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { roomBuilder } from '@axe/testing/room-builder';
 
 describe('the styles rooms are built in', () => {
-  it('has every place built of a kit, seven houses, a school, a hospital, a ship, two kinds of shop and a tower, each with rooms of several kinds, named each once', () => {
-    expect(ROOM_STYLES).toHaveLength(37);
+  it('has every place built of a kit, seven houses, a school, a hospital, a temple, a ship, two kinds of shop and a tower, each with rooms of several kinds, named each once', () => {
+    expect(ROOM_STYLES).toHaveLength(38);
     expect(new Set(ROOM_STYLES.map(({ id }) => id)).size).toBe(ROOM_STYLES.length);
     for (const { id, kinds } of ROOM_STYLES) {
       expect([id, kinds.length >= 3]).toEqual([id, true]);

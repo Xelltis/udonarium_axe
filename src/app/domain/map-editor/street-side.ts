@@ -26,7 +26,17 @@ import { isFrontLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
 export interface StreetSide {
   readonly awnings?: readonly FurnishingId[];
   readonly porch?: FurnishingId;
-  readonly stands: readonly { readonly piece: FurnishingId; readonly most: number }[];
+  readonly stands: readonly OnStreet[];
+}
+
+/**
+ * What stands before the walls, and the most of it. What reaches out over the wall it stands before, as a tree rooted on top of
+ * that does, tells the ground its foot takes, in cells: that alone is to be clear, and lies under the middle of it.
+ */
+export interface OnStreet {
+  readonly piece: FurnishingId;
+  readonly most: number;
+  readonly foot?: { readonly wide: number; readonly deep: number };
 }
 
 /** How far out from the middle of a wall what hangs on it begins, and what stands before it, clear of a sill, in cells. */
@@ -125,15 +135,26 @@ export function streetLaid(
   })).sort((a, b) => b.to - b.from - (a.to - a.from));
   const taken = [...things.filter((thing) => !builtKindOf(thing) && thing.lift < 1), ...porch].map(standOf);
   const stood: SceneThing[] = [];
-  for (const { piece, most } of had.stands) {
+  for (const { piece, most, foot } of had.stands) {
     let left = most;
+    const whole = made(piece, 0, 0);
+    const width = foot?.wide ?? whole.width;
+    const from = foot ? CLEAR + (foot.deep - whole.depth) / 2 : CLEAR;
+    const footOf = (thing: SceneThing) => (foot ? { ...thing, width: foot.wide, depth: foot.deep } : thing);
     for (const stretch of stretches) {
-      const { width } = made(piece, 0, 0);
       while (left > 0 && stretch.to - stretch.from >= width) {
-        const thing = made(piece, stretch.isFromEnd ? stretch.to - width / 2 : stretch.from + width / 2, CLEAR);
-        if (stretch.isFromEnd) stretch.to -= width;
+        // What is rooted on a wall stands amid it, and the rest from the way in, or the middle of the side, on.
+        const at = foot
+          ? (stretch.from + stretch.to) / 2
+          : stretch.isFromEnd
+            ? stretch.to - width / 2
+            : stretch.from + width / 2;
+        const thing = made(piece, at, from);
+        if (foot) stretches.push({ ...stretch, from: at + width / 2, isFromEnd: false });
+        if (foot || stretch.isFromEnd) stretch.to = at - width / 2;
         else stretch.from += width;
-        if (!isOpenGround(thing) || !taken.every((other) => isApart(standOf(thing), other))) continue;
+        const on = footOf(thing);
+        if (!isOpenGround(on) || !taken.every((other) => isApart(standOf(on), other))) continue;
         stood.push(thing);
         left--;
       }

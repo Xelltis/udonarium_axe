@@ -56,6 +56,17 @@ describe('doors', () => {
     expect(doorKindAt(builtOn(room, grid), down)).toBeUndefined();
   });
 
+  it('is gone and seen through where there is no leaf in it, and by nobody through one that has', () => {
+    const looks = (['door_templeway', 'door_temple'] as const).map(
+      (kind) => doorIn(openedAt(room, down, 'door', beside(down), builder, kind), down).look
+    );
+    expect(looks).toMatchObject([
+      { passage: 'open', blocksSight: false, blocksLight: false },
+      { blocksSight: true, blocksLight: true },
+    ]);
+    expect(looks[1].passage ?? '').not.toBe('open');
+  });
+
   it('is as thick as it is made for its walls, put in place of a thinner one as well', () => {
     for (const cell of [across, down]) {
       const thin = openedAt(room, cell, 'door', beside(cell), builder, 'door_wood');

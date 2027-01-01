@@ -245,6 +245,21 @@ export const FURNISHING_MODEL_IDS = [
   'prop_waitingBench',
   'door_ward',
   'door_theatre',
+  'prop_fallenBlocks',
+  'prop_carvedStele',
+  'prop_roundAltar',
+  'prop_censerStand',
+  'prop_fallenPilaster',
+  'prop_poolEdge',
+  'prop_bathPool',
+  'prop_shrineBase',
+  'prop_brokenJar',
+  'prop_wallTree',
+  'prop_fernClump',
+  'prop_tangledVines',
+  'prop_floweringVine',
+  'door_templeway',
+  'door_temple',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -328,6 +343,8 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_parlour_ruin: 'door_parlour_ruin',
   door_ward: 'door_ward',
   door_theatre: 'door_theatre',
+  door_templeway: 'door_templeway',
+  door_temple: 'door_temple',
 };
 
 /**
@@ -374,6 +391,8 @@ export const DOOR_KINDS = [
   'door_fusuma_ruin',
   'door_ward',
   'door_theatre',
+  'door_templeway',
+  'door_temple',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -398,6 +417,8 @@ export const DOORS_THICK: Readonly<Partial<Record<DoorKind, number>>> = {
   door_parlour_ruin: 0.3,
   door_ward: 0.38,
   door_theatre: 0.27,
+  door_templeway: 0.54,
+  door_temple: 0.54,
 };
 
 /** The doors hung in the walls of rooms. */
@@ -438,6 +459,8 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_parlour_ruin: 'swing',
   door_ward: 'slide',
   door_theatre: 'swing',
+  door_templeway: 'swing',
+  door_temple: 'slide',
 };
 
 /**
@@ -458,6 +481,9 @@ export const DOORS_HUNG_WHOLE: readonly DungeonPropId[] = [
   'door_mansion_ruin',
   'door_theatre',
 ];
+
+/** The doorways hung as a door is that have no leaf in them, which everybody goes and sees through. */
+export const DOORS_LEAFLESS: readonly DungeonPropId[] = ['door_templeway'];
 
 /** The doors that hang at waist height, which what stands on either side sees over. */
 export const DOORS_SEEN_OVER: readonly DungeonPropId[] = ['door_saloon', 'door_wicket'];

@@ -10,6 +10,7 @@ import {
   DOOR_MODELS,
   type DoorKind,
   doorModelTurn,
+  DOORS_LEAFLESS,
   DOORS_SEEN_OVER,
   DOORS_THICK,
   GATES_TALL,
@@ -53,7 +54,8 @@ export function doorThickOf(look: Pick<ThingLook, 'model'>): number {
 
 /** How a door looks, shut and so tall, a wall running across the board from side to side beside it. */
 export function doorLook(hung: DoorHung, name: string, height: number, face: string): ThingLook {
-  const seenOver = DOORS_SEEN_OVER.includes(hung.door);
+  const isLeafless = DOORS_LEAFLESS.includes(hung.door);
+  const seenOver = isLeafless || DOORS_SEEN_OVER.includes(hung.door);
   return {
     ...PLAIN,
     name,
@@ -62,6 +64,7 @@ export function doorLook(hung: DoorHung, name: string, height: number, face: str
     blocksSight: !seenOver,
     blocksLight: !seenOver,
     blocksClimb: true,
+    ...(isLeafless ? { passage: 'open' as const } : {}),
     tiledTexture: true,
     locked: true,
     doorStyle: hung.doorStyle,

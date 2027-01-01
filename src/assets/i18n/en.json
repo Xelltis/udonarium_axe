@@ -308,7 +308,12 @@
       "worn_tatami": "Worn-out tatami",
       "chipped_checker": "Chipped chequered tiles",
       "door_ward": "Ward sliding door",
-      "door_theatre": "Swing doors with round windows"
+      "door_theatre": "Swing doors with round windows",
+      "temple_paving": "Mossy great paving",
+      "jungle_soil": "Red jungle earth",
+      "root_litter": "Leaves and roots",
+      "door_templeway": "Framed stone doorway",
+      "door_temple": "Sliding stone door"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -4607,7 +4612,20 @@
           "receptionDesk": "Reception counter",
           "morgueDrawers": "Mortuary drawers",
           "dripScreen": "Drip stand and screen",
-          "waitingBench": "Waiting-room bench"
+          "waitingBench": "Waiting-room bench",
+          "fallenBlocks": "Heap of fallen blocks",
+          "carvedStele": "Carved standing stone",
+          "roundAltar": "Round altar",
+          "censerStand": "Stone censer",
+          "fallenPilaster": "Fallen pilaster",
+          "poolEdge": "Edge of a bathing pool",
+          "bathPool": "Bathing pool",
+          "shrineBase": "Shrine pedestal",
+          "brokenJar": "Broken great jar",
+          "wallTree": "Tree rooted on a wall",
+          "fernClump": "Ferns",
+          "tangledVines": "Tangled creepers",
+          "floweringVine": "Flowering creeper"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -4735,7 +4753,9 @@
           "door_classroom_ruin": "Classroom door off its rail",
           "door_fusuma_ruin": "Torn fusuma",
           "door_ward": "Ward sliding door",
-          "door_theatre": "Swing doors with round windows"
+          "door_theatre": "Swing doors with round windows",
+          "door_templeway": "Framed stone doorway",
+          "door_temple": "Sliding stone door"
         },
         "kind": {
           "battlefield": "Battlefield",
@@ -7955,7 +7975,40 @@
         "model_prop_brickWeir": "Brick weir",
         "model_prop_plankBridge": "Iron walkway plate",
         "model_prop_rungShaft": "Shaft with iron rungs",
-        "model_prop_ironManhole": "Iron manhole cover"
+        "model_prop_ironManhole": "Iron manhole cover",
+        "model_temple_wall": "Stone gallery wall",
+        "model_temple_ruin_wall": "Overgrown broken wall",
+        "model_prop_stoneRail": "Round stone balustrade",
+        "model_prop_fallenBlocks": "Heap of fallen blocks",
+        "model_prop_carvedStele": "Carved standing stone",
+        "model_prop_roundAltar": "Round altar",
+        "model_prop_censerStand": "Stone censer",
+        "model_prop_fallenPilaster": "Fallen pilaster",
+        "model_prop_poolEdge": "Edge of a bathing pool",
+        "model_prop_bathPool": "Bathing pool",
+        "model_prop_mossySteps": "Mossy steps",
+        "model_prop_shrineBase": "Shrine pedestal",
+        "model_prop_brokenJar": "Broken great jar",
+        "model_prop_buttressTree": "Buttressed jungle tree",
+        "model_prop_wallTree": "Tree rooted on a wall",
+        "model_prop_rootCurtain": "Curtain of roots",
+        "model_prop_fernClump": "Ferns",
+        "model_prop_broadLeaves": "Broad-leaved thicket",
+        "model_prop_tangledVines": "Tangled creepers",
+        "model_prop_jungleLog": "Fallen jungle trunk",
+        "model_prop_vineBridge": "Creeper bridge",
+        "model_prop_floweringVine": "Flowering creeper",
+        "model_prop_greatBoulder": "Great round boulder",
+        "model_prop_dartWall": "Wall of dart holes",
+        "model_prop_sinkingSlab": "Sinking slab",
+        "model_prop_jewelPedestal": "Jewel pedestal",
+        "model_prop_stonePortcullis": "Stone portcullis",
+        "model_prop_digTrench": "Excavation trench",
+        "model_prop_digScaffold": "Timber scaffold",
+        "model_prop_siftingTable": "Sifting frame",
+        "model_prop_diggersBarrow": "Barrow of earth",
+        "model_prop_findsTable": "Table of finds",
+        "model_prop_ropeLadder": "Rope ladder"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -8026,7 +8079,9 @@
         "of_houseWall": "House walls",
         "of_shopping": "Shops of today",
         "of_mansion": "Mansions and ruins",
-        "of_derelict": "Derelict furniture"
+        "of_derelict": "Derelict furniture",
+        "of_jungle": "Jungle",
+        "of_dig": "Traps and digs"
       },
       "floors": {
         "of_all": "All",
@@ -8336,7 +8391,13 @@
         "kind_ward": "Ward",
         "kind_theatre": "Operating theatre",
         "kind_mortuary": "Mortuary",
-        "kind_pharmacy": "Pharmacy"
+        "kind_pharmacy": "Pharmacy",
+        "style_templeGallery": "Stone gallery temple",
+        "kind_gallery": "Gallery",
+        "kind_fallenHall": "Fallen hall",
+        "kind_shrineCell": "Shrine",
+        "kind_stoneLibrary": "Stone library",
+        "kind_bathingPool": "Bathing pool"
       },
       "soft": {
         "title": "How to paint",

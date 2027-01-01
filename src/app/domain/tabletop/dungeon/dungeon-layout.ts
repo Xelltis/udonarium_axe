@@ -318,6 +318,19 @@ export const FURNISHING_IDS = [
   'morgueDrawers',
   'dripScreen',
   'waitingBench',
+  'fallenBlocks',
+  'carvedStele',
+  'roundAltar',
+  'censerStand',
+  'fallenPilaster',
+  'poolEdge',
+  'bathPool',
+  'shrineBase',
+  'brokenJar',
+  'wallTree',
+  'fernClump',
+  'tangledVines',
+  'floweringVine',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

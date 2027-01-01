@@ -44,6 +44,8 @@ export const THING_SHELVES = [
   'mansion',
   'war',
   'ruin',
+  'jungle',
+  'dig',
   'bridge',
   'building',
   'street',
@@ -63,7 +65,12 @@ export type ThingShelf = (typeof THING_SHELVES)[number];
 
 /** Which shelf a bundled model is kept on, told by its name; the first that takes it has it. */
 const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
-  ['bridge', /^(span|bridge|pier)_/],
+  ['bridge', /^(span|bridge|pier)_|^prop_vineBridge$/],
+  ['jungle', /^prop_(buttressTree|wallTree|rootCurtain|fernClump|broadLeaves|tangledVines|jungleLog|floweringVine)$/],
+  [
+    'dig',
+    /^prop_(greatBoulder|dartWall|sinkingSlab|jewelPedestal|stonePortcullis|digTrench|digScaffold|siftingTable|diggersBarrow|findsTable|ropeLadder)$/,
+  ],
   ['door', /^prop_floorHatch$/],
   ['light', /^prop_(andon|stoneLantern|sternLantern)$/],
   ['houseWall', /_(wall|parapet)$/],
@@ -115,7 +122,10 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ['cellar', /^prop_(spiralStair|sluiceGate|brickWeir|plankBridge|rungShaft)$/],
   ['home', /^prop_(sofa|television|refrigerator|kitchenCounter|washingMachine)$/],
   ['war', /^prop_(ballista|catapult|trainingDummy|archeryTarget|pillory|gallows|warTable)$/],
-  ['ruin', /^prop_(runestone|trilithon|obelisk|marbleColumn|brokenColumn|fallenPillar)$/],
+  [
+    'ruin',
+    /^prop_(runestone|trilithon|obelisk|marbleColumn|brokenColumn|fallenPillar|stoneRail|fallenBlocks|carvedStele|roundAltar|censerStand|fallenPilaster|poolEdge|bathPool|mossySteps|shrineBase|brokenJar)$/,
+  ],
   ['tree', /^(tree|grove)_|^prop_bamboo$/],
   ['plant', /^(bush|cactus|crop)_|^(hay|planter|prop_plant|prop_stump|prop_fallenLog|prop_giantMushrooms)$/],
   ['camp', /^prop_(tent|bedroll|campPot|woodpile|noticeBoard|signpost|rowboat|sailboat)$/],

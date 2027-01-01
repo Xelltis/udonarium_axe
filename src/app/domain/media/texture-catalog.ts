@@ -120,6 +120,9 @@ export const TEXTURE_IDS = [
   'rotten_planks',
   'worn_tatami',
   'chipped_checker',
+  'temple_paving',
+  'jungle_soil',
+  'root_litter',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -199,6 +202,9 @@ const WIDE_TILES: readonly TextureId[] = [
   'rotten_planks',
   'worn_tatami',
   'chipped_checker',
+  'temple_paving',
+  'jungle_soil',
+  'root_litter',
 ];
 
 /**
@@ -323,6 +329,9 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   chipped_checker: '#38352d',
   crimson_carpet: '#54140f',
   rotten_planks: '#41382c',
+  temple_paving: '#575a45',
+  jungle_soil: '#5a412b',
+  root_litter: '#55452a',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
@@ -520,6 +529,8 @@ export const DUNGEON_PROP_IDS = [
   'door_fusuma_ruin',
   'door_ward',
   'door_theatre',
+  'door_templeway',
+  'door_temple',
 ] as const;
 
 export type DungeonPropId = (typeof DUNGEON_PROP_IDS)[number];
@@ -564,4 +575,6 @@ export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   door_parlour_ruin: '#3a2a20',
   door_ward: '#6f7868',
   door_theatre: '#4f6562',
+  door_templeway: '#5c5e4c',
+  door_temple: '#6b6d59',
 };

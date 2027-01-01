@@ -498,6 +498,42 @@ const HOSPITAL_PLANS: readonly FurnishingPlan[] = [
   { piece: 'ironBed', arrangement: 'scatter', roles: [DeadEnd], every: 24, set: 'mortuary' },
 ];
 
+/**
+ * What there is in a temple of stone galleries the jungle has had: in the galleries themselves and where one has come down,
+ * a shrine round its pedestal, a store of what was written, and a pool to bathe in.
+ */
+const TEMPLE_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'carvedStele', arrangement: 'wall', farFirst: true, roles: [Hall], every: 40, most: 2, set: 'gallery' },
+  { piece: 'censerStand', arrangement: 'wall', roles: [Hall], every: 26, most: 3, set: 'gallery' },
+  { piece: 'brokenJar', arrangement: 'corners', roles: [Hall], every: 40, set: 'gallery' },
+  { piece: 'fallenBlocks', arrangement: 'scatter', roles: [Hall], every: 14, set: 'fallenHall' },
+  { piece: 'fallenPilaster', arrangement: 'scatter', roles: [Hall], every: 34, set: 'fallenHall' },
+  { piece: 'tangledVines', arrangement: 'scatter', roles: [Hall], every: 26, set: 'fallenHall' },
+  { piece: 'shrineBase', arrangement: 'centre', roles: [Chamber], every: 0, set: 'shrineCell' },
+  { piece: 'censerStand', arrangement: 'corners', roles: [Chamber], every: 20, set: 'shrineCell' },
+  { piece: 'brokenJar', arrangement: 'wall', roles: [Chamber], every: 30, most: 1, set: 'shrineCell' },
+  {
+    piece: 'scrollRack',
+    arrangement: 'wall',
+    farFirst: true,
+    roles: [Chamber],
+    every: 9,
+    most: 4,
+    set: 'stoneLibrary',
+  },
+  { piece: 'carvedStele', arrangement: 'wall', roles: [Chamber], every: 30, most: 2, set: 'stoneLibrary' },
+  { piece: 'chestWood', arrangement: 'wall', roles: [Chamber], every: 40, most: 1, set: 'stoneLibrary' },
+  { piece: 'bathPool', arrangement: 'centre', roles: [DeadEnd], every: 0, set: 'bathingPool' },
+  { piece: 'brokenJar', arrangement: 'corners', roles: [DeadEnd], every: 24, set: 'bathingPool' },
+  { piece: 'censerStand', arrangement: 'wall', roles: [DeadEnd], every: 30, most: 2, set: 'bathingPool' },
+];
+
+/** What the jungle has sent into a temple. */
+const JUNGLE_DEBRIS: readonly FurnishingPlan[] = [
+  { piece: 'fernClump', arrangement: 'corners', roles: [Hall, Chamber, DeadEnd], every: 22 },
+  { piece: 'leafDrift', arrangement: 'scatter', roles: [Hall, Chamber, DeadEnd], every: 30 },
+];
+
 /** What lies about in a house left to itself: what came down of its ceilings, where its floors gave way, and what the wind brought in. */
 const RUIN_DEBRIS: readonly FurnishingPlan[] = [
   { piece: 'fallenCeiling', arrangement: 'scatter', roles: [Hall, Chamber, DeadEnd], every: 18 },
@@ -613,6 +649,9 @@ const SCHOOL: Omit<Dwelling, 'id'> = {
   roomSets: { hall: ['classroom', 'science'], chamber: ['music', 'doorway'], deadEnd: ['gymStore'] },
 };
 
+/** The rooms of a temple with windows of turned stone in their walls. */
+const TEMPLE_WINDOWS = ['gallery', 'stoneLibrary', 'bathingPool'] as const;
+
 /** The rooms of a hospital daylight comes into, as it does on every side of them that is out of doors. */
 const HOSPITAL_WINDOWS = ['reception', 'hospitalCorridor', 'ward', 'pharmacy'] as const;
 
@@ -691,6 +730,24 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
     debris: [{ piece: 'piledDesks', arrangement: 'wall', roles: [Hall, Chamber], every: 60, most: 1 }, ...RUIN_DEBRIS],
   }),
   dwelling(HOSPITAL),
+  dwelling({
+    ...{ id: 'templeGallery', wall: 'temple_wall', face: 'wall_ashlar', floor: 'temple_paving', plans: TEMPLE_PLANS },
+    debris: JUNGLE_DEBRIS,
+    overgrowth: [
+      { piece: 'wallTree', most: 1, foot: { wide: 1.2, deep: 0.24 } },
+      { piece: 'floweringVine', most: 1 },
+    ],
+    windowed: TEMPLE_WINDOWS,
+    openings: Object.fromEntries(TEMPLE_WINDOWS.map((kind) => [kind, { look: 'window', isAllRound: true } as const])),
+    ...{ door: 'door_templeway', doorStyle: 'swing' },
+    outerDoor: { door: 'door_temple', doorStyle: 'slide', hangsOwnDoors: true },
+    lighting: { wall: ['sconce'], open: ['brazier'] },
+    roomSets: {
+      hall: ['gallery', 'fallenHall'],
+      chamber: ['shrineCell', 'stoneLibrary'],
+      deadEnd: ['bathingPool'],
+    },
+  }),
   dwelling({
     ...{ id: 'sailingShip', wall: 'ship_wall', face: 'wall_timber', floor: 'ship_planks', height: 1.5 },
     windowed: ['captain', 'gunDeck'],

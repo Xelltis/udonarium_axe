@@ -29,6 +29,7 @@ prop_openTubs prop_clothShelf prop_plateDresser prop_bellowsForge prop_potterySh
 prop_drinkCooler prop_chilledCase prop_checkoutBack prop_magazineRack prop_cashMachine prop_ladderShelf prop_scrollRack
 prop_tatamiCounter prop_hangingBaskets prop_paperbackShelf prop_hangingSweets prop_sampleCase prop_coffeeBooth prop_cupShelf
 prop_mirrorMantel prop_kitchenRange prop_tallClock prop_highChair prop_landscapePicture prop_portico prop_wallIvy
+prop_floweringVine prop_dartWall prop_ropeLadder prop_carvedStele
 prop_vegetableCrates prop_candyCases prop_awningGreen prop_awningStripe prop_awningNavy
 light_sconce`.split(/\s+/)
 );
@@ -128,6 +129,8 @@ const WALKED_INTO: ReadonlySet<string> = new Set([
     'prop_wallIvy',
     'prop_portico',
   ],
+  ...['prop_wallTree', 'prop_rootCurtain', 'prop_floweringVine', 'prop_fernClump', 'prop_broadLeaves'],
+  ...['prop_tangledVines', 'prop_digTrench', 'prop_ropeLadder'],
 ]);
 
 /** Whether a thing may lie right before a door, for whoever comes through it to step onto: one that is a floor of its own. */

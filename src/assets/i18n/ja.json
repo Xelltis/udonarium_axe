@@ -308,7 +308,12 @@
       "worn_tatami": "擦り切れた畳",
       "chipped_checker": "欠けた市松のタイル",
       "door_ward": "病室の引き戸",
-      "door_theatre": "丸窓の押し戸"
+      "door_theatre": "丸窓の押し戸",
+      "temple_paving": "苔の入った大きな敷石",
+      "jungle_soil": "密林の赤土",
+      "root_litter": "落ち葉と根の地面",
+      "door_templeway": "石の額縁の戸口",
+      "door_temple": "横に滑る石の戸"
     },
     "reorder": {
       "toTop": "いちばん上へ",
@@ -4607,7 +4612,20 @@
           "receptionDesk": "受付の窓口",
           "morgueDrawers": "霊安室の引き出し",
           "dripScreen": "点滴台と衝立",
-          "waitingBench": "待合の長椅子"
+          "waitingBench": "待合の長椅子",
+          "fallenBlocks": "崩れた切石の山",
+          "carvedStele": "刻みのある立石",
+          "roundAltar": "丸い祭壇",
+          "censerStand": "香炉の台",
+          "fallenPilaster": "倒れた飾り柱",
+          "poolEdge": "沐浴の池の石縁",
+          "bathPool": "沐浴の池",
+          "shrineBase": "神室の台座",
+          "brokenJar": "割れた大甕",
+          "wallTree": "壁の上の木と垂れる根",
+          "fernClump": "シダ",
+          "tangledVines": "絡む蔓",
+          "floweringVine": "花の咲く蔓"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -4735,7 +4753,9 @@
           "door_classroom_ruin": "外れた教室の戸",
           "door_fusuma_ruin": "破れた襖",
           "door_ward": "病室の引き戸",
-          "door_theatre": "丸窓の押し戸"
+          "door_theatre": "丸窓の押し戸",
+          "door_templeway": "石の額縁の戸口",
+          "door_temple": "横に滑る石の戸"
         },
         "kind": {
           "battlefield": "戦場",
@@ -7955,7 +7975,40 @@
         "model_prop_brickWeir": "煉瓦の堰",
         "model_prop_plankBridge": "鉄の渡り板",
         "model_prop_rungShaft": "足掛けのある縦穴",
-        "model_prop_ironManhole": "道の鉄の蓋"
+        "model_prop_ironManhole": "道の鉄の蓋",
+        "model_temple_wall": "石の回廊の壁",
+        "model_temple_ruin_wall": "蔓に覆われた崩れた壁",
+        "model_prop_stoneRail": "太い丸胴の石の欄干",
+        "model_prop_fallenBlocks": "崩れた切石の山",
+        "model_prop_carvedStele": "刻みのある立石",
+        "model_prop_roundAltar": "丸い祭壇",
+        "model_prop_censerStand": "香炉の台",
+        "model_prop_fallenPilaster": "倒れた飾り柱",
+        "model_prop_poolEdge": "沐浴の池の石縁",
+        "model_prop_bathPool": "沐浴の池",
+        "model_prop_mossySteps": "苔の石段",
+        "model_prop_shrineBase": "神室の台座",
+        "model_prop_brokenJar": "割れた大甕",
+        "model_prop_buttressTree": "板根の大木",
+        "model_prop_wallTree": "壁の上の木と垂れる根",
+        "model_prop_rootCurtain": "戸口に下がる根の幕",
+        "model_prop_fernClump": "シダ",
+        "model_prop_broadLeaves": "葉の大きな茂み",
+        "model_prop_tangledVines": "絡む蔓",
+        "model_prop_jungleLog": "密林の倒木",
+        "model_prop_vineBridge": "蔓の吊り橋",
+        "model_prop_floweringVine": "花の咲く蔓",
+        "model_prop_greatBoulder": "転がる丸い大岩",
+        "model_prop_dartWall": "矢の穴の壁板",
+        "model_prop_sinkingSlab": "沈む石の板",
+        "model_prop_jewelPedestal": "宝玉の台座",
+        "model_prop_stonePortcullis": "落ちる石の格子",
+        "model_prop_digTrench": "掘った溝と測り縄",
+        "model_prop_digScaffold": "木の足場",
+        "model_prop_siftingTable": "ふるい台",
+        "model_prop_diggersBarrow": "土を積んだ手押し車",
+        "model_prop_findsTable": "遺物の机",
+        "model_prop_ropeLadder": "縄ばしご"
       },
       "shelf": {
         "search": "素材を探す",
@@ -8026,7 +8079,9 @@
         "of_houseWall": "家の壁",
         "of_shopping": "商店街・コンビニ",
         "of_mansion": "洋館と廃墟",
-        "of_derelict": "荒れた家の家具"
+        "of_derelict": "荒れた家の家具",
+        "of_jungle": "密林",
+        "of_dig": "仕掛けと発掘"
       },
       "floors": {
         "of_all": "すべて",
@@ -8336,7 +8391,13 @@
         "kind_ward": "病室",
         "kind_theatre": "手術室",
         "kind_mortuary": "霊安室",
-        "kind_pharmacy": "薬局"
+        "kind_pharmacy": "薬局",
+        "style_templeGallery": "石の回廊の寺院",
+        "kind_gallery": "回廊",
+        "kind_fallenHall": "崩れた間",
+        "kind_shrineCell": "神室",
+        "kind_stoneLibrary": "石の書庫",
+        "kind_bathingPool": "沐浴の池"
       },
       "soft": {
         "title": "塗り方",

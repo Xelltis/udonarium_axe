@@ -308,7 +308,12 @@
       "worn_tatami": "磨破的榻榻米",
       "chipped_checker": "残缺的棋盘地砖",
       "door_ward": "病房推拉门",
-      "door_theatre": "圆窗弹簧门"
+      "door_theatre": "圆窗弹簧门",
+      "temple_paving": "长苔大石板",
+      "jungle_soil": "密林红土",
+      "root_litter": "落叶与树根",
+      "door_templeway": "石框门洞",
+      "door_temple": "横移石门"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -4607,7 +4612,20 @@
           "receptionDesk": "挂号窗口",
           "morgueDrawers": "停尸柜",
           "dripScreen": "输液架与屏风",
-          "waitingBench": "候诊长椅"
+          "waitingBench": "候诊长椅",
+          "fallenBlocks": "坍塌的石块堆",
+          "carvedStele": "刻纹立石",
+          "roundAltar": "圆形祭坛",
+          "censerStand": "石香炉",
+          "fallenPilaster": "倒塌的饰柱",
+          "poolEdge": "浴池石沿",
+          "bathPool": "浴池",
+          "shrineBase": "神室基座",
+          "brokenJar": "破裂的大瓮",
+          "wallTree": "墙上之树与垂根",
+          "fernClump": "蕨丛",
+          "tangledVines": "缠绕的藤蔓",
+          "floweringVine": "开花的藤蔓"
         },
         "summary": {
           "title": "地下城概要",
@@ -4735,7 +4753,9 @@
           "door_classroom_ruin": "脱轨的教室门",
           "door_fusuma_ruin": "破损的隔扇",
           "door_ward": "病房推拉门",
-          "door_theatre": "圆窗弹簧门"
+          "door_theatre": "圆窗弹簧门",
+          "door_templeway": "石框门洞",
+          "door_temple": "横移石门"
         },
         "kind": {
           "battlefield": "战场",
@@ -7955,7 +7975,40 @@
         "model_prop_brickWeir": "砖砌水堰",
         "model_prop_plankBridge": "铁制踏板桥",
         "model_prop_rungShaft": "带爬梯的竖井",
-        "model_prop_ironManhole": "路面铁井盖"
+        "model_prop_ironManhole": "路面铁井盖",
+        "model_temple_wall": "石砌回廊墙",
+        "model_temple_ruin_wall": "藤蔓覆盖的残墙",
+        "model_prop_stoneRail": "圆身石栏",
+        "model_prop_fallenBlocks": "坍塌的石块堆",
+        "model_prop_carvedStele": "刻纹立石",
+        "model_prop_roundAltar": "圆形祭坛",
+        "model_prop_censerStand": "石香炉",
+        "model_prop_fallenPilaster": "倒塌的饰柱",
+        "model_prop_poolEdge": "浴池石沿",
+        "model_prop_bathPool": "浴池",
+        "model_prop_mossySteps": "长苔的石阶",
+        "model_prop_shrineBase": "神室基座",
+        "model_prop_brokenJar": "破裂的大瓮",
+        "model_prop_buttressTree": "板根大树",
+        "model_prop_wallTree": "墙上之树与垂根",
+        "model_prop_rootCurtain": "垂挂的根幕",
+        "model_prop_fernClump": "蕨丛",
+        "model_prop_broadLeaves": "阔叶丛",
+        "model_prop_tangledVines": "缠绕的藤蔓",
+        "model_prop_jungleLog": "密林倒木",
+        "model_prop_vineBridge": "藤蔓吊桥",
+        "model_prop_floweringVine": "开花的藤蔓",
+        "model_prop_greatBoulder": "滚动巨石",
+        "model_prop_dartWall": "箭孔墙板",
+        "model_prop_sinkingSlab": "下沉石板",
+        "model_prop_jewelPedestal": "宝玉台座",
+        "model_prop_stonePortcullis": "落下石栅",
+        "model_prop_digTrench": "发掘探方",
+        "model_prop_digScaffold": "木脚手架",
+        "model_prop_siftingTable": "筛土架",
+        "model_prop_diggersBarrow": "装土的独轮车",
+        "model_prop_findsTable": "出土物桌",
+        "model_prop_ropeLadder": "绳梯"
       },
       "shelf": {
         "search": "搜索素材",
@@ -8026,7 +8079,9 @@
         "of_houseWall": "房屋墙壁",
         "of_shopping": "商店街与便利店",
         "of_mansion": "洋馆与废墟",
-        "of_derelict": "废屋家具"
+        "of_derelict": "废屋家具",
+        "of_jungle": "密林",
+        "of_dig": "机关与发掘"
       },
       "floors": {
         "of_all": "全部",
@@ -8336,7 +8391,13 @@
         "kind_ward": "病房",
         "kind_theatre": "手术室",
         "kind_mortuary": "太平间",
-        "kind_pharmacy": "药房"
+        "kind_pharmacy": "药房",
+        "style_templeGallery": "石廊寺院",
+        "kind_gallery": "回廊",
+        "kind_fallenHall": "坍塌的殿",
+        "kind_shrineCell": "神室",
+        "kind_stoneLibrary": "石书库",
+        "kind_bathingPool": "浴池"
       },
       "soft": {
         "title": "涂绘方式",

@@ -132,6 +132,9 @@ describe('the texture catalog', () => {
       'rotten_planks',
       'worn_tatami',
       'chipped_checker',
+      'temple_paving',
+      'jungle_soil',
+      'root_litter',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

@@ -308,7 +308,12 @@
       "worn_tatami": "해진 다다미",
       "chipped_checker": "깨진 바둑판 타일",
       "door_ward": "병실 미닫이문",
-      "door_theatre": "둥근 창 여닫이문"
+      "door_theatre": "둥근 창 여닫이문",
+      "temple_paving": "이끼 낀 큰 포석",
+      "jungle_soil": "밀림의 붉은 흙",
+      "root_litter": "낙엽과 뿌리의 땅",
+      "door_templeway": "석조 액자 출입구",
+      "door_temple": "옆으로 미는 돌문"
     },
     "reorder": {
       "toTop": "맨 위로",
@@ -4607,7 +4612,20 @@
           "receptionDesk": "접수 창구",
           "morgueDrawers": "영안실 서랍",
           "dripScreen": "링거대와 칸막이",
-          "waitingBench": "대기실 긴 의자"
+          "waitingBench": "대기실 긴 의자",
+          "fallenBlocks": "무너진 돌무더기",
+          "carvedStele": "새김이 있는 선돌",
+          "roundAltar": "둥근 제단",
+          "censerStand": "석조 향로",
+          "fallenPilaster": "쓰러진 장식 기둥",
+          "poolEdge": "목욕 연못의 돌테",
+          "bathPool": "목욕 연못",
+          "shrineBase": "신실의 받침대",
+          "brokenJar": "깨진 큰 항아리",
+          "wallTree": "벽 위의 나무와 늘어진 뿌리",
+          "fernClump": "고사리",
+          "tangledVines": "얽힌 덩굴",
+          "floweringVine": "꽃 피는 덩굴"
         },
         "summary": {
           "title": "던전 개요",
@@ -4735,7 +4753,9 @@
           "door_classroom_ruin": "빠진 교실 문",
           "door_fusuma_ruin": "찢어진 후스마",
           "door_ward": "병실 미닫이문",
-          "door_theatre": "둥근 창 여닫이문"
+          "door_theatre": "둥근 창 여닫이문",
+          "door_templeway": "석조 액자 출입구",
+          "door_temple": "옆으로 미는 돌문"
         },
         "kind": {
           "battlefield": "전장",
@@ -7955,7 +7975,40 @@
         "model_prop_brickWeir": "벽돌 보",
         "model_prop_plankBridge": "철제 발판",
         "model_prop_rungShaft": "발디딤쇠가 있는 수직갱",
-        "model_prop_ironManhole": "길의 철제 맨홀 뚜껑"
+        "model_prop_ironManhole": "길의 철제 맨홀 뚜껑",
+        "model_temple_wall": "석조 회랑 벽",
+        "model_temple_ruin_wall": "덩굴에 덮인 무너진 벽",
+        "model_prop_stoneRail": "둥근 돌난간",
+        "model_prop_fallenBlocks": "무너진 돌무더기",
+        "model_prop_carvedStele": "새김이 있는 선돌",
+        "model_prop_roundAltar": "둥근 제단",
+        "model_prop_censerStand": "석조 향로",
+        "model_prop_fallenPilaster": "쓰러진 장식 기둥",
+        "model_prop_poolEdge": "목욕 연못의 돌테",
+        "model_prop_bathPool": "목욕 연못",
+        "model_prop_mossySteps": "이끼 낀 돌계단",
+        "model_prop_shrineBase": "신실의 받침대",
+        "model_prop_brokenJar": "깨진 큰 항아리",
+        "model_prop_buttressTree": "판근이 있는 큰 나무",
+        "model_prop_wallTree": "벽 위의 나무와 늘어진 뿌리",
+        "model_prop_rootCurtain": "출입구에 늘어진 뿌리",
+        "model_prop_fernClump": "고사리",
+        "model_prop_broadLeaves": "잎이 큰 덤불",
+        "model_prop_tangledVines": "얽힌 덩굴",
+        "model_prop_jungleLog": "밀림의 쓰러진 나무",
+        "model_prop_vineBridge": "덩굴 흔들다리",
+        "model_prop_floweringVine": "꽃 피는 덩굴",
+        "model_prop_greatBoulder": "굴러가는 둥근 바위",
+        "model_prop_dartWall": "화살 구멍 벽",
+        "model_prop_sinkingSlab": "가라앉는 돌판",
+        "model_prop_jewelPedestal": "보옥 받침대",
+        "model_prop_stonePortcullis": "떨어지는 돌창살",
+        "model_prop_digTrench": "발굴 구덩이와 측량줄",
+        "model_prop_digScaffold": "나무 비계",
+        "model_prop_siftingTable": "체질대",
+        "model_prop_diggersBarrow": "흙을 실은 손수레",
+        "model_prop_findsTable": "유물 탁자",
+        "model_prop_ropeLadder": "줄사다리"
       },
       "shelf": {
         "search": "소재 찾기",
@@ -8026,7 +8079,9 @@
         "of_houseWall": "집의 벽",
         "of_shopping": "상점가·편의점",
         "of_mansion": "양관과 폐허",
-        "of_derelict": "폐가의 가구"
+        "of_derelict": "폐가의 가구",
+        "of_jungle": "밀림",
+        "of_dig": "함정과 발굴"
       },
       "floors": {
         "of_all": "전체",
@@ -8336,7 +8391,13 @@
         "kind_ward": "병실",
         "kind_theatre": "수술실",
         "kind_mortuary": "영안실",
-        "kind_pharmacy": "약국"
+        "kind_pharmacy": "약국",
+        "style_templeGallery": "석조 회랑 사원",
+        "kind_gallery": "회랑",
+        "kind_fallenHall": "무너진 방",
+        "kind_shrineCell": "신실",
+        "kind_stoneLibrary": "석조 서고",
+        "kind_bathingPool": "목욕 연못"
       },
       "soft": {
         "title": "칠하는 방법",

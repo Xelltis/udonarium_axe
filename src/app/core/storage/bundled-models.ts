@@ -190,6 +190,8 @@ door_shop cb1b78eb824b43f8
 door_shutter a9f7d680398e7d07
 door_steel f7498b44a6de9e68
 door_stone 957d9db6838ef034
+door_temple 79def1c0fb16aa21
+door_templeway 7c61180bb0e95c15
 door_theatre e54872947b772953
 door_tower 58edb624fc59d313
 door_ward d6f3b733bee48cf1
@@ -276,6 +278,7 @@ prop_barrel 79fae36752b1620e
 prop_barrelRack 367542234427296a
 prop_barTable 374906e2d0a127f9
 prop_basketballHoop 6488acef86eef8c4
+prop_bathPool c52de6de6398205e
 prop_bed c67e0d20a32e91ff
 prop_bedroll 0926f67cbfdbf443
 prop_beehives 8f9e338cea8df2ea
@@ -300,9 +303,12 @@ prop_bowsprit 7e462fc5771a7372
 prop_brassTray 8ce780812b53ff80
 prop_breadOven e44bedac191a2ce0
 prop_brickWeir 71f07578dbd3d65a
+prop_broadLeaves 5d5cba144f8299f1
 prop_brokenColumn f176a2cc7b2baa91
+prop_brokenJar 0a865ee730e1c983
 prop_bunkBed a1a88f63e651c994
 prop_buriedColumns 6dc666816694dfe6
+prop_buttressTree 6847843eb0eca5a8
 prop_byobu 1178044d0edc74da
 prop_cableRun b32b3c63e31506db
 prop_cage 0b620e3e9dd99d83
@@ -315,9 +321,11 @@ prop_capstan 04305510e5d187c1
 prop_car 1bd4c3a80c1be9f7
 prop_cargoPod d13cc5b00ec524a6
 prop_cartRuts 023f6d4b99787e57
+prop_carvedStele 9dc30746e4f2efd9
 prop_cashMachine 5a74429cbef882d6
 prop_catapult c7cd7aad89e63b74
 prop_cauldron 3a7150043048d613
+prop_censerStand 96a1be28307fc38f
 prop_chairWood 8262dd7f3bd15af9
 prop_chandelier 4b7bfd597d0ca04c
 prop_chartTable 8ce79374796040d8
@@ -351,7 +359,11 @@ prop_crystalCluster dc2dd16bdb8cf52a
 prop_crystalPedestal 8be09add16ca89a6
 prop_cupboard 6f21d4d19270fac3
 prop_cupShelf ef5e19cb8996cf7b
+prop_dartWall 0f2045476a892bb9
 prop_desk 3d5ab7d02146b931
+prop_diggersBarrow 44c1d25c9d3fe76b
+prop_digScaffold c735153e2ad967b4
+prop_digTrench f88fa01fc82caaa1
 prop_dishAntenna 185539e873c1e67d
 prop_divan b46da2fdc30d1977
 prop_drainPipe b5e1b20895f6c64d
@@ -364,12 +376,16 @@ prop_eggNest e70b35d9af8e8ebf
 prop_energyCover bbcd6c4225f42bf7
 prop_energyGate eb119103c3ef4aad
 prop_executiveDesk 4400bde11089c724
+prop_fallenBlocks 43b6f4379a75c73b
 prop_fallenCeiling ef289b1c8419342c
 prop_fallenLeaves 10c3db775662ef2c
 prop_fallenLog 4b96bf9371bb5fc4
+prop_fallenPilaster 36c32c6abd990cdf
 prop_fallenPillar cc89b180393fbfaa
 prop_fallenTiles 59f122972c8979a9
+prop_fernClump c4d0948bc2b1317d
 prop_fileCabinets af785f7939e0598f
+prop_findsTable 21ea1a58f7c87644
 prop_fireplace 3d13f52fd5e7df2a
 prop_flagPlain 6162ce80d249b1fe
 prop_flagSkull c168636bf66751d4
@@ -379,6 +395,7 @@ prop_floorHatch d1403d2938c47f18
 prop_floorHole e2dee720fa583366
 prop_floorVent 44fdeabac285e978
 prop_flourSacks a8afc83e3a0ff6b8
+prop_floweringVine e81d3ce8f17e1801
 prop_foodStall 110d9c2218427eeb
 prop_footprints e8de3d083a3a9177
 prop_forge 05bb57c5f319d6f5
@@ -401,6 +418,7 @@ prop_grating d5fd898de78c7561
 prop_gravestone 87c9a320a5d49de7
 prop_graveyardGate 50d6b10facd8a140
 prop_greatBell bdb0387f4517275e
+prop_greatBoulder 2604efa7e8cdaf12
 prop_greatTelescope f407fcd774f88f67
 prop_guideLights 11c3ccfc36992a70
 prop_haiden 8553e7f01cea7407
@@ -424,8 +442,10 @@ prop_ironBed 6e646f200adab324
 prop_ironManhole 5b8cacbcdb9b0703
 prop_irori e4bfb17ebd0f5d8f
 prop_jerseyBarrier ff7c91707428abd7
+prop_jewelPedestal d1f6dfcdd2ef4951
 prop_joinersBench 08ddc831971a183c
 prop_jukebox 859a002111d50d0a
+prop_jungleLog 88d2a4a74305ac70
 prop_kamado 6f078b4c3cfe8601
 prop_kamakura 97ca37a52fb9500f
 prop_kitchenCounter e38b076d0afc52dd
@@ -459,6 +479,7 @@ prop_mirrorMantel d39875de892c9ebe
 prop_modernRug c22e3ac52f25b9d6
 prop_morgueDrawers 65306de2d8302b56
 prop_mossPatch ac8502aa4815563f
+prop_mossySteps 8f5401b65ab51930
 prop_neonCocktail 7ffa490237d8d1ee
 prop_neonDice d2237f6b42d07d46
 prop_neonHeart 51686e9ef92d2c7c
@@ -496,6 +517,7 @@ prop_plankBridge c00befc752ffa023
 prop_plant dd42a973a97d4b6a
 prop_plateDresser 2b52180adc00ee18
 prop_policeCar e4b53a201675c9b5
+prop_poolEdge f5fc8b48cf6adb2c
 prop_porchSteps 500b979cadead88c
 prop_portal f544d574e7f87b8d
 prop_portico c6dcd749e2bb2f10
@@ -513,8 +535,11 @@ prop_refrigerator 2cde8a2f52c32050
 prop_roadArrow 5d1ca6f8ea512266
 prop_roadBarrier 06a8a309421c86e8
 prop_robotArm 429160ee4de8482b
+prop_rootCurtain df8ca2268d28c93f
+prop_ropeLadder 9d26fc570751d7bd
 prop_ropeWell e8e5b97f738d7064
 prop_rouletteTable 3f6f644bc1603bef
+prop_roundAltar 0d9cccdb2d93d66b
 prop_roundTable 977c758fab7cf72a
 prop_rover 75b8d04549ad914b
 prop_rowboat 1fd7a54472582014
@@ -544,9 +569,12 @@ prop_shipTerminal c0c3d6d818a52581
 prop_shoeLockers 6546efb688ca8aba
 prop_shopCounter cdbe800bf26d54d7
 prop_shrine 9e6a038d8cc496aa
+prop_shrineBase ac86c0a372eeedd3
 prop_shrouds 6f999b354b3b8c07
 prop_shuttle 151f8b760aef6e40
+prop_siftingTable 262b239334b472ad
 prop_signpost 323b5d67eb8f06af
+prop_sinkingSlab b4c3703c59358fba
 prop_skeleton 086654b988bd58de
 prop_slackTub 90d908e07ccd0787
 prop_sledge aeb9811338cd9bfd
@@ -570,6 +598,8 @@ prop_sternLantern cd1a938d08bd8c22
 prop_still 8ab161a6654c72d4
 prop_stoneHeap 6b6b8a7df0ed9e11
 prop_stoneLantern a4e03c46353615f1
+prop_stonePortcullis 807e86d2aedf2473
+prop_stoneRail a8f5d7889b42657b
 prop_stonesLow 40c9945cd2ce1884
 prop_stonesPair c9bdd4d9e9b21edb
 prop_stonesThree 4a070014675517a6
@@ -584,6 +614,7 @@ prop_taiko b9a5af63924ab866
 prop_tailorsTable efc9d39ad2eb46e1
 prop_talismans cef505cafe20e6a2
 prop_tallClock 85db451316f98682
+prop_tangledVines 872900bce0f7503e
 prop_tansu ee54b7305cb5ce63
 prop_tatamiCounter 27afff5973b3b05c
 prop_tavernCounter f29d4ca50ad2b7d0
@@ -616,9 +647,11 @@ prop_tyreMarks 43917feda7dd8fe5
 prop_vaultingBox 0279bef45c3d0635
 prop_vegetableCrates e548766d8b38252d
 prop_vendingMachine 494ab8cc03207664
+prop_vineBridge 9ca48cb3dfb75644
 prop_waitingBench 1038ac37e3d17700
 prop_wallBench 7f49be6efe606d79
 prop_wallIvy 74d9e5aa4e5ece8d
+prop_wallTree 26091c31baad315b
 prop_wardrobe bb8ab05e9ef8b71e
 prop_warTable 142f7521936ae0ca
 prop_washingMachine 72dbec44bd01dfc7
@@ -677,6 +710,8 @@ stone_stairsUp a12bb33691d3726b
 stone_tower_round 1751b22affb4b6b8
 stone_tower_square 7388c41bcbd11882
 stone_wall_battlement 7e67d1be78c8ebfe
+temple_ruin_wall c5da34d62b15d853
+temple_wall c0042487d4146ec3
 timber_frame_wall 6bf55d2ee59501d2
 totem 414d72ef3c5b3438
 tower_parapet 152883f17efbd683

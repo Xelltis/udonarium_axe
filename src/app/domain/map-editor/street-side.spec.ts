@@ -150,6 +150,28 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(porch.y).toBeGreaterThan(door.y);
     });
 
+    it('is a tree with its roots down over the wall of a temple, one and no more, and none there within', () => {
+      const temple = roomStyleOf('templeGallery');
+      const wide = { ...box, width: 11 };
+      const things = shopOf('gallery', temple);
+      const big = fitted(roomBuilt([], wide, temple, 2, builder), wide, 'gallery', temple);
+      for (const made of [things, big]) {
+        const trees = made.filter((thing) => nameOf(thing) === 'prop_wallTree');
+        expect(trees.length).toBeLessThanOrEqual(1);
+        const lines = wallLinesIn(builtOn(made, grid), grid);
+        for (const tree of trees) {
+          const gap = Math.min(
+            ...[...builtOn(made, grid).keys()].map((cell) => {
+              const { x, y } = lines.middleOf(cell);
+              return Math.hypot(x / grid.sizePx - tree.x, y / grid.sizePx - tree.y);
+            })
+          );
+          expect(gap).toBeLessThan(0.9);
+        }
+      }
+      expect(big.some((thing) => nameOf(thing) === 'prop_wallTree')).toBe(true);
+    });
+
     it('has the outer side of its door out of doors, in whichever of its walls that hangs', () => {
       const coffee = roomStyleOf('coffeeHouse');
       const spots = { s: at(9, 12), n: at(9, 4), e: at(12, 8), w: at(6, 8) };
