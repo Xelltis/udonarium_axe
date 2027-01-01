@@ -1,4 +1,5 @@
 import { DrawnKinds } from '@axe/infrastructure/table-3d/drawn-kinds';
+import { materialColor, vec4 } from 'three/tsl';
 import { BoxGeometry, Group, InstancedMesh, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Scene } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 
@@ -21,6 +22,16 @@ describe('the kinds of thing a scene draws', () => {
     kinds.markReadied(fresh.kinds);
 
     expect(kinds.unreadied(drawn).kinds).toEqual([]);
+  });
+
+  it('gives a material with no node of its own the one it is drawn by all the same, for its pictures to be looked at every time', () => {
+    const [bare, own] = [new MeshBasicNodeMaterial({ colorWrite: false }), new MeshBasicNodeMaterial()];
+    const given = vec4(1, 0, 0, 1);
+    own.outputNode = given;
+    new DrawnKinds().unreadied(scene(...[bare, own].map((look) => new Mesh(new PlaneGeometry(1, 1), look))));
+
+    expect(bare.colorNode).toBe(materialColor);
+    expect([own.colorNode, own.outputNode]).toEqual([null, given]);
   });
 
   it('takes a new thing drawn as one already readied for as nothing new', () => {

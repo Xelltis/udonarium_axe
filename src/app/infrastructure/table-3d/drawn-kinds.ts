@@ -1,4 +1,5 @@
-import type { BufferGeometry, EventDispatcher, Material, Object3D } from 'three/webgpu';
+import { materialColor } from 'three/tsl';
+import type { BufferGeometry, EventDispatcher, Material, NodeMaterial, Object3D } from 'three/webgpu';
 
 /** What a thing was last looked at with, and the kind it came to. */
 interface Seen {
@@ -30,6 +31,9 @@ type Drawable = Object3D & {
  * of them is let go of, or the material they wear is, it lets that go too, and the kind is handed back
  * again for the next thing drawn as it. A piece carried by hand, drawn on its own and put back with
  * the others as it is set down, is such a thing.
+ *
+ * Every material a scene is drawn with is seen here before the card is, and is seen to be drawn with
+ * what it is drawn with now, every time (see {@link lookedAtEveryTime}).
  */
 export class DrawnKinds {
   private readonly seen = new WeakMap<Object3D, Seen[]>();
@@ -105,6 +109,7 @@ export class DrawnKinds {
     this.users.set(kind, (this.users.get(kind) ?? 0) + 1);
     if (this.watched.has(material)) return;
     this.watched.add(material);
+    lookedAtEveryTime(material);
     const prefix = `${material.id}:`;
     disposable(material).addEventListener('dispose', () => {
       for (const one of this.readied) if (one.startsWith(prefix)) this.readied.delete(one);
@@ -127,6 +132,18 @@ export class DrawnKinds {
       this.readied.delete(kind);
     }
   }
+}
+
+/**
+ * Has the pictures a material is drawn with looked at every time it is drawn. Three does so only where something of the
+ * thing drawn has changed, unless its material has a node of its own. But every material of a table reads the pictures the
+ * page lays over the board as well, by the glow all of them write (see `TablePost`), and those are let go of and made anew
+ * as the board is lit further out: a thing drawn on with one let go of has the card refuse the whole picture, and every one
+ * after it. One with no node of its own is given the one it is drawn by all the same, for its colour.
+ */
+function lookedAtEveryTime(material: Material): void {
+  const hasNode = Object.values(material).some((one: { isNode?: boolean } | null | undefined) => one?.isNode);
+  if (!hasNode) (material as NodeMaterial).colorNode = materialColor;
 }
 
 function disposable(thing: Object3D | Material): EventDispatcher<{ dispose: object }> {
