@@ -272,8 +272,9 @@
       "garden_gutter": "縁石と玉石の溝",
       "shrine_paving": "参道の石敷き",
       "door_wicket": "枝折戸",
-      "ship_planks": "船の甲板",
-      "door_cabin": "船室の戸"
+      "ship_planks": "船内の床板",
+      "door_cabin": "船室の戸",
+      "deck_planks": "船の甲板"
     },
     "reorder": {
       "toTop": "いちばん上へ",
@@ -6834,11 +6835,12 @@
         "draw": "描く",
         "room": "部屋",
         "wall": "壁",
-        "building": "部屋・壁・庭",
+        "building": "部屋・庭・船",
         "look": "水・効果",
         "steps": "段・階段",
         "ground": "地面の高さ",
-        "garden": "庭"
+        "garden": "庭",
+        "ship": "船"
       },
       "relief": {
         "hint": "卓の地面を盛る・削る・ならす・平らにし、草・土・岩・砂で塗ります。書き出す画像には入らず、「卓に出す」で卓の地面になります。塗りは筆を入れた区画（16マス四方）ごとに卓へ書き、ほかの区画は卓の塗りのまま残します。"
@@ -7669,7 +7671,25 @@
         "model_prop_sternBench": "船長室の長椅子",
         "model_prop_chartTable": "海図の机",
         "model_prop_netsBarrels": "樽と漁の網",
-        "model_ship_wall": "船の壁"
+        "model_ship_wall": "船の壁",
+        "model_ship_rail_wall": "船の手すり壁",
+        "model_ship_baluster_wall": "船の手すり子",
+        "model_prop_mast": "帆柱",
+        "model_prop_mastFurled": "帆をたたんだ帆柱",
+        "model_prop_mastSails": "帆を張った帆柱",
+        "model_prop_mastFoot": "帆柱の根もと",
+        "model_prop_shrouds": "帆柱の綱ばしご",
+        "model_prop_pinRail": "綱を掛ける柵",
+        "model_prop_grating": "格子の昇降口",
+        "model_prop_helm": "舵輪と羅針箱",
+        "model_prop_capstan": "錨の巻き上げ機",
+        "model_prop_belfry": "船鐘",
+        "model_prop_sternLantern": "船尾灯",
+        "model_prop_bowsprit": "船首の斜めの帆柱",
+        "model_prop_anchor": "錨",
+        "model_prop_boatChocks": "台に載せた小舟",
+        "model_prop_flagSkull": "どくろの旗",
+        "model_prop_flagPlain": "船の旗"
       },
       "shelf": {
         "search": "素材を探す",
@@ -7908,7 +7928,8 @@
         "deed_garden": "庭を作る",
         "deed_pickGarden": "庭を選ぶ",
         "deed_moveGarden": "庭ごと動かす",
-        "deed_roomApart": "隣の壁に寄せない"
+        "deed_roomApart": "隣の壁に寄せない",
+        "deed_ship": "船を作る"
       },
       "shown": {
         "title": "表示",
@@ -8052,6 +8073,13 @@
         "remove": "庭を消す",
         "tooSmall": "{{kind}}は{{wide}}×{{deep}}マスから作れます",
         "floorLayer": "庭の地面"
+      },
+      "ship": {
+        "how": "船尾から船首へ引くと、船が1隻できます。できた後は、部屋や物と同じように1つずつ直せます",
+        "about": "船尾と船首が一段高く、間に大砲と格子のある低い甲板があります。{{long}}×{{across}}マスから。長く引くと帆柱が3本になります",
+        "hold": "甲板の下の船内も作る",
+        "fitted": "物も置く",
+        "tooSmall": "船は{{long}}×{{across}}マスから作れます"
       }
     },
     "mapImport": {

@@ -1,10 +1,16 @@
 import { bundledMapModelName } from '@axe/core/storage/bundled-models';
 import { besideCell, type BuiltOver, cellsBySide, cellsLookedTo, OFF_BOARD } from '@axe/domain/tabletop/cell-sides';
 import { hexSideStepsAt, ORTHOGONAL_STEPS } from '@axe/domain/tabletop/cell-steps';
-import { cellCenterOf, cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import {
+  cellCenterOf,
+  cellColRow,
+  type CellGrid,
+  cellIndexOf,
+  type CellPoint,
+} from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { wallLinesOf } from '@axe/domain/tabletop/wall-line';
-import { SIDED_WALLS, standsAlone, type WallGap, type WallLook } from '@axe/domain/tabletop/wall-look';
+import { LEANING_WALLS, SIDED_WALLS, standsAlone, type WallGap, type WallLook } from '@axe/domain/tabletop/wall-look';
 
 /**
  * A block a wall may be joined to: the cells it stands on, the model it is drawn as, what it fills a gap
@@ -105,7 +111,7 @@ function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<st
     const beside = byCell.get(cell)?.filter(({ look }) => !standsAlone(look));
     if (!beside?.length) return undefined;
     const wall = beside.find(({ gap }) => !gap);
-    return wall ? (bundledMapModelName(wall.model) ?? wall.model) : '';
+    return wall ? nameOf(wall.model) : '';
   });
   /** Where a door or an arch over one cell stands where the wall it is in runs otherwise than through the middle of that; null for any other. */
   const hungInLine = ({ cells: [cell, ...more] }: JoinableBlock): WallJoinCell | null => {
@@ -129,7 +135,9 @@ function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<st
       if (hung) joins.set(block.owner, [hung]);
       continue;
     }
-    const isSided = SIDED_WALLS.has(bundledMapModelName(block.model) ?? block.model);
+    const isSided = SIDED_WALLS.has(nameOf(block.model));
+    const leansOn = LEANING_WALLS[nameOf(block.model)] ?? [];
+    const ends: WallJoinCell[] = [];
     const alone = standsAlone(block.look);
     let reaches = alone;
     const cells = block.cells.map((index): WallJoinCell => {
@@ -143,7 +151,8 @@ function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<st
         const beside = byCell.get(next) ?? [];
         const wall = beside.some((other) => !other.gap && other.model === block.model && !standsAlone(other.look));
         const filling = wall ? undefined : beside.find((other) => other.gap);
-        if ((!wall && !filling) || !lines.joins(index, next)) continue;
+        const isLeant = !wall && beside.some((other) => !other.gap && leansOn.includes(nameOf(other.model)));
+        if ((!wall && !filling && !isLeant) || !lines.joins(index, next)) continue;
         const gap = filling?.model === block.model ? filling.gap : null;
         const [own, other] = [dressedAt(index, block.model)?.look ?? null, dressedAt(next, block.model)];
         // One with sides keeps what it wears to its own cell, with nothing of it in the wall on either side.
@@ -151,31 +160,73 @@ function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<st
         const lookOf = !filling && look && look !== own ? other?.owner : undefined;
         const past = cellCenterOf(grid, next);
         const side = { x: (middle.x + past.x) / 2, y: (middle.y + past.y) / 2 };
-        const deg = (Math.atan2(side.y - meet.y, side.x - meet.x) * 180) / Math.PI;
         arms.push({
-          deg: Math.round(((deg + 360) % 360) * DEG_PLACES) / DEG_PLACES,
-          lengthPx: Math.hypot(side.x - meet.x, side.y - meet.y),
+          ...armTo(meet, side),
           ...(gap ? { gap } : {}),
           ...(look ? { look } : {}),
           ...(lookOf ? { lookOf } : {}),
           ...(roomsOf ? { indoors: roomsOf(next) } : {}),
         });
+        if (isLeant) {
+          // It goes on to where the wall it leans on stands, past the side of its own cell.
+          const from = lines.middleOf(next);
+          const indoors = roomsOf ? { indoors: roomsBeside(next)(index) } : {};
+          ends.push({
+            ...from,
+            arms: [{ ...armTo(from, side), ...indoors }],
+            ...(isSided ? { wears: '' as const } : {}),
+          });
+        }
       }
       reaches ||= arms.length > 0;
       const own = alone ? { look: block.look } : isSided ? { wears: block.look ?? ('' as const) } : {};
       return { x: meet.x, y: meet.y, arms: arms.sort((a, b) => a.deg - b.deg), ...own };
     });
-    if (reaches) joins.set(block.owner, cells);
+    if (reaches) joins.set(block.owner, [...cells, ...ends]);
   }
   return withRunsCounted(joins);
 }
 
-/** The cells of a board that lie out of doors: those come to from its edge with nothing built between. */
+/** The name a model goes by, for one that comes with the app. */
+function nameOf(model: string): string {
+  return bundledMapModelName(model) ?? model;
+}
+
+/** An arm from one point to another: the way it turns to and how long it is. */
+function armTo(from: CellPoint, to: CellPoint): Pick<WallArm, 'deg' | 'lengthPx'> {
+  const deg = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+  return {
+    deg: Math.round(((deg + 360) % 360) * DEG_PLACES) / DEG_PLACES,
+    lengthPx: Math.hypot(to.x - from.x, to.y - from.y),
+  };
+}
+
+/**
+ * Whether a cell is a way through left in a wall with nothing hung in it: one cell with what is built on either side of
+ * it, and not so on past it, as a lane between two houses is.
+ */
+function isWayThrough(cell: number, grid: CellGrid, built: BuiltOver): boolean {
+  if (!besideCell(grid, cell).some((next) => next >= 0 && built.has(next))) return false;
+  const pinchedFrom = (at: number): number | null => {
+    const beside = cellsBySide(grid, at);
+    const half = beside.length / 2;
+    const isBuilt = (side: number) => beside[side] >= 0 && built.has(beside[side]);
+    const side = Array.from({ length: half }, (_, one) => one).find((one) => isBuilt(one) && isBuilt(one + half));
+    return side ?? null;
+  };
+  const side = pinchedFrom(cell);
+  if (side === null) return false;
+  const beside = cellsBySide(grid, cell);
+  const past = beside.filter((next, at) => at % (beside.length / 2) !== side && next >= 0 && !built.has(next));
+  return past.length > 1 && past.every((next) => pinchedFrom(next) === null);
+}
+
+/** The cells of a board that lie out of doors: those come to from its edge with nothing built between, and not by a way through left in a wall. */
 function outOfDoors(grid: CellGrid, built: BuiltOver): Set<number> {
   const outside = new Set<number>();
   const waiting: number[] = [];
   const reach = (cell: number) => {
-    if (cell < 0 || built.has(cell) || outside.has(cell)) return;
+    if (cell < 0 || built.has(cell) || outside.has(cell) || isWayThrough(cell, grid, built)) return;
     outside.add(cell);
     waiting.push(cell);
   };

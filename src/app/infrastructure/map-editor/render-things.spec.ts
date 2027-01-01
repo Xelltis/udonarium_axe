@@ -81,12 +81,12 @@ describe('drawing the things of a map from above', () => {
     const methods = drawn.map(({ method }) => method);
     const pictured = drawn.flatMap(({ method, args }, at) => (method === 'drawImage' && args[0] === TOP ? [at] : []));
     expect(pictured).toHaveLength(2);
-    const band = methods.indexOf('rect');
+    // The bands meet halfway between the two cells.
+    const band = drawn.findIndex(({ method, args }) => method === 'lineTo' && args[0] === 100);
+    expect(band).toBeGreaterThan(-1);
     expect(pictured[0]).toBeLessThan(band);
     expect(pictured[1]).toBeGreaterThan(band);
     expect(methods).not.toContain('fillText');
-    // The bands meet halfway between the two cells.
-    expect(drawn.some(({ method, args }) => method === 'lineTo' && args[0] === 100)).toBe(true);
   });
 
   it('draws a block by the picture on its top, and what has no picture as a shape that says what it is', () => {

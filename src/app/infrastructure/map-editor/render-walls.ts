@@ -38,7 +38,16 @@ function traceBands(ctx: CanvasRenderingContext2D, cells: readonly WallCell[], c
     const alone = look === 'pier' || look === 'stump';
     const half = ((alone ? PILLAR : wallThickOf(kit)) * cellPx) / 2 + out;
     const [cx, cy] = [x * cellPx, y * cellPx];
-    ctx.rect(cx - half, cy - half, half * 2, half * 2);
+    // Turned the way the wall runs, for one that runs aslant to show no corner of it past its sides.
+    const [way] = runs;
+    const turn = way ? Math.atan2(way.y - y, way.x - x) : 0;
+    const [hx, hy] = [Math.cos(turn) * half, Math.sin(turn) * half];
+    traceShape(ctx, [
+      { x: cx - hx + hy, y: cy - hy - hx },
+      { x: cx + hx + hy, y: cy + hy - hx },
+      { x: cx + hx - hy, y: cy + hy + hx },
+      { x: cx - hx - hy, y: cy - hy + hx },
+    ]);
     for (const run of runs) {
       const [tx, ty] = [run.x * cellPx, run.y * cellPx];
       const long = Math.hypot(tx - cx, ty - cy);

@@ -157,6 +157,22 @@ export const OUTFIT_MODELS: readonly OutfitRow[] = [
   ['prop_teaHouse', 3.106, 3.463, 2.58, 3.46, true, true],
   ['prop_chozuya', 2.2, 1.717, 1.99, 2.2, true, false],
   ['prop_haiden', 4.989, 4.028, 3.36, 4.99, true, true],
+  ['prop_mast', 1.537, 1.537, 7.2, 1.54, false, false],
+  ['prop_mastFurled', 5.9, 1.329, 8, 5.9, false, false],
+  ['prop_mastSails', 5.95, 1.87, 8.3, 5.95, false, false],
+  ['prop_mastFoot', 0.67, 0.67, 1.5, 0.67, true, false],
+  ['prop_shrouds', 1.54, 2.512, 4.706, 2.6, false, false],
+  ['prop_pinRail', 2.06, 0.3, 0.78, 2.06, true, false],
+  ['prop_grating', 2, 2, 0.15, 2, false, false],
+  ['prop_helm', 1.17, 1.25, 1.21, 1.25, true, false],
+  ['prop_capstan', 0.82, 0.82, 0.84, 0.82, true, false],
+  ['prop_belfry', 0.82, 0.256, 1.155, 0.82, true, false],
+  ['prop_sternLantern', 0.557, 0.53, 1.15, 0.56, true, false],
+  ['prop_bowsprit', 0.8, 4.317, 2.4, 4.32, false, false],
+  ['prop_anchor', 0.9, 0.875, 1.7, 0.9, false, false],
+  ['prop_boatChocks', 3.16, 1.06, 0.8, 3.16, true, false],
+  ['prop_flagSkull', 1.79, 0.3, 2.64, 1.79, false, false],
+  ['prop_flagPlain', 1.79, 0.3, 2.64, 1.79, false, false],
 ];
 
 const OUTFIT_IDS: ReadonlySet<string> = new Set(OUTFIT_MODELS.map(([id]) => id));

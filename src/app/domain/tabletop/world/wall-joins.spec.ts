@@ -236,6 +236,38 @@ describe('wallJoinsOf()', () => {
     });
   });
 
+  it('has a low wall reach to the middle of a taller one of another make it ends at, with no stub of that toward it', () => {
+    const joins = wallJoinsOf(grid, [
+      wall('side', [at(0, 1)], 'ship_wall'),
+      wall('rail', [at(1, 1), at(2, 1)], 'ship_rail_wall'),
+    ]);
+    const cells = joins.get('rail')!;
+    expect(cells.map(({ x, arms }) => [x, arms.map(({ deg }) => deg)])).toEqual([
+      [75, [0, 180]],
+      [125, [180]],
+      [25, [0]],
+    ]);
+    expect(joins.has('side')).toBe(false);
+  });
+
+  it('takes ground come into by a gap left in its wall for a room all the same, and a lane between two houses for none', () => {
+    const wide = cellGridOf(12, 9, 50, GridType.SQUARE);
+    const cellAt = (col: number, row: number) => cellIndexOf(wide, col, row);
+    const { edge } = cellsOfBox({ col: 1, row: 1, width: 5, height: 5 }, wide);
+    const gap = cellAt(3, 5);
+    const sidesOf = (cells: readonly number[], name: string, cell: number) => {
+      const at = cellCenterOf(wide, cell);
+      const joins = wallJoinsOf(wide, [{ owner: name, model: 'ship_wall', gap: null, cells }]).get(name)!;
+      return joins
+        .find(({ x, y }) => x === at.x && y === at.y)!
+        .arms.map(({ indoors }) => indoors!.filter(Boolean).length);
+    };
+    const left = edge.filter((cell) => cell !== gap);
+    expect(sidesOf(left, 'room', cellAt(3, 1))).toEqual([1, 1]);
+    const lane = [1, 2, 3, 4, 5, 6].flatMap((row) => [cellAt(8, row), cellAt(10, row)]);
+    expect(sidesOf(lane, 'lane', cellAt(8, 3))).toEqual([0, 0]);
+  });
+
   it.each(['pier', 'stump'] as const)('stands a %s alone, reaching out to nothing and reached by nothing', (look) => {
     const joins = wallJoinsOf(grid, [{ ...wall('alone', [at(1, 1)]), look }, wall('beside', [at(2, 1), at(3, 1)])]);
 

@@ -4,6 +4,7 @@ import {
   cellColRow,
   type CellGrid,
   cellIndexOf,
+  type CellPoint,
   cellPolygonOf,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
@@ -51,6 +52,26 @@ export function cellsBySide(grid: CellGrid, cell: number): number[] {
     const off = ways.map((one) => Math.abs(Math.atan2(Math.sin(one - way), Math.cos(one - way))));
     return beside[off.indexOf(Math.min(...off))];
   });
+}
+
+/**
+ * Which corner of a cell, by its outline clockwise, a point lies at, where the cell is parted from one point of it to the
+ * middles of its sides, as the walls that meet there part it.
+ */
+export function cornerToward(outline: readonly CellPoint[], meet: CellPoint, at: CellPoint): number {
+  const count = outline.length;
+  const round = (turn: number) => ((turn % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  const wayTo = ({ x, y }: CellPoint) => Math.atan2(y - meet.y, x - meet.x);
+  const to = wayTo(at);
+  let best = 0;
+  let least = Infinity;
+  for (let corner = 0; corner < count; corner++) {
+    // Each corner lies between the side before it and the one after, clockwise.
+    const [from, here] = [outline[(corner + count - 1) % count], outline[corner]];
+    const past = round(to - wayTo({ x: (from.x + here.x) / 2, y: (from.y + here.y) / 2 }));
+    if (past < least) [best, least] = [corner, past];
+  }
+  return best;
 }
 
 /** What a corner of a cell of wall looks to where no cell of the board lies there. */

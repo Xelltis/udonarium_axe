@@ -343,18 +343,18 @@ function pieceBeside(piece: readonly MapSpot[], part: number): PieceBeside {
   return { part, x, y, width: Math.max(...xs) - x, depth: Math.max(...ys) - y, cut };
 }
 
-/** What is laid of the cells of hexes with outer walls on them: what lies within those, for the floor not to stand out past them. */
+/** What is laid of the cells with outer walls on them that run otherwise than along the sides of cells, on hexes or aslant over squares: what lies within those, for the floor not to stand out past them. */
 function trimmedToWalls(
   floor: ReadonlySet<number>,
   walls: readonly SceneThing[],
   grid: CellGrid
 ): Map<number, readonly (readonly MapSpot[])[]> {
   const trimmed = new Map<number, readonly (readonly MapSpot[])[]>();
-  if (!isHexGrid(grid.type)) return trimmed;
   const built = builtOn(walls, grid);
   const lines = wallLinesIn(built, grid);
+  const isHex = isHexGrid(grid.type);
   for (const cell of floor) {
-    if (!built.has(cell)) continue;
+    if (!built.has(cell) || (!isHex && !meetingIn(cell, lines, grid).meet)) continue;
     const looks = cellsLookedTo(cell, lines, grid);
     const within = [...looks.keys()].filter((corner) => looks[corner] === WITHIN_WALLS || floor.has(looks[corner]));
     if (within.length > 0 && within.length < looks.length) {

@@ -267,7 +267,7 @@ export class MapEditorRooms {
   }
 
   /** What builds: names in the reader's language, and pictures the room holds from now on. */
-  private readonly builder = computed<Fitter>(() => {
+  readonly builder = computed<Fitter>(() => {
     const piece = (id: string) => this.t(`feature.tabletop.dungeonGenerator.piece.${id}`);
     const held = (url: string) => this.dungeonBuild.registerAsset(url);
     return {

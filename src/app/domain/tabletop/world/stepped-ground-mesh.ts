@@ -1,3 +1,4 @@
+import { cornerToward } from '@axe/domain/tabletop/cell-sides';
 import { cutTo, isWithin, lineWithin } from '@axe/domain/tabletop/convex-outline';
 import { GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { type GroundSurface, steppedHeightAt, TOLD_CELLS } from '@axe/domain/tabletop/ground/ground-surface';
@@ -768,7 +769,7 @@ class SteppedMaker {
       return;
     }
     if (cell.sides()) {
-      this.layParted(cell.shape, cell.sides()!);
+      this.layParted(cell.shape, cell.sides()!, cell.meet());
       return;
     }
     const { step } = this;
@@ -802,7 +803,7 @@ class SteppedMaker {
   }
 
   /** A cell of a hex board parted along the walls on it, the part before each of its corners lying as that is told to, and the drops between them. */
-  private layParted({ outline, middle }: HexShape, sides: readonly Patch[]): void {
+  private layParted({ outline }: HexShape, sides: readonly Patch[], middle: Point): void {
     const count = outline.length;
     const between = outline.map((from, k) => {
       const to = outline[(k + 1) % count];
@@ -924,6 +925,7 @@ class HexPatches {
   private one: Patch | null | undefined;
   private bare: boolean | undefined;
   private parted: readonly Patch[] | null | undefined;
+  private met: Point | undefined;
 
   constructor(
     readonly shape: HexShape,
@@ -991,8 +993,8 @@ class HexPatches {
 
   /**
    * What lies before each of its corners, for one a floor on posts lies over a part of: such a floor ends within a cell
-   * at walls alone, which run from the middle of it to the middles of its sides, and is cut along them as the walls run
-   * rather than as its treads lie. Null for any other.
+   * at walls alone, which run from where they meet in it to the middles of its sides, and is cut along them as the walls
+   * run rather than as its treads lie. Null for any other.
    */
   sides(): readonly Patch[] | null {
     if (this.parted === undefined) this.parted = this.isBare || this.whole() ? null : this.partsOf();
@@ -1014,6 +1016,32 @@ class HexPatches {
       const [inX, inY] = [middle.x + (x - middle.x) * PART_AT, middle.y + (y - middle.y) * PART_AT];
       return this.at(Math.floor(inX / step), Math.floor(inY / step));
     });
+  }
+
+  /**
+   * Where the walls meet that a cell parted along them is parted by: in its middle, or for walls that run straight along
+   * the way no line of hexes goes a quarter of a cell to either side of that, whichever its treads lie by.
+   */
+  meet(): Point {
+    return (this.met ??= this.findsMeeting());
+  }
+
+  private findsMeeting(): Point {
+    const { a0, b0, a1, b1, outline, middle, step } = this.shape;
+    const sides = this.sides();
+    if (!sides) return middle;
+    const isLevel = outline.some(({ y }) => Math.abs(y - middle.y) < step * 0.1);
+    const aside = (by: number) => ({ x: middle.x + (isLevel ? 0 : by), y: middle.y + (isLevel ? by : 0) });
+    const treads: { readonly at: Point; readonly height: Patch['height'] }[] = [];
+    for (let b = b0; b <= b1; b++) {
+      for (let a = a0; a <= a1; a++) {
+        const at = { x: (a + 0.5) * step, y: (b + 0.5) * step };
+        if (isWithin(outline, at)) treads.push({ at, height: this.at(a, b).height });
+      }
+    }
+    const offBy = (meet: Point) =>
+      treads.filter(({ at, height }) => sides[cornerToward(outline, meet, at)].height !== height).length;
+    return [middle, aside(-step), aside(step)].reduce((best, one) => (offBy(one) < offBy(best) ? one : best));
   }
 
   /** What lies by a point of its rim. */

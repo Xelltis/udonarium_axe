@@ -10,10 +10,19 @@ import type { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-d
 import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
 import { layTreads, overlaid, type TreadPlace } from '@axe/domain/tabletop/ground/tread-laying';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import type { WallLines } from '@axe/domain/tabletop/wall-line';
 
 /** How far over the ground a floor laid on posts may lie, in cells. */
 export const RAISED_CELLS = { least: 0.1, most: 4 } as const;
+
+/** The corners of a tread, a little within it, as shares of its side. */
+const TREAD_CORNERS = [
+  [0.05, 0.05],
+  [0.95, 0.05],
+  [0.05, 0.95],
+  [0.95, 0.95],
+] as const;
 
 /** A map as far as how its ground lies goes. */
 export type GroundedScene = Pick<MapScene, 'layers' | 'things' | 'cols' | 'rows' | 'cellPx' | 'gridType'>;
@@ -90,6 +99,7 @@ export function withRaisedFloors(chunks: readonly GroundChunkData[], scene: Grou
     places.push(place);
   };
   const levels = new Map<number, number>();
+  const isSquare = !isHexGrid(grid.type);
   for (const stretch of stretchesOf(open, under, raised, lines, grid)) {
     const middles = stretch.map((one) => cellCenterOf(grid, one));
     const highest = Math.max(...middles.map(({ x, y }) => ground.heightAt(x / grid.sizePx, y / grid.sizePx)));
@@ -102,10 +112,19 @@ export function withRaisedFloors(chunks: readonly GroundChunkData[], scene: Grou
     if (looked.length < 1) continue;
     const isLaid = new Set(floors.filter(({ rise }) => rise > 0).flatMap(({ corners }) => corners));
     const looks = cellsLookedTo(cell, lines, grid);
+    const { meet } = floors[0];
     for (const place of treadsOfCells(new Set([cell]), grid)) {
-      const middle = { x: (place[0] + 0.5) / GROUND_TREADS_PER_CELL, y: (place[1] + 0.5) / GROUND_TREADS_PER_CELL };
-      const corner = cornerAt(cell, middle, grid, floors[0].meet);
-      if (isLaid.has(corner)) lay(place, levels.get(looks[corner]) ?? Math.max(...looked));
+      const at = (x: number, y: number) =>
+        cornerAt(
+          cell,
+          { x: (place[0] + x) / GROUND_TREADS_PER_CELL, y: (place[1] + y) / GROUND_TREADS_PER_CELL },
+          grid,
+          meet
+        );
+      const corner = at(0.5, 0.5);
+      // Along a wall that runs aslant over squares a tread is laid all of it within the wall, for none to stand out past it.
+      const isPast = meet && isSquare && TREAD_CORNERS.some(([x, y]) => !isLaid.has(at(x, y)));
+      if (isLaid.has(corner) && !isPast) lay(place, levels.get(looks[corner]) ?? Math.max(...looked));
     }
   }
   const over = layTreads(chunks, places, (a, b) => ({

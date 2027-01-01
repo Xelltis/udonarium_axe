@@ -36,7 +36,7 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
     'indoor',
     [
       ...(['home_planks', 'oak_parquet', 'great_hall', 'checker_tiles', 'office_carpet', 'ward_tiles'] as const),
-      ...(['tatami', 'veranda_boards', 'ship_planks', 'gym_floor', 'school_corridor'] as const),
+      ...(['tatami', 'veranda_boards', 'ship_planks', 'deck_planks', 'gym_floor', 'school_corridor'] as const),
       ...(['mine_planks', 'wood_plank', 'floor', 'felt', 'bar_terrazzo', 'neon_deck'] as const),
     ],
   ],

@@ -2,12 +2,13 @@ import { levelledTo, treadsOfCells } from '@axe/domain/map-editor/ground-shapes'
 import { raisedCellsOf, withRaisedFloors } from '@axe/domain/map-editor/raised-floor';
 import { groundChangeOf, reliefLayerOf, sceneReliefChunks, sceneSpeaksForRelief } from '@axe/domain/map-editor/relief';
 import { layRoomFloor, liftRoomFloor, moveRoomFloor, roomFloorOf } from '@axe/domain/map-editor/room-floor';
-import { roomBuilt } from '@axe/domain/map-editor/room-making';
+import { roomBuilt, wallOfStyle, wallsOver } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { builtOn, cellsOfBox } from '@axe/domain/map-editor/rooms';
+import { builtOn, cellsOfBox, wallLinesIn } from '@axe/domain/map-editor/rooms';
 import { cellKey, createScene, type MapScene } from '@axe/domain/map-editor/scene';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
+import { ShipHull } from '@axe/domain/map-editor/ship-hull';
 import { gridOfScene } from '@axe/domain/map-editor/storeys';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { besideCell } from '@axe/domain/tabletop/cell-sides';
@@ -101,6 +102,43 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       const { edges } = steppedGroundPlan(hexes, board, sceneGroundOf(scene), 50);
       expect(edges.length).toBeGreaterThan(20);
       expect(Math.max(...edges.flatMap(({ from, to }) => [offLines(from), offLines(to)]))).toBeLessThan(1);
+    });
+
+    it('end on the walls of a ship, which run straight and aslant', () => {
+      const scene = sceneWith();
+      const builder = roomBuilder(gridType, 14, 12);
+      const { grid } = builder;
+      const hull = new ShipHull({ col: 1, row: 2, width: 12, height: 7 }, 'e', grid);
+      scene.things = wallsOver(hull.side, wallOfStyle(roomStyleOf('sailingShip'), builder), builder);
+      lay(scene, [...hull.within, ...hull.side], 0.5);
+      const lines = wallLinesIn(builtOn(scene.things, grid), grid);
+      const stretches = [...hull.side].flatMap((cell) => {
+        const middle = cellCenterOf(grid, cell);
+        return besideCell(grid, cell)
+          .filter((near) => near >= 0 && lines.joins(cell, near))
+          .map((near) => {
+            const past = cellCenterOf(grid, near);
+            return { from: lines.middleOf(cell), to: { x: (middle.x + past.x) / 2, y: (middle.y + past.y) / 2 } };
+          });
+      });
+      const offLines = ({ x, y }: MapSpot) =>
+        Math.min(
+          ...stretches.map(({ from, to }) => {
+            const [dx, dy] = [to.x - from.x, to.y - from.y];
+            const along = Math.min(1, Math.max(0, ((x - from.x) * dx + (y - from.y) * dy) / (dx * dx + dy * dy)));
+            return Math.hypot(from.x + dx * along - x, from.y + dy * along - y);
+          })
+        );
+      const { hexes, box: board } = boardShapeOf(14, 12, 50, gridType);
+      const { edges } = steppedGroundPlan(hexes, board, sceneGroundOf(scene), 50);
+      expect(edges.length).toBeGreaterThan(20);
+      // Where it runs aslant over squares a floor ends a tread short of it, and past it nowhere.
+      const middle = hull.spotAt({ u: 6.5, v: (hull.sides().port + hull.sides().starboard) / 2 });
+      for (const at of edges.flatMap(({ from, to }) => [from, to])) {
+        const inward = { x: at.x + Math.sign(middle.x * 50 - at.x), y: at.y + Math.sign(middle.y * 50 - at.y) };
+        const isShort = gridType === GridType.SQUARE && offLines(at) < 18 && offLines(inward) > offLines(at);
+        expect(offLines(at) < 1 || isShort).toBe(true);
+      }
     });
 
     it('have the table lie flat again once the map no longer holds them', () => {

@@ -1,9 +1,9 @@
 import type { GroundedScene } from '@axe/domain/map-editor/raised-floor';
 import { type Builder, doorsAsWallsHave, keptOf, wallsOver } from '@axe/domain/map-editor/room-making';
 import type { RoomStyle } from '@axe/domain/map-editor/room-styles';
-import { aroundCell, type BuiltCells, builtKindOf, cellsUnderThing } from '@axe/domain/map-editor/rooms';
+import { aroundCell, type BuiltCells, builtKindOf, cellsUnderThing, wallLinesIn } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { raisedUnder } from '@axe/domain/map-editor/scene-world';
+import { raisedUnderIn } from '@axe/domain/map-editor/scene-world';
 import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import { mayWear, wallDressed } from '@axe/domain/map-editor/thing-look';
 import {
@@ -11,6 +11,7 @@ import {
   floorsUnderWalls,
   type Footing,
   footingsOf,
+  meetingIn,
   ON_GROUND,
   type RoomedScene,
 } from '@axe/domain/map-editor/wall-floors';
@@ -98,6 +99,7 @@ export function stoodOnFeet(
   const { things = [] } = scene;
   const { grid } = placing;
   const { built, footings: after } = wallsStanding(scene, grid);
+  const lines = wallLinesIn(built, grid);
   const before = was.footings;
   if (before.size < 1 && after.size < 1) return [...things];
   const isAnew = (cell: number) => !was.built.has(cell) || told?.has(cell) === true;
@@ -126,6 +128,8 @@ export function stoodOnFeet(
     const now = after.get(cell);
     return now && isRemade(cell) ? now.foot - now.lowest : lift + liftAt(cell);
   };
+  let raisedUnder: ((thing: SceneThing) => number) | null = null;
+  const raisedBy = (thing: SceneThing) => (raisedUnder ??= raisedUnderIn(scene))(thing);
   const stood = (thing: SceneThing, up: number, lift: number): SceneThing => {
     if (up === 0 && lift === thing.lift) return thing;
     return { ...thing, lift, look: { ...thing.look, height: Math.max(LEAST_WALL, thing.look.height - up) } };
@@ -140,8 +144,15 @@ export function stoodOnFeet(
       if (!before.has(cell) && !after.has(cell)) return [thing];
       // Thinner than its cell, a door may lie over one of the floors there alone.
       const isRaised = kind === 'door' && after.has(cell);
-      const lift = isRaised ? after.get(cell)!.foot - raisedUnder(scene, thing) : liftedAt(cell, thing.lift);
+      const lift = isRaised ? after.get(cell)!.foot - raisedBy(thing) : liftedAt(cell, thing.lift);
       return [stood(thing, upAt(cell), kind === 'door' && !after.has(cell) ? 0 : lift)];
+    }
+    // On hexes a wall that runs past the middle of its cell may leave so little of it on one side that the block is
+    // told to stand on the floor of the other.
+    if (isHexGrid(grid.type) && meetingIn(under[0], lines, grid).meet) {
+      const [cell] = under;
+      if (!before.has(cell) && !after.has(cell)) return [thing];
+      return [stood(thing, upAt(cell), after.has(cell) ? after.get(cell)!.foot - raisedBy(thing) : 0)];
     }
     const byChange = new Map<string, { readonly up: number; readonly lift: number; readonly cells: number[] }>();
     for (const cell of under) {

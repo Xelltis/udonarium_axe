@@ -59,7 +59,7 @@ function middlesOf({ x, y, width, depth, turn }: SceneThing, isHex: boolean): Pl
   }));
 }
 
-/** How the walls that run straight on hexes run over the cell of a point, by where they meet there; nothing for any other. */
+/** How the walls that run straight wherever they go run over the cell of a point, by where they meet there; nothing for any other. */
 function straightPlan(
   things: readonly SceneThing[],
   gridType: GridType
@@ -94,7 +94,7 @@ function hungAt(door: SceneThing, run: PlanPoint | null | undefined): SceneThing
  */
 export function wallPlanOf(things: readonly SceneThing[], gridType: GridType): WallPlan {
   const isHex = isHexGrid(gridType);
-  const straight = isHex ? straightPlan(things, gridType) : null;
+  const straight = straightPlan(things, gridType);
   const others: SceneThing[] = [];
   const walls: { at: PlanPoint; owner: string; kit: string; look: WallLook | '' }[] = [];
   const joined = new Map<string, PlanPoint[]>();

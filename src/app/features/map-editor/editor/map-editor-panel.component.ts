@@ -51,6 +51,7 @@ import { guessLineWidth, useTextMeasurer } from '@axe/domain/map-editor/scene-ge
 import { removeText, updateText } from '@axe/domain/map-editor/scene-ops';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { regularPolygonPoints, starPoints } from '@axe/domain/map-editor/shape-points';
+import { LEAST_SHIP } from '@axe/domain/map-editor/ship-making';
 import { LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS } from '@axe/domain/map-editor/soft-paint';
 import { SLAB_COLOUR } from '@axe/domain/map-editor/storeys';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
@@ -88,6 +89,8 @@ import { type BuildKeys, MapEditorRooms } from '@axe/features/map-editor/editor/
 import { MapEditorScene3d } from '@axe/features/map-editor/editor/map-editor-scene-3d';
 import { MapEditorSelectedItemComponent } from '@axe/features/map-editor/editor/map-editor-selected-item.component';
 import { MapEditorShelfComponent } from '@axe/features/map-editor/editor/map-editor-shelf.component';
+import { MapEditorShipToolComponent } from '@axe/features/map-editor/editor/map-editor-ship-tool.component';
+import { MapEditorShips } from '@axe/features/map-editor/editor/map-editor-ships';
 import { mapEditorKeyDown, mapEditorKeyUp } from '@axe/features/map-editor/editor/map-editor-shortcut';
 import { MapEditorStampPickerComponent } from '@axe/features/map-editor/editor/map-editor-stamp-picker.component';
 import {
@@ -308,6 +311,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorThings,
     MapEditorRooms,
     MapEditorGardens,
+    MapEditorShips,
     MapEditorLooks,
     MapEditorFilesService,
     MapEditorDraftsService,
@@ -335,6 +339,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorViewPadComponent,
     MapEditorGardenBarComponent,
     MapEditorGardenToolComponent,
+    MapEditorShipToolComponent,
     MapEditorRoomBarComponent,
     MapEditorRoomCardComponent,
     MapEditorRoomToolComponent,
@@ -351,6 +356,7 @@ export class MapEditorPanelComponent {
   protected readonly things = inject(MapEditorThings);
   protected readonly rooms = inject(MapEditorRooms);
   protected readonly gardens = inject(MapEditorGardens);
+  protected readonly ships = inject(MapEditorShips);
   protected readonly looks = inject(MapEditorLooks);
   protected readonly steps = inject(MapEditorSteps);
   protected readonly storeys = inject(MapEditorStoreys);
@@ -489,6 +495,7 @@ export class MapEditorPanelComponent {
     { tool: 'room', icon: 'meeting_room', key: 'D' },
     { tool: 'wall', icon: 'border_outer', key: 'W' },
     { tool: 'garden', icon: 'park', key: 'N' },
+    { tool: 'ship', icon: 'sailing', key: 'Y' },
     { tool: 'cellPaint', icon: 'edit', key: 'B' },
     {
       tool: 'cellErase',
@@ -523,7 +530,7 @@ export class MapEditorPanelComponent {
       id: 'building',
       icon: 'meeting_room',
       labelKey: 'feature.mapEditor.tools.building',
-      tools: ['room', 'wall', 'garden'],
+      tools: ['room', 'wall', 'garden', 'ship'],
     },
     {
       id: 'floor',
@@ -784,6 +791,7 @@ export class MapEditorPanelComponent {
         if (tool !== 'room' && tool !== 'wall') this.rooms.over.set(null);
         this.rooms.callOff();
         this.gardens.callOff();
+        this.ships.callOff();
         this.looks.callOff();
         this.steps.callOff();
         this.takeUpRole(tool);
@@ -1048,6 +1056,7 @@ export class MapEditorPanelComponent {
     const { rooms, looks } = this;
     if (this.state.tool() === 'look') return lookMarksOf(looks.draft(), looks.picked(), looks.grid());
     if (this.state.tool() === 'garden') return this.gardenMarks();
+    if (this.state.tool() === 'ship') return this.shipMarks();
     const [box, room, wall] = [rooms.draft(), rooms.room(), rooms.wall()];
     const draft = box && {
       ...cellsOfBox(box, rooms.grid(), rooms.style().wall),
@@ -1069,6 +1078,16 @@ export class MapEditorPanelComponent {
       isTooSmall: gardens.isDraftTooSmall(),
     };
     return { draft, picked: gardens.cells(), over: null };
+  }
+
+  /** The ship being drawn, in the shape of its hull, with how large it is. */
+  private shipMarks(): RoomMarks {
+    const draft = this.ships.draft();
+    return {
+      draft: draft && { ...draft, size: `${draft.box.width}×${draft.box.height}` },
+      picked: null,
+      over: null,
+    };
   }
 
   private drawOverlay(ctx: CanvasRenderingContext2D): void {
@@ -1382,6 +1401,10 @@ export class MapEditorPanelComponent {
       this.handling.set(true);
       return this.gardens.down(this.toSpot(event), event.shiftKey);
     }
+    if (this.state.tool() === 'ship') {
+      this.handling.set(true);
+      return this.ships.down(this.toSpot(event));
+    }
     if (this.state.tool() === 'look') {
       this.handling.set(true);
       return this.looks.down(this.toSpot(event), event.altKey);
@@ -1532,6 +1555,7 @@ export class MapEditorPanelComponent {
       this.gardens.move(this.toSpot(event));
       return;
     }
+    if (this.state.tool() === 'ship') return this.ships.move(this.toSpot(event));
     if (this.state.tool() === 'look') {
       this.gesture.lastMove = pos;
       this.looks.move(this.toSpot(event));
@@ -1567,6 +1591,7 @@ export class MapEditorPanelComponent {
       return;
     }
     if (this.state.tool() === 'garden') return this.endGarden();
+    if (this.state.tool() === 'ship') return this.endShip();
     if (this.state.tool() === 'look') return this.looks.up();
     if (this.state.tool() === 'steps') return this.steps.up();
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
@@ -1581,6 +1606,11 @@ export class MapEditorPanelComponent {
     const kind = this.gardens.kind();
     const told = { kind: this.t(`feature.mapEditor.garden.kind_${kind}`), ...LEAST_GARDEN[kind] };
     this.notice.show(this.t('feature.mapEditor.garden.tooSmall', told));
+  }
+
+  /** Builds the ship drawn, or says how much room one needs. */
+  private endShip(): void {
+    if (this.ships.up() === 'tooSmall') this.notice.show(this.t('feature.mapEditor.ship.tooSmall', { ...LEAST_SHIP }));
   }
 
   protected setReliefBrush(change: Partial<ReliefBrush>): void {

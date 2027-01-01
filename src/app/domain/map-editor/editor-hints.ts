@@ -52,6 +52,7 @@ export type HintDeed =
   | 'garden'
   | 'pickGarden'
   | 'moveGarden'
+  | 'ship'
   | 'wall'
   | 'straight'
   | 'pickLook'
@@ -162,6 +163,8 @@ function ofTool({ tool, lineKind, holding, laying, picked, byBox, ground = 'terr
         { move: 'drag', deed: picked ? 'moveGarden' : 'garden' },
         ...(picked ? [] : [{ move: 'press', deed: 'pickGarden' } as const]),
       ];
+    case 'ship':
+      return [{ move: 'drag', deed: 'ship' }];
     case 'look':
       return [
         { move: 'drag', deed: byBox ? 'putDown' : 'paint' },

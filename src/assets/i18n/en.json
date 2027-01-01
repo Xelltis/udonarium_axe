@@ -272,8 +272,9 @@
       "garden_gutter": "Kerb and pebble gutter",
       "shrine_paving": "Shrine approach paving",
       "door_wicket": "Bamboo wicket gate",
-      "ship_planks": "Ship's deck",
-      "door_cabin": "Cabin door"
+      "ship_planks": "Ship's planks",
+      "door_cabin": "Cabin door",
+      "deck_planks": "Ship's deck"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -6834,11 +6835,12 @@
         "draw": "Draw",
         "room": "Room",
         "wall": "Wall",
-        "building": "Rooms, walls and gardens",
+        "building": "Rooms, gardens, ships",
         "look": "Water, effects",
         "steps": "Steps, stairs",
         "ground": "Ground height",
-        "garden": "Garden"
+        "garden": "Garden",
+        "ship": "Ship"
       },
       "relief": {
         "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you put the map on it. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
@@ -7669,7 +7671,25 @@
         "model_prop_sternBench": "Stern window seat",
         "model_prop_chartTable": "Chart table",
         "model_prop_netsBarrels": "Barrels and nets",
-        "model_ship_wall": "Ship's side"
+        "model_ship_wall": "Ship's side",
+        "model_ship_rail_wall": "Ship's bulwark",
+        "model_ship_baluster_wall": "Ship's balustrade",
+        "model_prop_mast": "Mast",
+        "model_prop_mastFurled": "Mast, sails furled",
+        "model_prop_mastSails": "Mast under sail",
+        "model_prop_mastFoot": "Foot of a mast",
+        "model_prop_shrouds": "Shrouds and ratlines",
+        "model_prop_pinRail": "Pin rail",
+        "model_prop_grating": "Hatch grating",
+        "model_prop_helm": "Helm and binnacle",
+        "model_prop_capstan": "Capstan",
+        "model_prop_belfry": "Ship's bell",
+        "model_prop_sternLantern": "Stern lantern",
+        "model_prop_bowsprit": "Bowsprit",
+        "model_prop_anchor": "Anchor",
+        "model_prop_boatChocks": "Ship's boat on chocks",
+        "model_prop_flagSkull": "Skull flag",
+        "model_prop_flagPlain": "Ship's flag"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -7908,7 +7928,8 @@
         "deed_garden": "lay out a garden",
         "deed_pickGarden": "pick a garden",
         "deed_moveGarden": "move the garden",
-        "deed_roomApart": "keep off the wall beside"
+        "deed_roomApart": "keep off the wall beside",
+        "deed_ship": "Build a ship"
       },
       "shown": {
         "title": "View",
@@ -8052,6 +8073,13 @@
         "remove": "Remove the garden",
         "tooSmall": "{{kind}}: needs at least {{wide}}×{{deep}} cells",
         "floorLayer": "Garden ground"
+      },
+      "ship": {
+        "how": "Draw from stern to bow to build a ship. Once built, it is changed piece by piece as rooms and things are",
+        "about": "High decks at the stern and the bow, and a low one between them with guns and gratings. From {{long}}×{{across}} cells; a long one has three masts",
+        "hold": "Build the deck below as well",
+        "fitted": "Set things out aboard",
+        "tooSmall": "A ship takes {{long}}×{{across}} cells at least"
       }
     },
     "mapImport": {

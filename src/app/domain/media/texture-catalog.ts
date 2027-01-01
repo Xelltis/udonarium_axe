@@ -103,6 +103,7 @@ export const TEXTURE_IDS = [
   'garden_gutter',
   'shrine_paving',
   'ship_planks',
+  'deck_planks',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -165,6 +166,7 @@ const WIDE_TILES: readonly TextureId[] = [
   'garden_gutter',
   'shrine_paving',
   'ship_planks',
+  'deck_planks',
 ];
 
 /**
@@ -272,6 +274,7 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   garden_gutter: '#434441',
   shrine_paving: '#787668',
   ship_planks: '#4d3d2d',
+  deck_planks: '#87775f',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */

@@ -97,9 +97,15 @@ export function sceneGroundOf(scene: GroundedScene): GroundSurface {
 
 /** How far the floors on posts under a thing raise it over the ground as that lies without them, in cells: at the lowest under its own outline. */
 export function raisedUnder(scene: GroundedScene, thing: SceneThing): number {
-  if (!scene.layers.some(isRaised)) return 0;
+  return raisedUnderIn(scene)(thing);
+}
+
+/** The same for one thing after another of a map, the ground read but once for all of them. */
+export function raisedUnderIn(scene: GroundedScene): (thing: SceneThing) => number {
+  if (!scene.layers.some(isRaised)) return () => 0;
   const layers = scene.layers.map((layer) => (isRaised(layer) ? { ...layer, raised: undefined } : layer));
-  return groundLiftOfThing(thing, sceneGroundOf(scene)) - groundLiftOfThing(thing, sceneGroundOf({ ...scene, layers }));
+  const [raised, bare] = [sceneGroundOf(scene), sceneGroundOf({ ...scene, layers })];
+  return (thing) => groundLiftOfThing(thing, raised) - groundLiftOfThing(thing, bare);
 }
 
 /** The grounds read last, each by all it was read from, for one that was not touched to be the very same again. */

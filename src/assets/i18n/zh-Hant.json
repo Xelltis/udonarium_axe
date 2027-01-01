@@ -272,8 +272,9 @@
       "garden_gutter": "緣石與卵石溝",
       "shrine_paving": "參道石板",
       "door_wicket": "竹編柴扉",
-      "ship_planks": "船甲板",
-      "door_cabin": "船艙門"
+      "ship_planks": "船艙木板",
+      "door_cabin": "船艙門",
+      "deck_planks": "船甲板"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -6834,11 +6835,12 @@
         "draw": "繪製",
         "room": "房間",
         "wall": "牆",
-        "building": "房間·牆·庭園",
+        "building": "房間·庭院·船",
         "look": "水·效果",
         "steps": "台階·樓梯",
         "ground": "地面高度",
-        "garden": "庭園"
+        "garden": "庭園",
+        "ship": "船"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，並用草、土、巖、沙塗色。不會進入匯出的圖片，「放到桌面」後會成為桌面的地面。塗色會以下筆的區塊（16格見方）為單位寫到桌面，其他區塊保留桌面的塗色。"
@@ -7666,10 +7668,28 @@
         "model_bamboo_fence": "四目竹籬",
         "model_prop_cannon": "艦砲",
         "model_prop_hammock": "吊床",
-        "model_prop_sternBench": "船尾窗座",
+        "model_prop_sternBench": "船長室長椅",
         "model_prop_chartTable": "海圖桌",
         "model_prop_netsBarrels": "木桶與漁網",
-        "model_ship_wall": "船舷壁板"
+        "model_ship_wall": "船舷壁板",
+        "model_ship_rail_wall": "船舷牆",
+        "model_ship_baluster_wall": "船用欄杆",
+        "model_prop_mast": "桅杆",
+        "model_prop_mastFurled": "收帆的桅杆",
+        "model_prop_mastSails": "張帆的桅杆",
+        "model_prop_mastFoot": "桅杆底部",
+        "model_prop_shrouds": "桅側索梯",
+        "model_prop_pinRail": "繫索欄",
+        "model_prop_grating": "格柵艙口",
+        "model_prop_helm": "舵輪與羅經櫃",
+        "model_prop_capstan": "絞盤",
+        "model_prop_belfry": "船鐘",
+        "model_prop_sternLantern": "船尾燈",
+        "model_prop_bowsprit": "船首斜桅",
+        "model_prop_anchor": "船錨",
+        "model_prop_boatChocks": "架上小艇",
+        "model_prop_flagSkull": "骷髏旗",
+        "model_prop_flagPlain": "船旗"
       },
       "shelf": {
         "search": "搜尋素材",
@@ -7908,7 +7928,8 @@
         "deed_garden": "造庭園",
         "deed_pickGarden": "選擇庭園",
         "deed_moveGarden": "移動整個庭園",
-        "deed_roomApart": "不貼靠相鄰的牆"
+        "deed_roomApart": "不貼靠相鄰的牆",
+        "deed_ship": "建造船"
       },
       "shown": {
         "title": "顯示",
@@ -8052,6 +8073,13 @@
         "remove": "刪除庭園",
         "tooSmall": "{{kind}}需要至少{{wide}}×{{deep}}格",
         "floorLayer": "庭園地面"
+      },
+      "ship": {
+        "how": "從船尾拖到船首即可建造一艘船。建好後可以像房間和物件一樣逐個修改",
+        "about": "船尾和船首高出一層，中間是帶大砲和格柵的低甲板。至少{{long}}×{{across}}格；拖得長時有三根桅杆",
+        "hold": "也建造甲板下的船艙",
+        "fitted": "也擺放物件",
+        "tooSmall": "船至少需要{{long}}×{{across}}格"
       }
     },
     "mapImport": {

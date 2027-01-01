@@ -30,12 +30,15 @@ export function stepsOfFlight(
     group,
     name,
     picture,
+    tileCells = TILE_CELLS,
     idOf,
   }: {
     readonly group: string;
     readonly name: string;
     /** What the steps are made of, as the room holds the picture of it. */
     readonly picture: string;
+    /** How many cells that picture spans. */
+    readonly tileCells?: number;
     readonly idOf: () => string;
   }
 ): SceneThing[] {
@@ -48,20 +51,20 @@ export function stepsOfFlight(
       id: idOf(),
       ...{ x: foot.x + way.x * far, y: foot.y + way.y * far },
       ...{ width: going, depth: width, turn, lift: low },
-      look: stepLook(name, ((high - low) * (at + 1)) / (count + 1), picture),
+      look: stepLook(name, ((high - low) * (at + 1)) / (count + 1), picture, tileCells),
       ...{ group, step: true as const },
     };
   });
 }
 
-function stepLook(name: string, height: number, picture: string): ThingLook {
+function stepLook(name: string, height: number, picture: string, tileCells: number): ThingLook {
   const { placement: _placement, altitude: _altitude, storey: _storey, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
   return {
     ...plain,
     ...{ name, height, mode: TerrainViewState.ALL, locked: true },
     ...{ blocksSight: false, blocksLight: false, blocksClimb: false },
     images: { ...plain.images, wall: picture, floor: picture },
-    ...{ tiledTexture: true, tileCellsWide: TILE_CELLS, tileCellsHigh: TILE_CELLS },
+    ...{ tiledTexture: true, tileCellsWide: tileCells, tileCellsHigh: tileCells },
   };
 }
 

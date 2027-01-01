@@ -276,6 +276,8 @@ const SETTLEMENT: readonly Row[] = [
   ['clay_fence', 1, 1, 1.36, 1, true, true],
   ['bamboo_fence', 1, 1, 0.8, 1, true, false],
   ['ship_wall', 1, 1, 1, 1, true, true],
+  ['ship_rail_wall', 1, 1, 1, 1, true, false],
+  ['ship_baluster_wall', 1, 1, 1, 1, true, false],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -399,7 +401,16 @@ export function placeableModelIconUrl(id: string): string | null {
 const CAPPED: ReadonlySet<string> = new Set([
   ...DUNGEON_KIT_IDS,
   ...['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'],
-  ...['plaster_wall', 'shoji_wall', 'school_wall', 'clay_fence', 'bamboo_fence', 'ship_wall'],
+  ...[
+    'plaster_wall',
+    'shoji_wall',
+    'school_wall',
+    'clay_fence',
+    'bamboo_fence',
+    'ship_wall',
+    'ship_rail_wall',
+    'ship_baluster_wall',
+  ],
 ]);
 
 /** Where the top of the stone or the wood of walls that join is served from, which they are filled with on a map; null for any other name. */

@@ -25,6 +25,7 @@ export function isKitWall({ look: { model } }: Pick<SceneThing, 'look'>): boolea
 export const VILLAGE_WALLS = [
   ...(['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'] as const),
   ...(['plaster_wall', 'shoji_wall', 'school_wall', 'ship_wall'] as const),
+  ...(['ship_rail_wall', 'ship_baluster_wall'] as const),
 ] as const;
 
 /** The walls and the fences round a garden, made to join in the same way, which close no room off. */
@@ -46,7 +47,7 @@ const WINDOWED_WALLS: ReadonlySet<string> = new Set(['plaster_wall', 'school_wal
 /** Those that may have sliding panels in place of plaster, as between two rooms. */
 const PANELLED_WALLS: ReadonlySet<string> = new Set(['plaster_wall']);
 /** Those that may have ports let into them for guns. */
-const PORTED_WALLS: ReadonlySet<string> = new Set(['ship_wall']);
+const PORTED_WALLS: ReadonlySet<string> = new Set(['ship_wall', 'ship_rail_wall']);
 /** Those of them whose windows are of paper, which lets the light through and nobody's eyes. */
 const PAPERED_WALLS: ReadonlySet<string> = new Set(['plaster_wall']);
 

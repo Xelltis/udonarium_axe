@@ -102,12 +102,15 @@ export function modelledLook(
 }
 
 /** The models stood in as much as beside: a piece walks into one at the height of the floor, rather than round it or up onto it. */
-const WALKED_INTO: ReadonlySet<string> = new Set(['prop_transporter', 'prop_torii', 'prop_soccerGoal']);
+const WALKED_INTO: ReadonlySet<string> = new Set([
+  ...['prop_transporter', 'prop_torii', 'prop_soccerGoal', 'prop_mast', 'prop_mastFurled', 'prop_mastSails'],
+  ...['prop_shrouds', 'prop_bowsprit', 'prop_anchor', 'prop_flagSkull', 'prop_flagPlain'],
+]);
 
 /** The models that give light where they stand, and the kind of lamp each is lit as; the lamp is put out or changed as any other is. */
 const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
   ...(['prop_andon', 'prop_stoneLantern', 'prop_candelabra'] as const).map((id) => [id, LightPreset.CANDLE] as const),
-  ...(['prop_streetLamp', 'lamp_post', 'prop_foodStall', 'prop_workLight'] as const).map(
+  ...(['prop_streetLamp', 'lamp_post', 'prop_foodStall', 'prop_workLight', 'prop_sternLantern'] as const).map(
     (id) => [id, LightPreset.LANTERN] as const
   ),
   ...(['prop_irori', 'prop_kamado', 'prop_fireplace', 'prop_forge', 'hearth'] as const).map(

@@ -1,4 +1,5 @@
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
+import { cornerToward } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, type CellGrid, cellPolygonOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 
@@ -49,18 +50,7 @@ export function outlinesOfCorners(
 }
 
 /** Which corner of a cell a spot in it lies at, both in cells, as the walls that meet in it part it. */
-export function cornerAt(cell: number, { x, y }: MapSpot, grid: CellGrid, meet?: MapSpot): number {
-  const from = meetingOf(cell, grid, meet);
-  const outline = cellPolygonOf(grid, cell).map((corner) => ({ x: corner.x / grid.sizePx, y: corner.y / grid.sizePx }));
-  const count = outline.length;
-  const round = (deg: number) => ((deg % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  const wayTo = (at: MapSpot) => Math.atan2(at.y - from.y, at.x - from.x);
-  const sides = outline.map((corner, at) => {
-    const next = outline[(at + 1) % count];
-    return wayTo({ x: (corner.x + next.x) / 2, y: (corner.y + next.y) / 2 });
-  });
-  const to = wayTo({ x, y });
-  // Each corner lies between the side before it and the one after, clockwise.
-  const past = sides.map((_, corner) => round(to - sides[(corner + count - 1) % count]));
-  return past.indexOf(Math.min(...past));
+export function cornerAt(cell: number, at: MapSpot, grid: CellGrid, meet?: MapSpot): number {
+  const outline = cellPolygonOf(grid, cell).map(({ x, y }) => ({ x: x / grid.sizePx, y: y / grid.sizePx }));
+  return cornerToward(outline, meetingOf(cell, grid, meet), at);
 }
