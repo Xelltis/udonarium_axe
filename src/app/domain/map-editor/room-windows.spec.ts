@@ -1,6 +1,6 @@
 import { roomBuilt } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { windowsLetIn, windowsTurnedToGarden } from '@axe/domain/map-editor/room-windows';
+import { dressedAs, windowsClosedUp, windowsLetIn, windowsTurnedToGarden } from '@axe/domain/map-editor/room-windows';
 import { builtOn, roomAt } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
@@ -98,6 +98,55 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(lattices.every(({ y, look }) => y > 8 && !look.blocksSight)).toBe(true);
       const again = roomAt(builtOn(turned, grid), grid, cellIndexOf(grid, 8, 7))!;
       expect(windowsTurnedToGarden(turned, again, { ...builder, isGarden })).toBe(turned);
+    });
+
+    it('are spaced out along every side of a room of a house standing by itself that no other room lies past', () => {
+      const style = roomStyleOf('mansion');
+      const bare = roomBuilt([], BOX, style, 2, builder);
+      const sidesWith = (things: readonly SceneThing[]) => {
+        const spots = windowsOf(lit(things, 'mansion', 'drawingRoom'));
+        const on = {
+          n: spots.filter(({ row, col }) => row <= 5 && col > 4 && col < 12).map(({ col }) => col),
+          s: spots.filter(({ row, col }) => row >= 9 && col > 4 && col < 12).map(({ col }) => col),
+          w: spots.filter(({ col }) => col === 4).map(({ row }) => row),
+          e: spots.filter(({ col }) => col === 12).map(({ row }) => row),
+        };
+        return on;
+      };
+      const alone = sidesWith(bare);
+      for (const along of Object.values(alone)) {
+        expect(along.length).toBeGreaterThan(0);
+        const sorted = [...along].sort((one, other) => one - other);
+        expect(sorted.every((at, i) => i === 0 || at - sorted[i - 1] >= 2)).toBe(true);
+      }
+      const beside = roomBuilt(bare, { col: 4, row: 0, width: 9, height: 5 }, style, 2, builder);
+      expect(sidesWith(beside)).toEqual({ ...alone, n: [] });
+    });
+
+    it('are wall again where another room comes to lie past them, but not those held there or let in after', () => {
+      const style = roomStyleOf('school');
+      const was = lit(roomBuilt([], BOX, style, 2, builder), 'school', 'classroom');
+      const now = roomBuilt(was, { col: 4, row: 0, width: 9, height: 5 }, style, 2, builder);
+      const closed = windowsClosedUp(now, was, new Map(), builder);
+
+      expect(windowsOf(now).length).toBeGreaterThan(3);
+      expect(windowsOf(closed)).toEqual([]);
+      expect(builtOn(closed, grid).size).toBe(builtOn(now, grid).size);
+
+      const held = was.map((thing) => (thing.look.wallLook === 'window' ? { ...thing, pinned: true as const } : thing));
+      const besideHeld = roomBuilt(held, { col: 4, row: 0, width: 9, height: 5 }, style, 2, builder);
+      expect(windowsClosedUp(besideHeld, held, new Map(), builder)).toBe(besideHeld);
+
+      const shared = cellIndexOf(grid, 8, 4);
+      const letIn = dressedAs(closed, [shared], 'window', builder);
+      expect(windowsOf(windowsClosedUp(letIn, closed, new Map(), builder))).toEqual([cellColRow(grid, shared)]);
+      const slides = new Map([...builtOn(now, grid).keys()].map((cell) => [cell, 'panel']));
+      expect(windowsOf(windowsClosedUp(now, was, slides, builder))).toEqual([]);
+
+      const matted = roomStyleOf('mattedHouse');
+      const papered = lit(roomBuilt([], BOX, matted, 2, builder), 'mattedHouse', 'parlour');
+      const house = roomBuilt(papered, { col: 4, row: 0, width: 9, height: 5 }, matted, 2, builder);
+      expect(windowsClosedUp(house, papered, slides, builder)).toBe(house);
     });
 
     it('are none in a room kept for things, nor in the wall it shares with another room', () => {

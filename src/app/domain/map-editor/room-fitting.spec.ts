@@ -4,6 +4,7 @@ import { ROOM_STYLES, roomStyleOf } from '@axe/domain/map-editor/room-styles';
 import { isApart, standOf } from '@axe/domain/map-editor/room-windows';
 import { builtKindOf, builtOn, cellsUnderThing, roomAt, wallLinesIn } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { streetSideOf } from '@axe/domain/map-editor/street-side';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
@@ -12,7 +13,7 @@ import { roomBuilder } from '@axe/testing/room-builder';
 
 describe('the styles rooms are built in', () => {
   it('has every place built of a kit, seven houses, a school, a ship, two kinds of shop and a tower, each with rooms of several kinds, named each once', () => {
-    expect(ROOM_STYLES).toHaveLength(32);
+    expect(ROOM_STYLES).toHaveLength(36);
     expect(new Set(ROOM_STYLES.map(({ id }) => id)).size).toBe(ROOM_STYLES.length);
     for (const { id, kinds } of ROOM_STYLES) {
       expect([id, kinds.length >= 3]).toEqual([id, true]);
@@ -43,11 +44,13 @@ describe.each(CASES)('fitting out a room of $id on a grid of kind $gridType', ({
       // The windows let into a room that looks out are of its walls, and no furniture of it.
       const added = things!.filter((thing) => !bare.includes(thing) && !builtKindOf(thing));
       expect(added.every(({ fitting }) => fitting)).toBe(true);
-      expect(added.some(({ look }) => look.light.enabled)).toBe(true);
+      expect([kind.id, added.some(({ look }) => look.light.enabled)]).toEqual([kind.id, !style.ruinOf]);
       const ids = new Set(added.map(({ id }) => id));
       expect(ids.size).toBe(added.length);
-      const onStreet = (style.onStreet?.[kind.id]?.stands ?? []).map(({ piece }) => `prop_${piece}`);
-      const isOut = ({ look }: SceneThing) => onStreet.includes(look.model);
+      const street = streetSideOf(style, kind.id);
+      const onStreet = [...(street?.stands ?? []).map(({ piece }) => piece), street?.porch];
+      const isOut = ({ look }: SceneThing) =>
+        onStreet.some((piece) => look.model.replace(/^(prop|aged)_/, '') === piece);
       for (const thing of added.filter((one) => one.lift === 0 && !isOut(one))) {
         const under = cellsUnderThing({ ...thing, turn: 0 }, grid);
         // What is built in under a window stands within the cells of the wall, which is thinner than they are.
@@ -187,6 +190,66 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
           }
         }
       }
+    });
+  }
+);
+
+describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
+  'what hangs in the rooms of a mansion, on a grid of kind %s',
+  (type) => {
+    const builder = roomBuilder(type, 34, 24);
+    const { grid } = builder;
+    const style = roomStyleOf('mansion');
+    const fittedAs = (id: string, seed = 2) => {
+      const built = roomBuilt([], { col: 4, row: 3, width: 12, height: 12 }, style, 2, builder);
+      const room = roomAt(builtOn(built, grid), grid, cellIndexOf(grid, 8, 8))!;
+      const things = roomFitted(
+        built,
+        room,
+        style,
+        style.kinds.find((kind) => kind.id === id)!,
+        2,
+        seed,
+        builder
+      )!;
+      const lines = wallLinesIn(builtOn(things, grid), grid);
+      const walls = [...room.border].map((cell) => lines.middleOf(cell));
+      const [xs, ys] = [walls.map(({ x }) => x / grid.sizePx), walls.map(({ y }) => y / grid.sizePx)];
+      const sides = { w: Math.min(...xs), e: Math.max(...xs), n: Math.min(...ys), s: Math.max(...ys) };
+      return { things, sides, named: (name: string) => things.filter(({ look }) => look.model === `prop_${name}`) };
+    };
+
+    it('is a light over the middle with nothing tall under it, and pictures flat on the walls clear of what stands there', () => {
+      const { things, sides, named } = fittedAs('drawingRoom');
+      const [light, ...more] = named('chandelier');
+      expect(more).toEqual([]);
+      expect(light.look.light.enabled).toBe(true);
+      expect(Math.hypot(light.x - (sides.w + sides.e) / 2, light.y - (sides.n + sides.s) / 2)).toBeLessThan(2.5);
+      const pictures = named('landscapePicture');
+      expect(pictures.length).toBeGreaterThan(1);
+      for (const picture of pictures) {
+        const off = [picture.x - sides.w, sides.e - picture.x, picture.y - sides.n, sides.s - picture.y];
+        expect(Math.min(...off)).toBeCloseTo(0.14 + picture.depth / 2, 2);
+      }
+      for (const hung of [light, ...pictures]) {
+        const tall = things.filter(
+          (one) => one !== hung && !builtKindOf(one) && one.lift + one.look.height > hung.lift
+        );
+        expect(tall.every((one) => isApart(standOf(one), standOf(hung)))).toBe(true);
+      }
+    });
+
+    it('has the stair of a hall face its door, a way behind the head of it, and a porch over that door out of doors', () => {
+      const { things, sides, named } = fittedAs('entranceHall');
+      const [stair, ...more] = named('grandStair');
+      expect(more).toEqual([]);
+      expect(stair.turn).toBe(0);
+      expect(stair.y - stair.depth / 2 - sides.n).toBeGreaterThan(1.1);
+      expect(stair.x).toBeCloseTo((sides.w + sides.e) / 2, 1);
+      const [porch] = named('portico');
+      const door = things.find((thing) => builtKindOf(thing) === 'door')!;
+      expect([porch.x, porch.turn]).toEqual([expect.closeTo(door.x, 2), 0]);
+      expect(porch.y - porch.depth / 2).toBeGreaterThan(sides.s);
     });
   }
 );

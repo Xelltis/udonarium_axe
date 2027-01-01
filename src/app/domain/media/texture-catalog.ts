@@ -116,6 +116,10 @@ export const TEXTURE_IDS = [
   'lozenge_parquet',
   'white_shopfloor',
   'star_mosaic',
+  'crimson_carpet',
+  'rotten_planks',
+  'worn_tatami',
+  'chipped_checker',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -191,6 +195,10 @@ const WIDE_TILES: readonly TextureId[] = [
   'lozenge_parquet',
   'white_shopfloor',
   'star_mosaic',
+  'crimson_carpet',
+  'rotten_planks',
+  'worn_tatami',
+  'chipped_checker',
 ];
 
 /**
@@ -306,11 +314,15 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   raw_planks: '#97774f',
   split_bamboo: '#8d7548',
   coral_sand: '#d3c8b0',
+  white_shopfloor: '#c6c8c5',
   shop_flags: '#6b614e',
   sooty_floor: '#49413a',
   lozenge_parquet: '#5c371e',
-  white_shopfloor: '#c6c8c5',
   star_mosaic: '#222835',
+  worn_tatami: '#776947',
+  chipped_checker: '#38352d',
+  crimson_carpet: '#54140f',
+  rotten_planks: '#41382c',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
@@ -499,6 +511,13 @@ export const DUNGEON_PROP_IDS = [
   'door_tower',
   'door_arcade',
   'door_cafe',
+  'door_mansion',
+  'door_parlour',
+  'door_bookcase',
+  'door_mansion_ruin',
+  'door_parlour_ruin',
+  'door_classroom_ruin',
+  'door_fusuma_ruin',
 ] as const;
 
 export type DungeonPropId = (typeof DUNGEON_PROP_IDS)[number];
@@ -529,9 +548,16 @@ export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   door_mudlow: '#916d4a',
   door_izba: '#6d4325',
   door_bamboo: '#715833',
-  door_shop: '#59412e',
-  door_auto: '#c3cdc7',
-  door_tower: '#5a4632',
   door_arcade: '#6b4a33',
   door_cafe: '#4a2c1e',
+  door_auto: '#c3cdc7',
+  door_shop: '#59412e',
+  door_tower: '#5a4632',
+  door_classroom_ruin: '#6f6a58',
+  door_fusuma_ruin: '#7a7260',
+  door_mansion: '#6b6a52',
+  door_parlour: '#4a2a1c',
+  door_bookcase: '#3f2a1f',
+  door_mansion_ruin: '#55513f',
+  door_parlour_ruin: '#3a2a20',
 };

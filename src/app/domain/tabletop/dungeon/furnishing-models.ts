@@ -209,6 +209,32 @@ export const FURNISHING_MODEL_IDS = [
   'prop_cupShelf',
   'door_arcade',
   'door_cafe',
+  'prop_grandStair',
+  'prop_mirrorMantel',
+  'prop_chandelier',
+  'prop_tallClock',
+  'prop_longTable',
+  'prop_highChair',
+  'prop_landscapePicture',
+  'prop_billiardTable',
+  'prop_portico',
+  'prop_fallenCeiling',
+  'prop_floorHole',
+  'prop_leafDrift',
+  'prop_glassShards',
+  'prop_toppledShelf',
+  'prop_wallIvy',
+  'door_mansion',
+  'door_parlour',
+  'door_bookcase',
+  'prop_kitchenRange',
+  'prop_parlourPalm',
+  'door_mansion_ruin',
+  'door_parlour_ruin',
+  'prop_piledDesks',
+  'prop_fallenTiles',
+  'door_classroom_ruin',
+  'door_fusuma_ruin',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -278,11 +304,18 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_mudlow: 'door_mudlow',
   door_izba: 'door_izba',
   door_bamboo: 'door_bamboo',
-  door_shop: 'door_shop',
-  door_auto: 'door_auto',
-  door_tower: 'door_tower',
   door_arcade: 'door_arcade',
   door_cafe: 'door_cafe',
+  door_auto: 'door_auto',
+  door_shop: 'door_shop',
+  door_tower: 'door_tower',
+  door_classroom_ruin: 'door_classroom_ruin',
+  door_fusuma_ruin: 'door_fusuma_ruin',
+  door_mansion: 'door_mansion',
+  door_parlour: 'door_parlour',
+  door_bookcase: 'door_bookcase',
+  door_mansion_ruin: 'door_mansion_ruin',
+  door_parlour_ruin: 'door_parlour_ruin',
 };
 
 /**
@@ -320,6 +353,13 @@ export const DOOR_KINDS = [
   'door_tower',
   'door_arcade',
   'door_cafe',
+  'door_mansion',
+  'door_parlour',
+  'door_bookcase',
+  'door_mansion_ruin',
+  'door_parlour_ruin',
+  'door_classroom_ruin',
+  'door_fusuma_ruin',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -337,6 +377,11 @@ export const DOORS_THICK: Readonly<Partial<Record<DoorKind, number>>> = {
   door_tower: 0.49,
   door_arcade: 0.3,
   door_cafe: 0.3,
+  door_mansion: 0.37,
+  door_parlour: 0.3,
+  door_bookcase: 0.3,
+  door_mansion_ruin: 0.37,
+  door_parlour_ruin: 0.3,
 };
 
 /** The doors hung in the walls of rooms. */
@@ -363,11 +408,18 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_mudlow: 'swing',
   door_izba: 'swing',
   door_bamboo: 'slide',
-  door_shop: 'swing',
-  door_auto: 'slide',
-  door_tower: 'swing',
   door_arcade: 'slide',
   door_cafe: 'swing',
+  door_auto: 'slide',
+  door_shop: 'swing',
+  door_tower: 'swing',
+  door_classroom_ruin: 'slide',
+  door_fusuma_ruin: 'slide',
+  door_mansion: 'swing',
+  door_parlour: 'swing',
+  door_bookcase: 'swing',
+  door_mansion_ruin: 'swing',
+  door_parlour_ruin: 'swing',
 };
 
 /**
@@ -379,8 +431,13 @@ export const DOORS_HUNG_WHOLE: readonly DungeonPropId[] = [
   'door_iris',
   'door_segment',
   'door_fusuma',
+  'door_fusuma_ruin',
   'door_classroom',
+  'door_classroom_ruin',
   'door_lattice',
+  'door_arcade',
+  'door_mansion',
+  'door_mansion_ruin',
 ];
 
 /** The doors that hang at waist height, which what stands on either side sees over. */

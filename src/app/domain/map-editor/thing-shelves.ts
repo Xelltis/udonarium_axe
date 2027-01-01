@@ -35,11 +35,13 @@ export const THING_SHELVES = [
   'cellar',
   'grave',
   'aged',
+  'derelict',
   'tavern',
   'camp',
   'village',
   'trade',
   'shopping',
+  'mansion',
   'war',
   'ruin',
   'bridge',
@@ -101,6 +103,10 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   [
     'shopping',
     /^prop_(goodsGondola|drinkCooler|chilledCase|checkout|checkoutBack|magazineRack|cashMachine|tatamiCounter|vegetableCrates|hangingBaskets|paperbackShelf|bookIsland|bookWagon|candyCases|hangingSweets|bottleCooler|sampleCase|coffeeBooth|coffeeCounter|cupShelf|awning(Green|Stripe|Navy))$/,
+  ],
+  [
+    'mansion',
+    /^prop_(grandStair|mirrorMantel|chandelier|tallClock|longTable|highChair|landscapePicture|billiardTable|portico|fallenCeiling|floorHole|leafDrift|glassShards|toppledShelf|wallIvy|kitchenRange|parlourPalm|piledDesks|fallenTiles)$/,
   ],
   ['magic', /^prop_(ladderShelf|scrollRack|floatingCrystal|greatTelescope)$/],
   ['cellar', /^prop_spiralStair$/],
@@ -167,6 +173,9 @@ export type ShelfThing =
   | { readonly kind: 'block'; readonly id: WallTextureId | 'clear'; readonly shelf: 'block' }
   | { readonly kind: 'light'; readonly id: BundledLightModel; readonly shelf: 'light' };
 
+/** The shelves of what stands in houses lived in, whose furniture long left to itself has a shelf of its own. */
+const LIVED_IN: readonly ThingShelf[] = ['mansion', 'school', 'wafu', 'office'];
+
 /** The furniture of old dark places, that long stood there and that somebody has been at, each as large as it is new. */
 const AGED_THINGS: readonly ShelfThing[] = [
   ...AGED_FURNISHINGS.map((piece) => agedThing(piece, `aged_${piece}`, 'aged')),
@@ -178,6 +187,7 @@ const AGED_THINGS: readonly ShelfThing[] = [
 
 function agedThing(piece: string, id: string, as: 'aged' | 'opened' | 'wrecked', tall?: number): ShelfThing {
   const of = `prop_${piece}`;
+  const shelf = LIVED_IN.includes(shelfOfModel(of)) ? 'derelict' : 'aged';
   const made = placeableModelOf(of)!;
   // How tall it is told in is the size of the one it is of, by which the model is scaled when it is set down.
   const scale = made.size / Math.max(made.made.wide, made.made.deep);
@@ -187,7 +197,7 @@ function agedThing(piece: string, id: string, as: 'aged' | 'opened' | 'wrecked',
     made: { ...made.made, tall: tall === undefined ? made.made.tall : tall / scale },
     blocksMove: made.blocksMove && as !== 'wrecked',
   };
-  return { kind: 'model', id, shelf: 'aged', model, worn: { of, as } };
+  return { kind: 'model', id, shelf, model, worn: { of, as } };
 }
 
 /** Everything the app offers a map to be set out with, shelf by shelf. */

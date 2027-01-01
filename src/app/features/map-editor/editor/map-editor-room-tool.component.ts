@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ROOM_STYLES, wallsPictureUrl } from '@axe/domain/map-editor/room-styles';
+import { ROOM_STYLES, ruinedStyleOf, wallsPictureUrl } from '@axe/domain/map-editor/room-styles';
 import { HIGHEST_WALL, LOWEST_WALL, MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -19,7 +19,9 @@ export class MapEditorRoomToolComponent {
 
   protected readonly lowest = LOWEST_WALL;
   protected readonly highest = HIGHEST_WALL;
-  protected readonly styles = ROOM_STYLES.map((style) => ({
+  /** Whether the style taken is known as it is once left to itself too. */
+  protected readonly mayRuin = computed(() => this.state.tool() === 'room' && !!ruinedStyleOf(this.rooms.livedStyle()));
+  protected readonly styles = ROOM_STYLES.filter(({ ruinOf }) => !ruinOf).map((style) => ({
     id: style.id,
     labelKey: style.labelKey,
     picture: wallsPictureUrl(style),

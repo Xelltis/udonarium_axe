@@ -88,9 +88,14 @@ const GLASS_DOOR_AT = 0.68;
  * The front of a shop along a side of a room that is of glass all along, or in every other cell from the door on, with a
  * door in it unless the room is come into from the street already.
  */
-function glassAlong(run: readonly number[], hasWay: boolean, isApart: boolean, { isPlain, isWay }: SideRead): Front {
+function glassAlong(
+  run: readonly number[],
+  hasWay: boolean,
+  { isApart = false, doorAt = GLASS_DOOR_AT }: Openings,
+  { isPlain, isWay }: SideRead
+): Front {
   const plain = run.filter(isPlain);
-  const to = (run.length - 1) * GLASS_DOOR_AT;
+  const to = (run.length - 1) * doorAt;
   const off = (cell: number) => Math.abs(run.indexOf(cell) - to);
   const door = hasWay || plain.length < 2 ? null : plain.reduce((best, cell) => (off(cell) < off(best) ? cell : best));
   const from = run.indexOf(door ?? run.find(isWay) ?? plain[0]);
@@ -112,9 +117,10 @@ function inOrder(cells: readonly number[], side: Side, grid: CellGrid): number[]
 export function frontLetIn(
   things: readonly SceneThing[],
   room: MapRoom,
-  { look, front = 'arched', isApart = false }: Openings,
+  openings: Openings,
   builder: Builder
 ): readonly SceneThing[] {
+  const { look, front = 'arched' } = openings;
   const { grid } = builder;
   const built: BuiltCells = builtOn(things, grid);
   const wornAt = (cell: number) => wallLookOf(built.get(cell)!.thing.look.wallLook);
@@ -137,7 +143,7 @@ export function frontLetIn(
     .sort((a, b) => b.filter(read.isWay).length - a.filter(read.isWay).length);
   for (const run of sides) {
     const { stalls, door } =
-      front === 'glazed' ? glassAlong(run, hasWay, isApart, read) : frontAlong(run, hasWay, read);
+      front === 'glazed' ? glassAlong(run, hasWay, openings, read) : frontAlong(run, hasWay, read);
     if (stalls.length < 1) continue;
     const opened = dressedAs(things, stalls, look, builder);
     return door === null

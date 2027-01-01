@@ -86,6 +86,7 @@ export class MapEditorShips {
   private readonly wright = computed<Shipwright>(() => ({
     ...this.rooms.builder(),
     isGarden: undefined,
+    isLeftClear: undefined,
     nameOfModel: ({ id }) => this.t(placeableModelLabelKey(id)),
     stairs: {
       name: this.t('feature.mapEditor.steps.shape_stairs'),

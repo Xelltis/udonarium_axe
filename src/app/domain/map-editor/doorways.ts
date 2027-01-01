@@ -197,7 +197,11 @@ function withWayClear(
     b: Math.abs(along.y) * WAY_HALF + Math.abs(along.x) * WAY_LONG,
   };
   const isStanding = (thing: SceneThing) =>
-    !builtKindOf(thing) && thing.look.height >= IN_THE_WAY_FROM && thing.lift < HANGS_FROM;
+    !builtKindOf(thing) &&
+    thing.look.height >= IN_THE_WAY_FROM &&
+    thing.lift < HANGS_FROM &&
+    // What is walked into, as a porch is, bars no way.
+    thing.look.passage !== 'open';
   const isInTheWay = (thing: SceneThing) =>
     thing.fitting === true &&
     !thing.pinned &&

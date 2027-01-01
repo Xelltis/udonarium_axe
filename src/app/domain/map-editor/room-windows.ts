@@ -1,5 +1,5 @@
 import type { Builder } from '@axe/domain/map-editor/room-making';
-import { keptOf, thingsInRoom, wallsOver, withoutBuilt } from '@axe/domain/map-editor/room-making';
+import { isOuterWall, keptOf, thingsInRoom, wallsOver, withoutBuilt } from '@axe/domain/map-editor/room-making';
 import { type Openings, type RoomKind, type RoomStyle, styleOfWall } from '@axe/domain/map-editor/room-styles';
 import { type BuiltCells, builtOn, type MapRoom, sharedBorder } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
@@ -14,6 +14,8 @@ import { type WallLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
 
 /** The fewest cells of wall in a row windows are let into, one left plain at either end of it. */
 const LEAST_RUN = 3;
+/** One window to how many cells of wall, where they are spaced out along it. */
+const SPACED = 3;
 
 /** The cells of what closes a room off that lie beside its floor, by the side of the room they are on. */
 export function sidesOf(room: MapRoom, grid: CellGrid): Map<Side, number[]> {
@@ -68,7 +70,7 @@ function windowsAlong(
   run: readonly number[],
   isAcross: boolean,
   builder: Builder,
-  { look, isApart = false }: Openings = { look: 'window' }
+  { look, isApart = false, isAllRound = false }: Openings = { look: 'window' }
 ) {
   const { grid } = builder;
   const built = builtOn(things, grid);
@@ -78,10 +80,11 @@ function windowsAlong(
     return isBare && mayWear(bundledNameOf(thing.look.model), look);
   };
   const place = (cell: number) => (isAcross ? cellCenterOf(grid, cell).x : cellCenterOf(grid, cell).y);
-  const open = [...run]
-    .sort((a, b) => place(a) - place(b))
-    .slice(1, -1)
-    .filter((cell, at) => isPlain(cell) && (!isApart || at % 2 === 0));
+  const inner = [...run].sort((a, b) => place(a) - place(b)).slice(1, -1);
+  // Spaced out, they stand about the middle of the wall, as many to one side of it as to the other.
+  const from = Math.floor(((inner.length - 1) % SPACED) / 2);
+  const isLetIn = (at: number) => (isAllRound ? at % SPACED === from : !isApart || at % 2 === 0);
+  const open = inner.filter((cell, at) => isPlain(cell) && isLetIn(at));
   return dressedAs(things, open, look, builder);
 }
 
@@ -108,7 +111,8 @@ export function dressedAs(
 
 /**
  * The things of a map with windows let into the wall of a room that looks out: the one onto a garden beside it, or the
- * one across from the side it is come into by, or where another room lies past that, the first that has none behind it.
+ * one across from the side it is come into by, or where another room lies past that, the first that has none behind it; or
+ * into every one that has none, for a kind whose windows go all round it.
  * What is no plain wall there stays as it is, as does what is held in place, and a cell of wall is left at either end.
  * The same things where its kind looks nowhere, or there is no such wall.
  */
@@ -129,27 +133,47 @@ export function windowsLetIn(
   const wayIn = wayInOf(room, bySide, built, grid);
   const across = OPPOSITE_SIDE[wayIn];
   const sides = [across, ...(['s', 'e', 'w', 'n'] as const).filter((side) => side !== across && side !== wayIn)];
-  const open = sides.find((side) => {
-    const run = bySide.get(side)!;
-    return run.length >= LEAST_RUN && !run.some((cell) => shared.has(cell));
-  });
-  const openings = style.openings?.[kind.id];
-  if (!openings?.isAlongBoth) {
-    return open ? windowsAlong(things, bySide.get(open)!, open === 'n' || open === 's', builder, openings) : things;
-  }
   const isOut = (side: Side) => {
     const run = bySide.get(side)!;
     return run.length >= LEAST_RUN && !run.some((cell) => shared.has(cell));
   };
+  const openings = style.openings?.[kind.id];
+  const letInto = (held: readonly SceneThing[], side: Side) =>
+    windowsAlong(held, bySide.get(side)!, side === 'n' || side === 's', builder, openings);
+  if (openings?.isAllRound) return SIDES.filter(isOut).reduce(letInto, things);
+  if (!openings?.isAlongBoth) {
+    const open = sides.find(isOut);
+    return open ? letInto(things, open) : things;
+  }
   // The longer two of its sides, of those no other room lies past.
   const long = (pair: readonly Side[]) => pair.filter(isOut).reduce((sum, side) => sum + bySide.get(side)!.length, 0);
   const pairs = [['n', 's'] as const, ['e', 'w'] as const].sort((a, b) => long(b) - long(a));
-  return pairs[0]
-    .filter(isOut)
-    .reduce(
-      (held, side) => windowsAlong(held, bySide.get(side)!, pairs[0].includes('n' as never), builder, openings),
-      things
-    );
+  return pairs[0].filter(isOut).reduce(letInto, things);
+}
+
+/**
+ * The things of a map with the windows that looked out of doors as it `was`, and that another room has come to lie past
+ * since, made wall again. Those held in place stay, and so do those of a house whose walls slide, in the cells told to
+ * be what `slides` between two of its rooms.
+ */
+export function windowsClosedUp(
+  things: readonly SceneThing[],
+  was: readonly SceneThing[],
+  slides: ReadonlyMap<number, unknown>,
+  builder: Builder
+): readonly SceneThing[] {
+  const { grid } = builder;
+  const windowsOf = (of: BuiltCells) =>
+    [...of].filter(([cell, { kind, thing }]) => {
+      if (kind !== 'wall' || thing.pinned || wallLookOf(thing.look.wallLook) !== 'window') return false;
+      return !(slides.has(cell) && mayWear(bundledNameOf(thing.look.model), 'panel'));
+    });
+  const built = builtOn(things, grid);
+  const closed = windowsOf(built).filter(([cell]) => !isOuterWall(built, cell, grid));
+  if (closed.length < 1) return things;
+  const before = builtOn(was, grid);
+  const turned = closed.map(([cell]) => cell).filter((cell) => before.has(cell) && isOuterWall(before, cell, grid));
+  return dressedAs(things, turned, '', builder);
 }
 
 /** The style of the wall on a cell; null for a door, or a wall of none. */

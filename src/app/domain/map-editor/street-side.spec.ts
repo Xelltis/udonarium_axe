@@ -133,6 +133,23 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(Math.hypot(shelf.x - counter.x, shelf.y - counter.y)).toBeGreaterThan(0.9);
     });
 
+    it('is a porch right over the door of a mansion, which stays there as the door is hung behind it', () => {
+      const mansion = roomStyleOf('mansion');
+      const wide = { ...box, width: 10, height: 11 };
+      const walls = roomBuilt([], wide, mansion, 2, builder);
+      const scene: MapScene = { ...createScene(40, 24, 50, type), things: walls };
+      const made = fitted(walls, wide, 'entranceHall', mansion);
+      const kept = withDoorwaysKept({ ...scene, things: made }, wallsStanding(scene, grid), {
+        ...builder,
+        nameOf: ({ id }) => id,
+      });
+      const [porch] = kept.filter((thing) => nameOf(thing) === 'prop_portico');
+      const { thing: door } = [...builtOn(kept, grid).values()].find(({ kind }) => kind === 'door')!;
+      expect(nameOf(door)).toBe('door_mansion');
+      expect(porch.x).toBeCloseTo(door.x, 2);
+      expect(porch.y).toBeGreaterThan(door.y);
+    });
+
     it('has the outer side of its door out of doors, in whichever of its walls that hangs', () => {
       const coffee = roomStyleOf('coffeeHouse');
       const spots = { s: at(9, 12), n: at(9, 4), e: at(12, 8), w: at(6, 8) };

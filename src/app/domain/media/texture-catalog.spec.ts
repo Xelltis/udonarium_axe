@@ -128,6 +128,10 @@ describe('the texture catalog', () => {
       'lozenge_parquet',
       'white_shopfloor',
       'star_mosaic',
+      'crimson_carpet',
+      'rotten_planks',
+      'worn_tatami',
+      'chipped_checker',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

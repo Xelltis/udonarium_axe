@@ -28,12 +28,15 @@ interface RoundShop {
 
 /**
  * What stands where in a narrow shop that is one passage in from the street to whoever keeps it: what that one sits at, in
- * the middle of the wall across from the street, before the way to the rooms behind where that is there, what goes along either side wall by turns, the one away from the door
- * first, and what stands down the middle with a way at either hand.
+ * the middle of the wall across from the street, before the way to the rooms behind where that is there, what goes along
+ * either side wall by turns, the one away from the door first, and what stands down the middle with a way at either hand.
+ * A hall is set out so too, its stair at the end of it a way out from the wall.
  */
 interface DeepShop {
   readonly end: FurnishingId;
-  readonly sides: readonly [readonly FurnishingId[], readonly FurnishingId[]];
+  /** How far out from the wall what is at the end stands, in cells; right against it where left out. */
+  readonly endOut?: number;
+  readonly sides?: readonly [readonly FurnishingId[], readonly FurnishingId[]];
   readonly middle?: FurnishingId;
 }
 
@@ -183,7 +186,8 @@ function layRoundShop(floor: RoundShop, { plot, made, put, alongOf }: SetOut): v
 function layDeepShop(floor: DeepShop, { plot, made, put, alongOf }: SetOut): void {
   const { wide, deep, street, flank } = plot;
   const end = made(floor.end);
-  put(floor.end, wide / 2, deep - end.depth / 2, street);
+  put(floor.end, wide / 2, deep - (floor.endOut ?? 0) - end.depth / 2, street);
+  if (!floor.sides) return;
   const sides = [
     { pieces: floor.sides[0], from: 0, looksTo: OPPOSITE_SIDE[flank] },
     { pieces: floor.sides[1], from: wide, looksTo: flank },

@@ -285,6 +285,25 @@ const FURNISHING: readonly Row[] = [
   ['prop_coffeeBooth', 1.92, 0.992, 0.996, 1.92, true, false],
   ['prop_coffeeCounter', 2, 0.88, 1.08, 2, true, false],
   ['prop_cupShelf', 2, 0.36, 1.63, 2, true, true],
+  ['prop_grandStair', 1.98, 3.261, 2.78, 3.26, false, false],
+  ['prop_mirrorMantel', 1.4, 0.46, 1.935, 1.4, true, true],
+  ['prop_chandelier', 0.92, 0.92, 0.92, 0.92, false, false],
+  ['prop_tallClock', 0.483, 0.34, 1.74, 0.48, true, false],
+  ['prop_longTable', 2.62, 1.6, 1.018, 2.62, true, false],
+  ['prop_highChair', 0.46, 0.46, 1.07, 0.46, true, false],
+  ['prop_landscapePicture', 0.96, 0.055, 0.66, 0.96, false, false],
+  ['prop_billiardTable', 2, 1.1, 0.675, 2, true, false],
+  ['prop_portico', 2.94, 1.497, 2, 2.94, false, false],
+  ['prop_fallenCeiling', 1.3, 1.208, 0.3, 1.3, false, false],
+  ['prop_floorHole', 1.105, 1, 0.055, 1.06, false, false],
+  ['prop_leafDrift', 1.174, 0.95, 0.3, 1.16, false, false],
+  ['prop_glassShards', 0.929, 0.667, 0.06, 0.92, false, false],
+  ['prop_toppledShelf', 1.56, 2.038, 0.4, 2, true, false],
+  ['prop_wallIvy', 1.034, 0.208, 1.944, 1.03, false, false],
+  ['prop_kitchenRange', 1.38, 0.705, 1.75, 1.38, true, false],
+  ['prop_parlourPalm', 1.04, 1.04, 1.18, 1.04, true, false],
+  ['prop_piledDesks', 1.6, 1.2, 1.36, 1.6, true, false],
+  ['prop_fallenTiles', 1.86, 1.26, 0.74, 1.86, false, false],
 ];
 
 /**
@@ -345,6 +364,10 @@ const SETTLEMENT: readonly Row[] = [
   ['tower_parapet', 1, 1, 1, 1, true, false],
   ['arcade_wall', 1, 1, 1, 1, true, true],
   ['cafe_wall', 1, 1, 1, 1, true, true],
+  ['mansion_wall', 1, 1, 1, 1, true, true],
+  ['mansion_ruin_wall', 1, 1, 1, 1, true, true],
+  ['school_ruin_wall', 1, 1, 1, 1, true, true],
+  ['plaster_ruin_wall', 1, 1, 1, 1, true, true],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -470,8 +493,10 @@ const CAPPED: ReadonlySet<string> = new Set([
   ...['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'],
   ...[
     'plaster_wall',
+    'plaster_ruin_wall',
     'shoji_wall',
     'school_wall',
+    'school_ruin_wall',
     'clay_fence',
     'bamboo_fence',
     'ship_wall',
@@ -482,6 +507,8 @@ const CAPPED: ReadonlySet<string> = new Set([
     'conv_wall',
     'arcade_wall',
     'cafe_wall',
+    'mansion_wall',
+    'mansion_ruin_wall',
     'tower_wall',
     'tower_parapet',
     'ship_rail_wall',

@@ -3,7 +3,7 @@
   <select
     class="bg-ui-input rounded-ui-sm min-w-0 grow p-1"
     data-testid="room-style"
-    [ngModel]="rooms.roomStyle().id"
+    [ngModel]="lived().id"
     (ngModelChange)="rooms.restyle($event)"
   >
     @for (style of styles; track style.id) {
@@ -11,6 +11,18 @@
     }
   </select>
 </label>
+@if (mayRuin()) {
+  <label class="flex cursor-pointer items-center gap-2 select-none">
+    <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.room.ruin' | transloco }}</span>
+    <input
+      type="checkbox"
+      data-testid="room-ruin"
+      [checked]="!!rooms.roomStyle().ruinOf"
+      (change)="rooms.ruin($any($event.target).checked)"
+    />
+    <span class="text-ui-muted text-[11px]">{{ 'feature.mapEditor.room.ruinHint' | transloco }}</span>
+  </label>
+}
 <label class="flex items-center gap-2">
   <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.room.height' | transloco }}</span>
   <input

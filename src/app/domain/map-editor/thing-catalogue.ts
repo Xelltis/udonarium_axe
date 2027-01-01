@@ -28,6 +28,7 @@ prop_wallBench prop_woodRack prop_porchSteps prop_bambooBed prop_clayStove prop_
 prop_openTubs prop_clothShelf prop_plateDresser prop_bellowsForge prop_potteryShelf prop_typeCase prop_hangingMeat
 prop_drinkCooler prop_chilledCase prop_checkoutBack prop_magazineRack prop_cashMachine prop_ladderShelf prop_scrollRack
 prop_tatamiCounter prop_hangingBaskets prop_paperbackShelf prop_hangingSweets prop_sampleCase prop_coffeeBooth prop_cupShelf
+prop_mirrorMantel prop_kitchenRange prop_tallClock prop_highChair prop_landscapePicture prop_portico prop_wallIvy
 prop_vegetableCrates prop_candyCases prop_awningGreen prop_awningStripe prop_awningNavy
 light_sconce`.split(/\s+/)
 );
@@ -122,6 +123,10 @@ const WALKED_INTO: ReadonlySet<string> = new Set([
     'prop_awningGreen',
     'prop_awningStripe',
     'prop_awningNavy',
+    'prop_chandelier',
+    'prop_landscapePicture',
+    'prop_wallIvy',
+    'prop_portico',
   ],
 ]);
 
@@ -130,16 +135,18 @@ export function isSteppedOnto({ look }: Pick<SceneThing, 'look'>): boolean {
   return floorShareOf({ modelIdentifier: bundledNameOf(look.model) }) !== null;
 }
 
-/** The models that hang on a wall rather than stand on the floor, and how high over it, in cells, on a wall two cells tall. */
-const HANGS_AT: ReadonlyMap<string, number> = new Map(
-  (['prop_awningGreen', 'prop_awningStripe', 'prop_awningNavy'] as const).map((id) => [id, 1.28] as const)
-);
+/** The models that hang on a wall or under a ceiling rather than stand on the floor, and how high over it, in cells, on a wall two cells tall. */
+const HANGS_AT: ReadonlyMap<string, number> = new Map([
+  ...(['prop_awningGreen', 'prop_awningStripe', 'prop_awningNavy'] as const).map((id) => [id, 1.28] as const),
+  ['prop_chandelier', 1.08],
+  ['prop_landscapePicture', 0.96],
+]);
 
 /** The models that give light where they stand, and the kind of lamp each is lit as; the lamp is put out or changed as any other is. */
 const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
-  ...(['prop_andon', 'prop_stoneLantern', 'prop_candelabra', 'prop_snowLamp', 'prop_kamakura'] as const).map(
-    (id) => [id, LightPreset.CANDLE] as const
-  ),
+  ...(
+    ['prop_andon', 'prop_stoneLantern', 'prop_candelabra', 'prop_snowLamp', 'prop_kamakura', 'prop_longTable'] as const
+  ).map((id) => [id, LightPreset.CANDLE] as const),
   ...(
     [
       'prop_streetLamp',
@@ -149,6 +156,8 @@ const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
       'prop_sternLantern',
       'prop_lighthouse',
       'prop_floatingCrystal',
+      'prop_chandelier',
+      'prop_portico',
     ] as const
   ).map((id) => [id, LightPreset.LANTERN] as const),
   ...(
@@ -159,6 +168,8 @@ const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
       'prop_whiteStove',
       'prop_clayStove',
       'prop_fireplace',
+      'prop_mirrorMantel',
+      'prop_kitchenRange',
       'prop_forge',
       'prop_bellowsForge',
       'prop_potteryKiln',

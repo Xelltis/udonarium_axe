@@ -31,14 +31,18 @@ export interface RoomKind {
 
 /**
  * What is let into the walls of a room that looks out: which look, whether in every other cell, and whether along both the
- * sides of it, as those of a ship are; or as what front of a shop, on the side of the street with its door in it: `arched`,
+ * sides of it, as those of a ship are, or spaced out along every side nothing lies past, as those of a house standing by
+ * itself are; or as what front of a shop, on the side of the street with its door in it: `arched`,
  * counters under arches of stone, or `glazed`, panes of glass all along it, or in every other cell from the door on.
  */
 export interface Openings {
   readonly look: WallLook;
   readonly front?: 'arched' | 'glazed';
+  /** How far along a front of glass its door is, as a share of it, where that is not by one end of it. */
+  readonly doorAt?: number;
   readonly isApart?: boolean;
   readonly isAlongBoth?: boolean;
+  readonly isAllRound?: boolean;
 }
 
 /** How a room is built and what it is furnished with. */
@@ -76,6 +80,14 @@ export interface RoomStyle {
   readonly salesFloors?: Readonly<Record<string, SalesFloor>>;
   /** What its kinds of room that sell to the street have out on it. */
   readonly onStreet?: Readonly<Record<string, StreetSide>>;
+  /** What hangs on the walls of a kind of its rooms, one to so many cells of floor; and what hangs over the middle of it. */
+  readonly hangings?: Readonly<Record<string, { readonly piece: FurnishingId; readonly every: number }>>;
+  readonly overhead?: Readonly<Record<string, FurnishingId>>;
+  /** For what a style is once nobody has lived in it for long, which style that is of; and what lies about in it then. */
+  readonly ruinOf?: string;
+  readonly debris?: readonly FurnishingPlan[];
+  /** What has grown up its walls out of doors by then, the most of each to a room. */
+  readonly overgrowth?: StreetSide['stands'];
   /** How tall its walls stand, in cells. */
   readonly height: number;
   readonly door: DungeonPropId;
@@ -385,6 +397,56 @@ const COFFEE_PLANS: readonly FurnishingPlan[] = [
   { piece: 'goodsShelf', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 8, most: 3, set: 'storeroom' },
 ];
 
+/**
+ * What a house built in the western way is furnished with: a hall, rooms to receive guests, to dine and to play billiards in,
+ * one to read, to sleep and to cook in, one for what is put away, and a small one behind a case of books.
+ */
+const MANSION_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'tallClock', arrangement: 'wall', farFirst: true, roles: [Hall], every: 99, most: 1, set: 'entranceHall' },
+  { piece: 'highChair', arrangement: 'wall', roles: [Hall], every: 24, most: 2, set: 'entranceHall' },
+  { piece: 'parlourPalm', arrangement: 'corners', roles: [Hall], every: 30, set: ['entranceHall', 'drawingRoom'] },
+  { piece: 'mirrorMantel', arrangement: 'wall', farFirst: true, roles: [Hall], every: 99, most: 1, set: 'drawingRoom' },
+  { piece: 'grandPiano', arrangement: 'scatter', roles: [Hall], every: 60, set: 'drawingRoom' },
+  { piece: 'highChair', arrangement: 'scatter', roles: [Hall], every: 12, set: 'drawingRoom' },
+  { piece: 'bookshelf', arrangement: 'wall', roles: [Hall], every: 50, most: 1, set: 'drawingRoom' },
+  { piece: 'longTable', arrangement: 'centre', roles: [Hall], every: 0, set: 'diningRoom' },
+  { piece: 'mirrorMantel', arrangement: 'wall', farFirst: true, roles: [Hall], every: 99, most: 1, set: 'diningRoom' },
+  { piece: 'cupboard', arrangement: 'wall', roles: [Hall], every: 30, most: 2, set: 'diningRoom' },
+  { piece: 'billiardTable', arrangement: 'centre', roles: [Hall], every: 0, set: 'billiardRoom' },
+  { piece: 'highChair', arrangement: 'wall', roles: [Hall], every: 14, most: 3, set: 'billiardRoom' },
+  { piece: 'cupboard', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'billiardRoom' },
+  { piece: 'writingDesk', arrangement: 'centre', roles: [Chamber], every: 0, set: 'study' },
+  { piece: 'bookshelf', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 6, most: 6, set: 'study' },
+  { piece: 'highChair', arrangement: 'scatter', roles: [Chamber], every: 22, set: 'study' },
+  { piece: 'bookPile', arrangement: 'corners', roles: [Chamber], every: 16, set: ['study', 'secretRoom'] },
+  { piece: 'canopyBed', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 60, most: 1, set: 'bedroom' },
+  { piece: 'wardrobe', arrangement: 'wall', roles: [Chamber], every: 30, most: 1, set: 'bedroom' },
+  { piece: 'writingDesk', arrangement: 'wall', roles: [Chamber], every: 50, most: 1, set: 'bedroom' },
+  { piece: 'highChair', arrangement: 'scatter', roles: [Chamber], every: 30, set: 'bedroom' },
+  { piece: 'kitchenRange', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 60, most: 1, set: 'kitchen' },
+  { piece: 'cupboard', arrangement: 'wall', roles: [Chamber], every: 20, most: 2, set: 'kitchen' },
+  { piece: 'shelfGoods', arrangement: 'wall', roles: [Chamber], every: 40, most: 1, set: 'kitchen' },
+  { piece: 'tableWood', arrangement: 'centre', roles: [Chamber], every: 0, set: 'kitchen' },
+  { piece: 'storageJars', arrangement: 'corners', roles: [Chamber], every: 30, set: 'kitchen' },
+  { piece: 'chestWood', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 9, most: 2, set: 'secretRoom' },
+  { piece: 'writingDesk', arrangement: 'wall', roles: [DeadEnd], every: 30, most: 1, set: 'secretRoom' },
+  { piece: 'bookPile', arrangement: 'corners', roles: [DeadEnd], every: 6, set: 'secretRoom' },
+  { piece: 'wardrobe', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 12, most: 1, set: 'storeroom' },
+  {
+    ...{ piece: 'crate', arrangement: 'corners', roles: [DeadEnd], every: 5, set: 'storeroom' },
+    pieces: ['crate', 'barrel', 'chestWood'],
+  },
+];
+
+/** What lies about in a house left to itself: what came down of its ceilings, where its floors gave way, and what the wind brought in. */
+const RUIN_DEBRIS: readonly FurnishingPlan[] = [
+  { piece: 'fallenCeiling', arrangement: 'scatter', roles: [Hall, Chamber, DeadEnd], every: 18 },
+  { piece: 'floorHole', arrangement: 'scatter', roles: [Hall, Chamber], every: 46 },
+  { piece: 'leafDrift', arrangement: 'corners', roles: [Hall, Chamber, DeadEnd], every: 16 },
+  { piece: 'glassShards', arrangement: 'scatter', roles: [Hall, Chamber], every: 30 },
+  { piece: 'toppledShelf', arrangement: 'scatter', roles: [Chamber], every: 60 },
+];
+
 /** What the floors of a tower are furnished with: a hall to come into, where a wizard sleeps, reads, brews and watches the stars, and what one kept by soldiers has. */
 const TOWER_PLANS: readonly FurnishingPlan[] = [
   { piece: 'fireplace', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'greatHall' },
@@ -460,6 +522,68 @@ function house(id: string, wall: string, face: WallTextureId, floor: TextureId):
   return dwelling({ id, wall, face, floor, roomSets: { chamber: ['bedroom', 'kitchen'] } });
 }
 
+/** What any house is like once it is left to itself: its furniture long used, no light in it, what fell and blew in lying about, and ivy up its walls. */
+const LEFT_TO_RUIN = {
+  aged: true,
+  debris: RUIN_DEBRIS,
+  overgrowth: [{ piece: 'wallIvy', most: 2 }],
+  lighting: { wall: [], open: [] },
+} as const satisfies Partial<RoomStyle>;
+
+/** A house with mats on its floors, as it is while it is lived in. */
+const MATTED: Omit<Dwelling, 'id'> = {
+  ...{ wall: 'plaster_wall', face: 'wall_plaster', floor: 'tatami' },
+  ...{ rise: 0.5, onGround: [DeadEnd], partFloors: { [DeadEnd]: 'school_yard' } },
+  // The hearth is let into the boards of the room next to the earth floor, and mats are laid in the ones beyond.
+  kindFloors: { hearthside: 'home_planks' },
+  windowed: ['parlour', 'hearthside', 'bedroom'],
+  ...{ door: 'door_fusuma', doorStyle: 'slide', plans: MATTED_PLANS, lamp: 'andon' },
+  outerDoor: { door: 'door_lattice', doorStyle: 'slide', hangsOwnDoors: true },
+  roomSets: { hall: ['parlour', 'hearthside'], chamber: ['bedroom'], deadEnd: ['kitchen', 'storeroom'] },
+};
+
+/** A school, as it is while classes are held in it. */
+const SCHOOL: Omit<Dwelling, 'id'> = {
+  ...{ wall: 'school_wall', face: 'wall_concrete', floor: 'home_planks' },
+  windowed: ['classroom', 'science', 'music'],
+  partFloors: { [Chamber]: 'school_corridor', [DeadEnd]: 'concrete_floor' },
+  ...{ door: 'door_classroom', doorStyle: 'slide', plans: SCHOOL_PLANS },
+  outerDoor: { door: 'door_steel', doorStyle: 'swing', hangsOwnDoors: true },
+  lighting: { wall: ['fluorescent'], open: [], colors: ['#f4f7ff'] },
+  roomSets: { hall: ['classroom', 'science'], chamber: ['music', 'doorway'], deadEnd: ['gymStore'] },
+};
+
+/** What each room of a house built in the western way has over the middle of it, and on its walls. */
+const LIT_FROM_OVER = ['entranceHall', 'drawingRoom', 'diningRoom', 'billiardRoom'] as const;
+const WITH_WINDOWS = ['drawingRoom', 'diningRoom', 'billiardRoom', 'study', 'bedroom', 'kitchen'] as const;
+const WITH_PICTURES = [...LIT_FROM_OVER, 'bedroom', 'study'] as const;
+
+/** A house built in the western way, as it is while it is lived in. */
+const MANSION: Omit<Dwelling, 'id'> = {
+  ...{ wall: 'mansion_wall', face: 'wall_plaster', floor: 'lozenge_parquet', plans: MANSION_PLANS },
+  kindFloors: {
+    ...{ entranceHall: 'crimson_carpet', diningRoom: 'crimson_carpet', kitchen: 'checker_tiles' },
+    ...{ storeroom: 'home_planks', secretRoom: 'home_planks' },
+  },
+  windowed: WITH_WINDOWS,
+  openings: {
+    ...Object.fromEntries(WITH_WINDOWS.map((kind) => [kind, { look: 'window', isAllRound: true } as const])),
+    entranceHall: { look: 'window', front: 'glazed', isApart: true, doorAt: 0.5 },
+  },
+  salesFloors: { entranceHall: { end: 'grandStair', endOut: 1.1 } },
+  onStreet: { entranceHall: { porch: 'portico', stands: [] } },
+  overhead: Object.fromEntries(LIT_FROM_OVER.map((kind) => [kind, 'chandelier' as const])),
+  hangings: Object.fromEntries(WITH_PICTURES.map((kind) => [kind, { piece: 'landscapePicture', every: 22 } as const])),
+  ...{ door: 'door_parlour', doorStyle: 'swing' },
+  outerDoor: { door: 'door_mansion', doorStyle: 'swing', hangsOwnDoors: true },
+  lighting: { wall: ['sconce'], open: [] },
+  roomSets: {
+    hall: ['entranceHall', 'drawingRoom', 'diningRoom', 'billiardRoom'],
+    chamber: ['study', 'bedroom', 'kitchen'],
+    deadEnd: ['storeroom', 'secretRoom'],
+  },
+};
+
 /** The styles a room may be built in: those of every place built out of a kit of walls, the houses of a village, one with mats on its floors, and a school. */
 export const ROOM_STYLES: readonly RoomStyle[] = [
   ...DUNGEON_ATMOSPHERE_IDS.flatMap((id) => {
@@ -469,28 +593,19 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
   house('timberHouse', 'timber_frame_wall', 'wall_timber', 'oak_parquet'),
   house('stoneHouse', 'stone_room_wall', 'wall_rubble', 'wood_plank'),
   house('logHouse', 'log_wall', 'wall_timber', 'wood_plank'),
+  dwelling({ ...MATTED, id: 'mattedHouse' }),
   dwelling({
-    ...{ id: 'mattedHouse', wall: 'plaster_wall', face: 'wall_plaster', floor: 'tatami' },
-    ...{ rise: 0.5, onGround: [DeadEnd], partFloors: { [DeadEnd]: 'school_yard' } },
-    // The hearth is let into the boards of the room next to the earth floor, and mats are laid in the ones beyond.
-    kindFloors: { hearthside: 'home_planks' },
-    windowed: ['parlour', 'hearthside', 'bedroom'],
-    ...{ door: 'door_fusuma', doorStyle: 'slide', plans: MATTED_PLANS, lamp: 'andon' },
-    outerDoor: { door: 'door_lattice', doorStyle: 'slide', hangsOwnDoors: true },
-    roomSets: {
-      hall: ['parlour', 'hearthside'],
-      chamber: ['bedroom'],
-      deadEnd: ['kitchen', 'storeroom'],
-    },
+    ...{ ...MATTED, ...LEFT_TO_RUIN, id: 'mattedHouseRuin', ruinOf: 'mattedHouse' },
+    ...{ wall: 'plaster_ruin_wall', floor: 'worn_tatami', door: 'door_fusuma_ruin', lamp: undefined },
+    kindFloors: { hearthside: 'rotten_planks' },
+    debris: [{ piece: 'fallenTiles', arrangement: 'scatter', roles: [Hall, Chamber], every: 40 }, ...RUIN_DEBRIS],
   }),
+  dwelling({ ...SCHOOL, id: 'school' }),
   dwelling({
-    ...{ id: 'school', wall: 'school_wall', face: 'wall_concrete', floor: 'home_planks' },
-    windowed: ['classroom', 'science', 'music'],
-    partFloors: { [Chamber]: 'school_corridor', [DeadEnd]: 'concrete_floor' },
-    ...{ door: 'door_classroom', doorStyle: 'slide', plans: SCHOOL_PLANS },
-    outerDoor: { door: 'door_steel', doorStyle: 'swing', hangsOwnDoors: true },
-    lighting: { wall: ['fluorescent'], open: [], colors: ['#f4f7ff'] },
-    roomSets: { hall: ['classroom', 'science'], chamber: ['music', 'doorway'], deadEnd: ['gymStore'] },
+    ...{ ...SCHOOL, ...LEFT_TO_RUIN, id: 'schoolRuin', ruinOf: 'school' },
+    ...{ wall: 'school_ruin_wall', floor: 'rotten_planks', door: 'door_classroom_ruin' },
+    partFloors: { [DeadEnd]: 'concrete_floor' },
+    debris: [{ piece: 'piledDesks', arrangement: 'wall', roles: [Hall, Chamber], every: 60, most: 1 }, ...RUIN_DEBRIS],
   }),
   dwelling({
     ...{ id: 'sailingShip', wall: 'ship_wall', face: 'wall_timber', floor: 'ship_planks', height: 1.5 },
@@ -607,6 +722,13 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
     lighting: { wall: ['lantern'], open: [] },
     roomSets: { hall: ['coffeeRoom'], chamber: ['kitchen'], deadEnd: ['storeroom'] },
   }),
+  dwelling({ ...MANSION, id: 'mansion' }),
+  dwelling({
+    ...{ ...MANSION, ...LEFT_TO_RUIN, id: 'mansionRuin', ruinOf: 'mansion' },
+    ...{ wall: 'mansion_ruin_wall', floor: 'rotten_planks', kindFloors: {}, partFloors: {} },
+    door: 'door_parlour_ruin',
+    outerDoor: { door: 'door_mansion_ruin', doorStyle: 'swing', hangsOwnDoors: true },
+  }),
   dwelling({
     ...{ id: 'stoneTower', wall: 'tower_wall', face: 'wall_rubble', floor: 'castle_flags' },
     kindFloors: { library: 'lozenge_parquet', bedroom: 'oak_parquet', observatory: 'star_mosaic' },
@@ -624,6 +746,16 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
 export function floorOfKind(style: RoomStyle, kind: RoomKind | null): TextureId {
   if (!kind) return style.floor;
   return style.kindFloors?.[kind.id] ?? style.partFloors[kind.role] ?? style.floor;
+}
+
+/** What a style is once nobody has lived in it for long, or what it was before; null for one that stands as it is. */
+export function ruinedStyleOf({ id }: Pick<RoomStyle, 'id'>): RoomStyle | null {
+  return ROOM_STYLES.find(({ ruinOf }) => ruinOf === id) ?? null;
+}
+
+/** The style a style is a ruin of, or itself. */
+export function livedStyleOf(style: RoomStyle): RoomStyle {
+  return style.ruinOf ? roomStyleOf(style.ruinOf) : style;
 }
 
 export function roomStyleOf(id: string): RoomStyle {

@@ -1,6 +1,6 @@
 import { stepsOfFlight } from '@axe/domain/map-editor/block-stairs';
 import { type Flight, flightBetween, stairsLaid } from '@axe/domain/map-editor/ground-shapes';
-import { SPIRAL_STAIR, wellsOverGround, wellsOverStairs } from '@axe/domain/map-editor/stairwells';
+import { clearForStairs, SPIRAL_STAIR, wellsOverGround, wellsOverStairs } from '@axe/domain/map-editor/stairwells';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { areaOf, isWithin } from '@axe/domain/tabletop/convex-outline';
 import { cellCenterOf, cellCount, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -125,5 +125,37 @@ describe('what is cut out of a floor for a stair that winds round a post', () =>
   it('is nothing for one that comes up to another floor than that', () => {
     expect(wellsOverStairs([stair], made.look.height + 1.5)).toEqual([]);
     expect(wellsOverStairs([{ ...stair, lift: 1.5 }], made.look.height + 1.5)).toHaveLength(1);
+  });
+});
+
+describe('what is left clear of a floor for the stairs up to it', () => {
+  const grid = cellGridOf(16, 14, 50, GridType.SQUARE);
+  const clearOf = (things: Parameters<typeof clearForStairs>[1], ground = FLAT_GROUND) =>
+    clearForStairs({ ground, floorAt: FLOOR, grid }, things, FLOOR);
+
+  it('is all of a stair of one flight and a step past its head, whichever way it is turned', () => {
+    const model = placeableModelOf('prop_grandStair')!;
+    for (const turn of [0, 90, 180, 270]) {
+      const made = bundledThing(model, 'stair');
+      const stair = { ...made, id: 'stair', x: 8, y: 7, turn, look: { ...made.look, height: FLOOR * 1.39 } };
+      const clear = clearOf([stair]);
+      const way = { x: Math.sin((turn * Math.PI) / 180), y: -Math.cos((turn * Math.PI) / 180) };
+      const isClear = (along: number) =>
+        clear.some((outline) => isWithin(outline, { x: 8 + way.x * along, y: 7 + way.y * along }));
+
+      expect([0, stair.depth / 2 + 0.5, -stair.depth / 2 + 0.2].map(isClear)).toEqual([true, true, true]);
+      expect([-stair.depth / 2 - 0.5, stair.depth / 2 + 1.6].map(isClear)).toEqual([false, false]);
+    }
+  });
+
+  it('is the floor past the head of a stair of the ground as well, and nothing for one that comes up to another floor', () => {
+    const { ground, flight } = stairOf(GridType.SQUARE, 0);
+    const past = { x: flight.foot.x + flight.length + 0.5, y: flight.foot.y };
+    const before = { x: flight.foot.x - 0.5, y: flight.foot.y };
+    const clear = clearOf([], ground);
+
+    expect(clear.some((outline) => isWithin(outline, past))).toBe(true);
+    expect(clear.some((outline) => isWithin(outline, before))).toBe(false);
+    expect(clearForStairs({ ground, floorAt: FLOOR * 2, grid }, [], FLOOR)).toEqual([]);
   });
 });

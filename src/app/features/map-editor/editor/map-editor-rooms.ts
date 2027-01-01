@@ -43,15 +43,18 @@ import {
   type WallsStanding,
   wallsStanding,
 } from '@axe/domain/map-editor/room-rise';
+import { roomRuined } from '@axe/domain/map-editor/room-ruins';
 import {
   floorOfKind,
+  livedStyleOf,
   ROOM_STYLES,
   type RoomKind,
   type RoomStyle,
   roomStyleOf,
+  ruinedStyleOf,
   styleOfWall,
 } from '@axe/domain/map-editor/room-styles';
-import { windowsTurnedToGarden } from '@axe/domain/map-editor/room-windows';
+import { windowsClosedUp, windowsTurnedToGarden } from '@axe/domain/map-editor/room-windows';
 import {
   boxBetween,
   boxLeantOn,
@@ -69,6 +72,8 @@ import {
 } from '@axe/domain/map-editor/rooms';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
+import { cellsClearForStairs } from '@axe/domain/map-editor/storeys';
 import { bundledNameOf, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { builtOnScene, footingsOf, isOfRooms, ON_GROUND } from '@axe/domain/map-editor/wall-floors';
@@ -153,7 +158,11 @@ export class MapEditorRooms {
 
   /** The style rooms and walls are built in from now on. */
   private readonly styleId = signal(ROOM_STYLES[0].id);
-  readonly style = computed(() => roomStyleOf(this.styleId()));
+  /** Whether they are built as they are once nobody has lived in them for long, where the style is known so too. */
+  readonly isRuin = signal(false);
+  /** The style taken, as it is while it is lived in, and as it is built from now on. */
+  readonly livedStyle = computed(() => roomStyleOf(this.styleId()));
+  readonly style = computed(() => (this.isRuin() && ruinedStyleOf(this.livedStyle())) || this.livedStyle());
   /** How tall walls are built from now on, in cells; as the style has them while null. */
   private readonly height = signal<number | null>(null);
   readonly wallHeight = computed(() => this.height() ?? this.style().height);
@@ -289,7 +298,15 @@ export class MapEditorRooms {
       },
       isStepped: (cell) => this.partitions().get(cell) === 'window',
       isGarden: (cell) => isGardenGround(this.state.current, cell, this.grid()),
+      isLeftClear: (cell) => this.clearForStairs().has(cell),
     };
+  });
+
+  /** The cells of the storey in hand where stairs come up through its floor, and where whoever climbs them steps off. */
+  private readonly clearForStairs = computed<ReadonlySet<number>>(() => {
+    this.state.sceneTick();
+    const { whole } = this.state;
+    return this.state.storey() > 1 ? cellsClearForStairs(whole, this.state.storey(), sceneGroundOf(whole)) : new Set();
   });
 
   /** What closes two rooms off from one another on the map in hand as it is now, by the cells of wall between them. */
@@ -522,10 +539,11 @@ export class MapEditorRooms {
   /** Writes the things of the map, and what else goes with them, as one step of its history, all that is built standing on its foot after it. */
   private write(things: readonly SceneThing[], also: () => void = () => {}, settling: Settling = {}): void {
     const before = this.standing();
+    const had = this.things();
     this.state.applyCommitted((scene) => {
       scene.things = things;
       also();
-      this.settle(before, settling.anew?.() ?? {}, settling.isPanelled);
+      this.settle(before, settling.anew?.() ?? {}, settling.isPanelled ? had : null);
       scene.things = withDoorwaysKept(scene, before, { grid: this.grid(), newId, nameOf: this.nameOfModel });
     });
   }
@@ -551,13 +569,16 @@ export class MapEditorRooms {
   /**
    * Has all that is built on the map in hand stand on its foot, as the floors beside it have come to lie since `before`,
    * those cells `anew` as high over the floor told as they were made; and between two rooms that have come to lie side by
-   * side, or no longer do, sliding panels take the place of plaster, or plaster of them.
+   * side, or no longer do, where what the map held before is told, sliding panels take the place of plaster, or plaster of
+   * them, and the windows that looked out there are wall.
    */
-  private settle(before: Standing, anew: Partial<BuiltAnew> = {}, isPanelled = false): void {
+  private settle(before: Standing, anew: Partial<BuiltAnew> = {}, had: readonly SceneThing[] | null = null): void {
     const scene = this.state.current;
     const builder = this.builder();
-    if (isPanelled) {
-      scene.things = partitionedBetween(scene.things ?? [], before.between, this.standing().between, builder);
+    if (had) {
+      const { between } = this.standing();
+      const panelled = partitionedBetween(scene.things ?? [], before.between, between, builder);
+      scene.things = windowsClosedUp(panelled, had, between, builder);
     }
     scene.things = stoodOnFeet(scene, before, anew, builder);
   }
@@ -597,6 +618,27 @@ export class MapEditorRooms {
     );
     this.kindId.set('');
     this.kindByLot.set(null);
+  }
+
+  /** Turns the room picked into what it is once left to itself, or back into what it was, all in it staying where it stands. */
+  ruin(isRuin: boolean): void {
+    const room = this.room();
+    const lived = livedStyleOf(this.roomStyle());
+    const to = isRuin ? ruinedStyleOf(lived) : lived;
+    if (!room || !to || to === this.roomStyle()) return;
+    const isPaved = this.hasFloor();
+    const chosen = this.kindOf(room);
+    const kind = to.kinds.find(({ id }) => id === chosen?.id) ?? null;
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    this.remember(to);
+    this.write(
+      roomRuined(this.things(), room, to, kind, this.roomHeight(), seed, this.builder()),
+      () => {
+        if (isPaved) this.floorRoom(room, to, kind);
+      },
+      { isPanelled: true, anew: () => ({ cells: room.border, level: this.levelOf(room) }) }
+    );
+    if (kind) this.kindByLot.set(kind);
   }
 
   /** Has the walls of the room picked stand as tall as this over its floor, their tops level wherever they stand. */

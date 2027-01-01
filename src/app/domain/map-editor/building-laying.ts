@@ -5,7 +5,7 @@ import { builtKindOf, cellsUnderThing } from '@axe/domain/map-editor/rooms';
 import type { FillStyle, MapScene } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { raisedUnderIn } from '@axe/domain/map-editor/scene-world';
-import { isSpiralStair } from '@axe/domain/map-editor/stairwells';
+import { isFlightStair, isSpiralStair } from '@axe/domain/map-editor/stairwells';
 import { addStorey, floorAtOf, riseOver, setStoreyRise, storeysOf } from '@axe/domain/map-editor/storeys';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
 
@@ -58,7 +58,7 @@ export function layBuilding(
 
 /** Whether a thing came with a building, and goes where another is built in its place. */
 function isOfBuilding(thing: SceneThing): boolean {
-  return thing.fitting === true || thing.step === true || isSpiralStair(thing);
+  return thing.fitting === true || thing.step === true || isSpiralStair(thing) || isFlightStair(thing);
 }
 
 function layStorey(

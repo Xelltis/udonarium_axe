@@ -48,6 +48,17 @@
       {{ 'feature.mapEditor.room.laysFloor' | transloco }}
     </label>
   }
+  @if (mayRuin()) {
+    <label class="flex cursor-pointer items-center gap-1.5 select-none">
+      <input
+        type="checkbox"
+        data-testid="map-editor-builds-ruin"
+        [ngModel]="rooms.isRuin()"
+        (ngModelChange)="rooms.isRuin.set($event)"
+      />
+      {{ 'feature.mapEditor.room.ruin' | transloco }}
+    </label>
+  }
 </div>
 <div
   class="narrow:flex narrow:items-start narrow:overflow-x-auto grid min-h-0 grow auto-rows-max grid-cols-3 content-start gap-1 overflow-y-auto"
@@ -59,11 +70,11 @@
     <button
       type="button"
       class="bg-ui-elevated hover:border-ui-accent rounded-ui-sm narrow:w-18 m-0 flex min-w-0 shrink-0 flex-col overflow-hidden border border-solid p-0"
-      [class.border-ui-accent]="rooms.style().id === style.id"
-      [class.bg-ui-accent-bg!]="rooms.style().id === style.id"
-      [class.border-ui-border-panel]="rooms.style().id !== style.id"
+      [class.border-ui-accent]="rooms.livedStyle().id === style.id"
+      [class.bg-ui-accent-bg!]="rooms.livedStyle().id === style.id"
+      [class.border-ui-border-panel]="rooms.livedStyle().id !== style.id"
       [attr.data-testid]="'map-editor-room-style-' + style.id"
-      [attr.aria-pressed]="rooms.style().id === style.id"
+      [attr.aria-pressed]="rooms.livedStyle().id === style.id"
       [title]="style.labelKey | transloco"
       (click)="rooms.takeStyle(style.id)"
     >

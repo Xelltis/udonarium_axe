@@ -42,6 +42,8 @@ export const SIDED_WALLS: ReadonlySet<string> = new Set([
   'tower_parapet',
   'arcade_wall',
   'cafe_wall',
+  'mansion_wall',
+  'mansion_ruin_wall',
 ]);
 
 /** What the front of a shop under an arch wears from cell to cell, all of it under the one: open over its counter, or its shutters up. */
@@ -75,7 +77,7 @@ export function isPieredDoor(model: string): boolean {
 }
 
 /** The doors drawn otherwise on the side that looks out of doors than on the one that looks into a room, by the names of their models. */
-const FACED_DOORS: ReadonlySet<string> = new Set(['door_arcade', 'door_cafe']);
+const FACED_DOORS: ReadonlySet<string> = new Set(['door_arcade', 'door_cafe', 'door_mansion', 'door_mansion_ruin']);
 
 /** Whether a door of a model has an outer side, to be hung with that out of doors. */
 export function isFacedDoor(model: string): boolean {

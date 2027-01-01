@@ -5,6 +5,7 @@ import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { isWithin } from '@axe/domain/tabletop/convex-outline';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
+import { FLIGHT_SHARE, isFlightModel } from '@axe/domain/tabletop/flight-stair';
 import { cellCenterOf, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
@@ -13,6 +14,14 @@ import { SPIRAL_STAIR } from '@axe/domain/tabletop/winding-stair';
 /** What is cut out of the floor of a storey for a stair that comes up to it: a convex outline, its corners clockwise on the screen, in cells. */
 export type Stairwell = readonly MapSpot[];
 
+/** A stair that comes up to a floor: what is cut out of that for it, and where whoever climbs it steps off, which is not told for one of no one way. */
+interface StairUp {
+  readonly well: Stairwell;
+  readonly landing: Stairwell | null;
+}
+
+/** How far past its head whoever comes up a stair stands on the floor, in cells. */
+const STEPPED_OFF = 1.1;
 /** How near the floor of a storey the head of a stair has to come to lead up to it, in cells: no further than a step. */
 const COMES_WITHIN = 1;
 /** How far past whoever stands on the very side of a stair the floor is cut, in cells, for them to stand on the stair. */
@@ -34,6 +43,17 @@ function rectangleOf(middle: MapSpot, way: MapSpot, half: number, aside: number)
     { x: middle.x + ax + bx, y: middle.y + ay + by },
     { x: middle.x - ax + bx, y: middle.y - ay + by },
   ];
+}
+
+/** The stair up through a rectangle told along the way it climbs, and the floor past its head, as wide as it is. */
+function upThrough(well: Stairwell): StairUp {
+  const [foot, head, other, start] = well;
+  const long = Math.hypot(head.x - foot.x, head.y - foot.y) || 1;
+  const on = ({ x, y }: MapSpot) => ({
+    x: x + ((head.x - foot.x) / long) * STEPPED_OFF,
+    y: y + ((head.y - foot.y) / long) * STEPPED_OFF,
+  });
+  return { well: [foot, head, other, start], landing: [head, on(head), on(other), other] };
 }
 
 /**
@@ -142,7 +162,11 @@ function rowsOf(treads: TreadStretch['stretch']): Stairwell[] {
  * What is cut out of a floor for the stairs and slopes of the ground that come up to it: all along each that comes within
  * a step of it, where whoever climbs it would else strike their head, and under it besides.
  */
-export function wellsOverGround({ treads }: GroundSurface, floorAt: number, grid: CellGrid): Stairwell[] {
+export function wellsOverGround(ground: GroundSurface, floorAt: number, grid: CellGrid): Stairwell[] {
+  return upOverGround(ground, floorAt, grid).map(({ well }) => well);
+}
+
+function upOverGround({ treads }: GroundSurface, floorAt: number, grid: CellGrid): StairUp[] {
   if (!treads) return [];
   return stretchesOf(treads).flatMap(({ first, stretch }) => {
     if (!first.dressed && !first.sloped) return [];
@@ -150,7 +174,7 @@ export function wellsOverGround({ treads }: GroundSurface, floorAt: number, grid
     if (Math.abs(highest - floorAt) > COMES_WITHIN) return [];
     const way = climbWayOf(stretch, treads);
     const rectangle = way && rectangleRound(stretch, way, grid);
-    return rectangle ? [rectangle] : rowsOf(stretch);
+    return rectangle ? [upThrough(rectangle)] : rowsOf(stretch).map((well) => ({ well, landing: null }));
   });
 }
 
@@ -164,21 +188,55 @@ export function isSpiralStair({ look }: SceneThing): boolean {
   return bundledNameOf(look.model) === SPIRAL_STAIR;
 }
 
-/** What is cut out of a floor for a stair that winds up to it: as near round as so many sides come, none of the stair past them. */
-function roundStair({ x, y, width, depth, turn }: SceneThing): Stairwell {
-  const far = Math.max(width, depth) / 2 / Math.cos(Math.PI / SPIRAL_SIDES);
-  return Array.from({ length: SPIRAL_SIDES }, (_, at) => {
+/** What is cut out of a floor for a stair that winds up to it: as near round as so many sides come, none of the stair past them. It is stepped off in front of it, where it is come onto. */
+function roundStair({ x, y, width, depth, turn }: SceneThing): StairUp {
+  const half = Math.max(width, depth) / 2;
+  const far = half / Math.cos(Math.PI / SPIRAL_SIDES);
+  const well = Array.from({ length: SPIRAL_SIDES }, (_, at) => {
     const angle = ((at + 0.5) * 2 * Math.PI) / SPIRAL_SIDES + (turn * Math.PI) / 180;
     return { x: x + Math.cos(angle) * far, y: y + Math.sin(angle) * far };
   });
+  const faces = (turn * Math.PI) / 180;
+  const front = { x: -Math.sin(faces), y: Math.cos(faces) };
+  return { well, landing: upThrough(rectangleOf({ x, y }, front, half, half)).landing };
 }
 
-/** The same for the stairs on the storey under it that come up to it, that floor so many cells over the storey: those built of blocks, and those that wind round a post. */
+/** Whether a thing is a stair of one straight flight with a handrail over it. */
+export function isFlightStair({ look }: SceneThing): boolean {
+  return isFlightModel(bundledNameOf(look.model));
+}
+
+/** What is cut out of a floor for a stair of one flight up to it: all of the stair, from its foot to where its last tread meets that floor. */
+function overFlight({ x, y, width, depth, turn, look }: SceneThing): Stairwell {
+  const faces = ((turn + Number(look.modelTurn || 0)) * Math.PI) / 180;
+  return rectangleOf({ x, y }, { x: Math.sin(faces), y: -Math.cos(faces) }, depth / 2, width / 2 + PAST_SIDE);
+}
+
+/** The same for the stairs on the storey under it that come up to it, that floor so many cells over the storey: those built of blocks, those that wind round a post and those of one flight. */
 export function wellsOverStairs(things: readonly SceneThing[], rise: number): Stairwell[] {
-  const winding = things.filter(
-    (thing) => isSpiralStair(thing) && Math.abs(thing.lift + thing.look.height - rise) <= COMES_WITHIN
-  );
-  return [...winding.map(roundStair), ...wellsOverBlocks(things, rise)];
+  return upOverStairs(things, rise).map(({ well }) => well);
+}
+
+/** What of a floor is to be left clear for the stairs that come up to it, of the ground and of the storey under it: what is cut out for each, and where whoever climbs it steps off. */
+export function clearForStairs(
+  { ground, floorAt, grid }: { readonly ground: GroundSurface; readonly floorAt: number; readonly grid: CellGrid },
+  things: readonly SceneThing[],
+  rise: number
+): Stairwell[] {
+  const stairs = [...upOverGround(ground, floorAt, grid), ...upOverStairs(things, rise)];
+  return stairs.flatMap(({ well, landing }) => (landing ? [well, landing] : [well]));
+}
+
+function upOverStairs(things: readonly SceneThing[], rise: number): StairUp[] {
+  const comesUp = ({ lift, look }: SceneThing, share: number) =>
+    Math.abs(lift + look.height * share - rise) <= COMES_WITHIN;
+  const winding = things.filter((thing) => isSpiralStair(thing) && comesUp(thing, 1));
+  const flights = things.filter((thing) => isFlightStair(thing) && comesUp(thing, FLIGHT_SHARE));
+  return [
+    ...winding.map(roundStair),
+    ...flights.map((flight) => upThrough(overFlight(flight))),
+    ...wellsOverBlocks(things, rise).map(upThrough),
+  ];
 }
 
 function wellsOverBlocks(things: readonly SceneThing[], rise: number): Stairwell[] {

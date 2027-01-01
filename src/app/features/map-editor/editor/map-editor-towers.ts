@@ -78,6 +78,7 @@ export class MapEditorTowers {
   private readonly mason = computed<Mason>(() => ({
     ...this.rooms.builder(),
     isGarden: undefined,
+    isLeftClear: undefined,
     nameOfModel: ({ id }) => this.t(placeableModelLabelKey(id)),
   }));
 

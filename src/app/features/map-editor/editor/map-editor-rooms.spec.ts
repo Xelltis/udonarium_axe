@@ -279,6 +279,60 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(desks.every(({ x }) => x < board.x)).toBe(true);
     });
 
+    it('leaves clear on a storey where a stair of the one under it comes up, and where whoever climbs it steps off', () => {
+      rooms.takeStyle('mansion');
+      drag([3, 2], [17, 15]);
+      const at = spot(9, 8);
+      const stair = { ...bundledThing(placeableModelOf('prop_grandStair')!, 'stair'), id: 'stair', ...at };
+      state.applyCommitted((scene) => {
+        scene.things = [...(scene.things ?? []), stair];
+      });
+      TestBed.inject(MapEditorStoreys).add(true);
+      expect(state.storey()).toBe(2);
+      press(5, 12);
+      const head = at.y - stair.depth / 2;
+      for (let time = 0; time < 6; time++) {
+        rooms.kindId.set(['drawingRoom', 'diningRoom', 'billiardRoom'][time % 3]);
+        expect(rooms.fit()).toBe(true);
+        const standing = things().filter(({ fitting, lift }) => fitting && lift < 1);
+        expect(standing.length).toBeGreaterThan(0);
+        const isOver = ({ x, y }: { x: number; y: number }) =>
+          Math.abs(x - at.x) < stair.width / 2 && y > head - 0.6 && y < at.y + stair.depth / 2;
+        expect(standing.filter(isOver)).toEqual([]);
+      }
+    });
+
+    it('has the windows of a classroom be wall again where a passage is laid past them', () => {
+      rooms.takeStyle('school');
+      drag([3, 6], [15, 14]);
+      rooms.kindId.set('classroom');
+      rooms.fit();
+      const windows = () => things().filter(({ look }) => look.wallLook === 'window').length;
+      expect(windows()).toBeGreaterThan(0);
+      rooms.unpick();
+      drag([3, 2], [15, 6]);
+      drag([15, 6], [19, 14]);
+      drag([3, 14], [15, 17]);
+      expect(windows()).toBe(0);
+      state.undo();
+      state.undo();
+      state.undo();
+      expect(windows()).toBeGreaterThan(0);
+    });
+
+    it('has them be wall again on a storey over the ground as well', () => {
+      state.addStorey();
+      rooms.takeStyle('mansion');
+      drag([3, 3], [11, 12]);
+      rooms.kindId.set('bedroom');
+      rooms.fit();
+      const along = () => [5, 6, 7, 8, 9, 10].map((row) => rooms['built']().get(cell(11, row))?.thing.look.wallLook);
+      expect(along()).toContain('window');
+      rooms.unpick();
+      drag([11, 3], [19, 12]);
+      expect(along()).not.toContain('window');
+    });
+
     it('builds a room from corner to corner with its floor, picked at once, as one step of the history', () => {
       rooms.down(spot(4, 4), BARE_HAND);
       rooms.move(spot(11, 9), BARE_HAND);
@@ -463,6 +517,48 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       rooms.takeStyle(other.id);
       expect(rooms.room()).toBeNull();
       expect(things()).toEqual(before);
+    });
+
+    it('turns a room into a ruin and back, its furniture staying where it stands and its floor going with it, each as one step', () => {
+      rooms.takeStyle('mansion');
+      drag([2, 2], [13, 13]);
+      rooms.kindId.set('diningRoom');
+      expect(rooms.fit()).toBe(true);
+      const before = things();
+      const floorAt = () => {
+        const fill = floors().find(({ rooms: ofRooms }) => ofRooms)!.cells['6,6'];
+        return fill.type === 'texture' ? fill.textureId : '';
+      };
+      expect(floorAt()).toBe('crimson_carpet');
+
+      rooms.ruin(true);
+      expect(rooms.roomStyle().id).toBe('mansionRuin');
+      expect(floorAt()).toBe('rotten_planks');
+      expect(rooms.isFitted()).toBe(true);
+      const table = (all = things()) => all.find(({ look }) => /longTable$/.test(look.model))!;
+      expect([table().look.model, table().x, table().y]).toEqual(['aged_longTable', table(before).x, table(before).y]);
+      state.undo();
+      expect([things(), floorAt()]).toEqual([before, 'crimson_carpet']);
+      state.redo();
+
+      rooms.ruin(false);
+      expect([rooms.roomStyle().id, floorAt()]).toEqual(['mansion', 'crimson_carpet']);
+      expect(things()).toHaveLength(before.length);
+
+      rooms.restyle('mudHouse');
+      const plain = things();
+      rooms.ruin(true);
+      expect(things()).toBe(plain);
+    });
+
+    it('builds rooms as ruins where asked to, in a style known so, and as they are lived in otherwise', () => {
+      rooms.isRuin.set(true);
+      rooms.takeStyle('mansion');
+      expect([rooms.style().id, rooms.livedStyle().id]).toEqual(['mansionRuin', 'mansion']);
+      drag([2, 2], [10, 10]);
+      expect(rooms.roomStyle().id).toBe('mansionRuin');
+      rooms.takeStyle('mudHouse');
+      expect(rooms.style().id).toBe('mudHouse');
     });
 
     it('fits a room out in a kind chosen or by lot, sets it out anew, and clears it again', () => {

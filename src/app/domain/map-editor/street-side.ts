@@ -1,6 +1,6 @@
 import type { Fitter } from '@axe/domain/map-editor/room-fitting';
 import { cellsOn } from '@axe/domain/map-editor/room-sills';
-import type { RoomKind, RoomStyle } from '@axe/domain/map-editor/room-styles';
+import type { RoomStyle } from '@axe/domain/map-editor/room-styles';
 import { isApart, sidesOf, standOf } from '@axe/domain/map-editor/room-windows';
 import {
   type BuiltCells,
@@ -19,9 +19,13 @@ import { FURNISHING_MODELS } from '@axe/domain/tabletop/dungeon/furnishing-model
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { isFrontLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
 
-/** What a kind of room that sells to the street has out on it: awnings over its front, one of those told, and what stands before its walls, the most of each. */
+/**
+ * What a kind of room that is come into from the street has out on it: awnings over its front, one of those told, what
+ * stands before its walls, the most of each, and the porch its door is come to under.
+ */
 export interface StreetSide {
   readonly awnings?: readonly FurnishingId[];
+  readonly porch?: FurnishingId;
   readonly stands: readonly { readonly piece: FurnishingId; readonly most: number }[];
 }
 
@@ -40,22 +44,26 @@ function isOpenTo(built: BuiltCells, cell: number): boolean {
   return kind !== 'wall' || look === 'window' || isFrontLook(look);
 }
 
+/** What a room fitted out as a kind has out of doors, what grows there before a house left to itself among it; null for nothing. */
+export function streetSideOf({ onStreet, overgrowth = [] }: RoomStyle, kind: string): StreetSide | null {
+  const had = onStreet?.[kind];
+  if (overgrowth.length < 1) return had ?? null;
+  return { ...had, stands: [...(had?.stands ?? []), ...overgrowth] };
+}
+
 /**
- * What a room fitted out as a kind that sells to the street has out on it, before the side it is come into by: awnings side by
+ * What a room has out on the street, before the side it is come into by: awnings side by
  * side over all of its front, picked as one, and what stands against its walls beside the door, as far as there is room
  * for it on open ground.
  */
 export function streetLaid(
   things: readonly SceneThing[],
   room: MapRoom,
-  style: RoomStyle,
-  kind: RoomKind,
+  had: StreetSide,
   height: number,
   random: () => number,
   { grid, newId, nameOfPiece }: Pick<Fitter, 'grid' | 'newId' | 'nameOfPiece'>
 ): SceneThing[] {
-  const had = style.onStreet?.[kind.id];
-  if (!had) return [];
   const built = builtOn(things, grid);
   const shared = sharedBorder(room, built, grid);
   const bySide = sidesOf(room, grid);
@@ -96,6 +104,11 @@ export function streetLaid(
     }
   }
 
+  const porches = had.porch
+    ? open.filter((cell) => built.get(cell)!.kind === 'door').map((cell) => made(had.porch!, along(cell), CLEAR - 0.05))
+    : [];
+  const porch = porches.slice(0, 1).filter(isOpenGround);
+
   // The ground before the walls, from corner to corner, parted by the ways in.
   const ends = [...room.border].map(along);
   const ways = open
@@ -110,7 +123,7 @@ export function streetLaid(
     // Set out from the door on, or from the middle of a side with none.
     isFromEnd: at === 0 && ways.length > 0,
   })).sort((a, b) => b.to - b.from - (a.to - a.from));
-  const taken = things.filter((thing) => !builtKindOf(thing) && thing.lift < 1).map(standOf);
+  const taken = [...things.filter((thing) => !builtKindOf(thing) && thing.lift < 1), ...porch].map(standOf);
   const stood: SceneThing[] = [];
   for (const { piece, most } of had.stands) {
     let left = most;
@@ -126,5 +139,5 @@ export function streetLaid(
       }
     }
   }
-  return [...awnings, ...stood];
+  return [...awnings, ...porch, ...stood];
 }

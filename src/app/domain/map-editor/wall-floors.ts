@@ -28,7 +28,9 @@ interface OutOfDoors {
 
 const OUT_OF_DOORS: Readonly<Record<string, OutOfDoors>> = {
   plaster_wall: { floor: 'veranda_boards', isVeranda: true },
+  plaster_ruin_wall: { floor: 'rotten_planks', isVeranda: true },
   school_wall: { floor: 'concrete_floor', isVeranda: false },
+  school_ruin_wall: { floor: 'concrete_floor', isVeranda: false },
 };
 
 function fillOf(textureId: TextureId): FillStyle {

@@ -14,18 +14,19 @@ import { imageBox, within } from '@axe/domain/map-editor/scene-geometry';
 import { indoorsOf } from '@axe/domain/map-editor/scene-low-walls';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { pointsUnder } from '@axe/domain/map-editor/soft-paint';
-import { type Stairwell, wellsOverGround, wellsOverStairs } from '@axe/domain/map-editor/stairwells';
+import { clearForStairs, type Stairwell, wellsOverGround, wellsOverStairs } from '@axe/domain/map-editor/stairwells';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { isJoinedWall, wallDressed } from '@axe/domain/map-editor/thing-look';
 import { footingsOf, meetingIn } from '@axe/domain/map-editor/wall-floors';
 import { outlinesOfCorners } from '@axe/domain/map-editor/wall-sides';
 import { cellsLookedTo, WITHIN_WALLS } from '@axe/domain/tabletop/cell-sides';
-import { cutOut } from '@axe/domain/tabletop/convex-outline';
+import { cutOut, isWithin } from '@axe/domain/tabletop/convex-outline';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import {
   cellCenterOf,
   cellColRow,
+  cellCount,
   type CellGrid,
   cellGridOf,
   cellIndexAt,
@@ -522,6 +523,33 @@ export function storeysLaid(whole: MapScene, ground: GroundSurface, before: read
     laidFrom.set(now, from);
     return now;
   });
+}
+
+/** Where a cell is looked at for whether something of a stair lies in it, as shares of it from its middle. */
+const LOOKED_AT = [
+  [0, 0],
+  [-0.3, 0],
+  [0.3, 0],
+  [0, -0.3],
+  [0, 0.3],
+] as const;
+
+/** The cells of a storey nothing is set out on: those the stairs under it come up through, and those whoever climbs them steps off onto. */
+export function cellsClearForStairs(whole: MapScene, storey: number, ground: GroundSurface): Set<number> {
+  const clear = new Set<number>();
+  if (storey < 2) return clear;
+  const grid = gridOfScene(whole);
+  const floorAt = floorAtOf(whole, storey);
+  const rise = floorAt - floorAtOf(whole, storey - 1);
+  for (const outline of clearForStairs({ ground, floorAt, grid }, storeysOf(whole)[storey - 2].things ?? [], rise)) {
+    for (let cell = 0; cell < cellCount(grid); cell++) {
+      const { x, y } = cellCenterOf(grid, cell);
+      const isIn = ([dx, dy]: readonly [number, number]) =>
+        isWithin(outline, { x: x / grid.sizePx + dx, y: y / grid.sizePx + dy }, 0);
+      if (LOOKED_AT.some(isIn)) clear.add(cell);
+    }
+  }
+  return clear;
 }
 
 /** The least a wall of a storey begun over another stands, in cells. */

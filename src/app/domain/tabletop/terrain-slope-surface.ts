@@ -1,4 +1,5 @@
 import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
+import { climbsFlight, flightHeightPxAt } from '@axe/domain/tabletop/flight-stair';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { calcHexFlowerParams } from '@axe/domain/tabletop/hex-flower-geometry';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
@@ -41,9 +42,8 @@ export function terrainSlopeRoofOf(terrain: DrawnBlock, gridSize: number, gridTy
 
 /** Whether a block is stood on as high as it is everywhere, rather than sloping, winding up as a stair does or having a floor lower than what is on it (see {@link terrainTopPxAt}). */
 export function hasLevelTop(terrain: DrawnBlock, gridSize: number, gridType: GridType): boolean {
-  return (
-    !windsUp(terrain) && floorShareOf(terrain) === null && terrainSlopeRoofOf(terrain, gridSize, gridType) === null
-  );
+  if (windsUp(terrain) || climbsFlight(terrain) || floorShareOf(terrain) !== null) return false;
+  return terrainSlopeRoofOf(terrain, gridSize, gridType) === null;
 }
 
 /** The outline of a block's top, in pixels from the corner the block is drawn from. */
@@ -72,7 +72,7 @@ export function terrainTopOutline(terrain: DrawnBlock, gridSize: number, gridTyp
  *
  * A flat block stands the same height everywhere; a sloping one is read where it is stood on,
  * so a piece walked up a ramp climbs it rather than stepping onto the high end of it, a stair that
- * winds round a post tread by tread, and a step with furniture on it at the floor of that.
+ * winds round a post or goes straight up tread by tread, and a step with furniture on it at the floor of that.
  */
 export function terrainTopPxAt(
   terrain: DrawnBlock,
@@ -83,6 +83,7 @@ export function terrainTopPxAt(
 ): number {
   const base = terrain.altitude * gridSize + terrain.posZ;
   if (windsUp(terrain)) return base + treadHeightPxAt(terrain, gridSize, x, y);
+  if (climbsFlight(terrain)) return base + flightHeightPxAt(terrain, gridSize, x, y);
   const roof = terrainSlopeRoofOf(terrain, gridSize, gridType);
   if (!roof) return base + terrain.height * gridSize * (floorShareOf(terrain) ?? 1);
   const local = intoBlock(terrain, gridSize, x, y);
