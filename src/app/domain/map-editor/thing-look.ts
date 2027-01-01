@@ -39,6 +39,7 @@ export const VILLAGE_WALLS = [
     'cafe_wall',
     'mansion_wall',
     'mansion_ruin_wall',
+    'hospital_wall',
   ] as const),
 ] as const;
 
@@ -73,6 +74,7 @@ const WINDOWED_WALLS: ReadonlySet<string> = new Set([
   'cafe_wall',
   'mansion_wall',
   'mansion_ruin_wall',
+  'hospital_wall',
 ]);
 /** Those that may have a lattice let into them, as large as a door, for a side nobody passes by. */
 const LATTICED_WALLS: ReadonlySet<string> = new Set(['mud_wall']);

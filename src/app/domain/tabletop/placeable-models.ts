@@ -304,6 +304,14 @@ const FURNISHING: readonly Row[] = [
   ['prop_parlourPalm', 1.04, 1.04, 1.18, 1.04, true, false],
   ['prop_piledDesks', 1.6, 1.2, 1.36, 1.6, true, false],
   ['prop_fallenTiles', 1.86, 1.26, 0.74, 1.86, false, false],
+  ['prop_ironBed', 0.837, 1.47, 0.8, 1.47, true, false],
+  ['prop_wheelchair', 0.6, 0.86, 0.92, 0.92, true, false],
+  ['prop_theatreLamp', 1.29, 1.44, 1.88, 1.44, true, false],
+  ['prop_medicineCabinet', 1, 0.78, 1.54, 1, true, false],
+  ['prop_receptionDesk', 2.03, 0.652, 1.44, 2.03, true, false],
+  ['prop_morgueDrawers', 1.52, 1.334, 1.5, 1.52, true, true],
+  ['prop_dripScreen', 1.44, 0.899, 1.42, 1.44, true, false],
+  ['prop_waitingBench', 1.9, 0.604, 0.774, 1.9, true, false],
 ];
 
 /**
@@ -368,6 +376,7 @@ const SETTLEMENT: readonly Row[] = [
   ['mansion_ruin_wall', 1, 1, 1, 1, true, true],
   ['school_ruin_wall', 1, 1, 1, 1, true, true],
   ['plaster_ruin_wall', 1, 1, 1, 1, true, true],
+  ['hospital_wall', 1, 1, 1, 1, true, true],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -509,6 +518,7 @@ const CAPPED: ReadonlySet<string> = new Set([
     'cafe_wall',
     'mansion_wall',
     'mansion_ruin_wall',
+    'hospital_wall',
     'tower_wall',
     'tower_parapet',
     'ship_rail_wall',

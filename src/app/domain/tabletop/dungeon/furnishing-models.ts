@@ -235,6 +235,16 @@ export const FURNISHING_MODEL_IDS = [
   'prop_fallenTiles',
   'door_classroom_ruin',
   'door_fusuma_ruin',
+  'prop_ironBed',
+  'prop_wheelchair',
+  'prop_theatreLamp',
+  'prop_medicineCabinet',
+  'prop_receptionDesk',
+  'prop_morgueDrawers',
+  'prop_dripScreen',
+  'prop_waitingBench',
+  'door_ward',
+  'door_theatre',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -316,6 +326,8 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_bookcase: 'door_bookcase',
   door_mansion_ruin: 'door_mansion_ruin',
   door_parlour_ruin: 'door_parlour_ruin',
+  door_ward: 'door_ward',
+  door_theatre: 'door_theatre',
 };
 
 /**
@@ -360,6 +372,8 @@ export const DOOR_KINDS = [
   'door_parlour_ruin',
   'door_classroom_ruin',
   'door_fusuma_ruin',
+  'door_ward',
+  'door_theatre',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -382,6 +396,8 @@ export const DOORS_THICK: Readonly<Partial<Record<DoorKind, number>>> = {
   door_bookcase: 0.3,
   door_mansion_ruin: 0.37,
   door_parlour_ruin: 0.3,
+  door_ward: 0.38,
+  door_theatre: 0.27,
 };
 
 /** The doors hung in the walls of rooms. */
@@ -420,6 +436,8 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_bookcase: 'swing',
   door_mansion_ruin: 'swing',
   door_parlour_ruin: 'swing',
+  door_ward: 'slide',
+  door_theatre: 'swing',
 };
 
 /**
@@ -438,6 +456,7 @@ export const DOORS_HUNG_WHOLE: readonly DungeonPropId[] = [
   'door_arcade',
   'door_mansion',
   'door_mansion_ruin',
+  'door_theatre',
 ];
 
 /** The doors that hang at waist height, which what stands on either side sees over. */

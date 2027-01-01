@@ -190,7 +190,9 @@ door_shop cb1b78eb824b43f8
 door_shutter a9f7d680398e7d07
 door_steel f7498b44a6de9e68
 door_stone 957d9db6838ef034
+door_theatre e54872947b772953
 door_tower 58edb624fc59d313
+door_ward d6f3b733bee48cf1
 door_wicket e09229b64e39eefe
 door_wood 7357a63d5bd04c4d
 fountain 9c1e040c0955e73d
@@ -211,6 +213,7 @@ grove_singleWinter cd590905ca1c736d
 hay 8442e6fc899f9a0b
 hearth d24581996261d5df
 hide_wall 6627da2bbcbd1fce
+hospital_wall 79e6d4041a722d29
 house_large 2804552c02b65210
 house_long a97e473cad65b441
 house_small 84e786bcceb881b0
@@ -353,6 +356,7 @@ prop_divan b46da2fdc30d1977
 prop_drainPipe b5e1b20895f6c64d
 prop_drawerWall f1d3d5544b8c7ee9
 prop_drinkCooler c0538b22939a6150
+prop_dripScreen 0721ff1a07318e31
 prop_dryingSheets de7ae8da5ef9a11b
 prop_dumpster 170e68a0724e2b51
 prop_eggNest e70b35d9af8e8ebf
@@ -415,6 +419,7 @@ prop_hopscotch a3fc97cac8abdfbc
 prop_hospitalBed 261f8ca814d7645f
 prop_hydroponics 5ccd1e83b71b9812
 prop_ironBars 7dc0fdcd724d82e9
+prop_ironBed 6e646f200adab324
 prop_irori e4bfb17ebd0f5d8f
 prop_jerseyBarrier ff7c91707428abd7
 prop_joinersBench 08ddc831971a183c
@@ -446,9 +451,11 @@ prop_mastFoot 85a070fd297e1d9b
 prop_mastFurled 95b82f5868f25f69
 prop_mastSails c2635ff104b0e082
 prop_mausoleum 6c241ee4d27b90d3
+prop_medicineCabinet 1ede45e127c57927
 prop_mineCart ff54d18c50251283
 prop_mirrorMantel d39875de892c9ebe
 prop_modernRug c22e3ac52f25b9d6
+prop_morgueDrawers 65306de2d8302b56
 prop_mossPatch ac8502aa4815563f
 prop_neonCocktail 7ffa490237d8d1ee
 prop_neonDice d2237f6b42d07d46
@@ -497,6 +504,7 @@ prop_powderKeg 8308350fba3297da
 prop_printingPress f90355dada19d225
 prop_puddle 61dd3b2be4dfb60c
 prop_reactorCore 6baed7d20ceace71
+prop_receptionDesk 9033f8728a6bd692
 prop_redCarpet 99227106537a379a
 prop_refrigerator 2cde8a2f52c32050
 prop_roadArrow 5d1ca6f8ea512266
@@ -580,6 +588,7 @@ prop_teaHouse b7fd4125a16fba7c
 prop_telescope 52166920f636142a
 prop_television 5f27109bd24130f3
 prop_tent 7431e0db17d3ae0e
+prop_theatreLamp 73de6dd4810c7c0c
 prop_throne f7545b58066fe5e2
 prop_throneSigil 58f6779fbf34c54c
 prop_tileEaves 2aa0ef380230e39b
@@ -602,6 +611,7 @@ prop_tyreMarks 43917feda7dd8fe5
 prop_vaultingBox 0279bef45c3d0635
 prop_vegetableCrates e548766d8b38252d
 prop_vendingMachine 494ab8cc03207664
+prop_waitingBench 1038ac37e3d17700
 prop_wallBench 7f49be6efe606d79
 prop_wallIvy 74d9e5aa4e5ece8d
 prop_wardrobe bb8ab05e9ef8b71e
@@ -610,6 +620,7 @@ prop_washingMachine 72dbec44bd01dfc7
 prop_waterBasin e627ee750f43e338
 prop_waterJars bbcbbd37b917246f
 prop_weaponRack cf1c1b01ebba415a
+prop_wheelchair 36a731f142cae438
 prop_whiteboard d287f8bed0d354ae
 prop_whiteStove b769411388ed8fca
 prop_woodenGraves 7bfab6589166e860

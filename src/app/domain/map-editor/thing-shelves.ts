@@ -76,7 +76,10 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
     'street',
     /^prop_(car|policeCar|taxi|bicycle|trafficLight|streetLamp|trashBags|dumpster|trafficCones|roadBarrier|jerseyBarrier|sandbags|oilDrums|generator)$/,
   ],
-  ['office', /^prop_(lockers|officeDesk|officeChair|whiteboard|fileCabinets|copier|hospitalBed|operatingTable)$/],
+  [
+    'office',
+    /^prop_(lockers|officeDesk|officeChair|whiteboard|fileCabinets|copier|hospitalBed|operatingTable|ironBed|wheelchair|theatreLamp|medicineCabinet|receptionDesk|morgueDrawers|dripScreen|waitingBench)$/,
+  ],
   [
     'space',
     /^prop_(cryoPod|controlConsole|pilotSeat|holoTable|serverRacks|reactorCore|specimenTank|cargoPod|fuelCanisters|robotArm|sentryGun|energyGate|transporter|dishAntenna|shuttle|rover|labBench|hydroponics|crewBunks|shipTerminal|energyCover|workLight|fuelSphere)$/,

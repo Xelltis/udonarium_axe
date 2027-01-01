@@ -44,6 +44,7 @@ export const SIDED_WALLS: ReadonlySet<string> = new Set([
   'cafe_wall',
   'mansion_wall',
   'mansion_ruin_wall',
+  'hospital_wall',
 ]);
 
 /** What the front of a shop under an arch wears from cell to cell, all of it under the one: open over its counter, or its shutters up. */

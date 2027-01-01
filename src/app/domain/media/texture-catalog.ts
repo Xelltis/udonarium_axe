@@ -518,6 +518,8 @@ export const DUNGEON_PROP_IDS = [
   'door_parlour_ruin',
   'door_classroom_ruin',
   'door_fusuma_ruin',
+  'door_ward',
+  'door_theatre',
 ] as const;
 
 export type DungeonPropId = (typeof DUNGEON_PROP_IDS)[number];
@@ -560,4 +562,6 @@ export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   door_bookcase: '#3f2a1f',
   door_mansion_ruin: '#55513f',
   door_parlour_ruin: '#3a2a20',
+  door_ward: '#6f7868',
+  door_theatre: '#4f6562',
 };

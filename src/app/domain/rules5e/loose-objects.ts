@@ -170,6 +170,12 @@ const LOOSE: Readonly<Partial<Record<string, LooseMade>>> = {
   longTable: largeOnLegs,
   billiardTable: largeOnLegs,
   toppledShelf: large,
+  ironBed: largeOnLegs,
+  wheelchair: mediumOnLegs,
+  medicineCabinet: medium,
+  receptionDesk: large,
+  morgueDrawers: large,
+  waitingBench: largeOnLegs,
 };
 
 /** What a kind of thing is, where magic may put life into one, or nothing for any other. */

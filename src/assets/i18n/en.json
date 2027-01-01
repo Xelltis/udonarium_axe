@@ -306,7 +306,9 @@
       "door_classroom_ruin": "Classroom door off its rail",
       "door_fusuma_ruin": "Torn fusuma",
       "worn_tatami": "Worn-out tatami",
-      "chipped_checker": "Chipped chequered tiles"
+      "chipped_checker": "Chipped chequered tiles",
+      "door_ward": "Ward sliding door",
+      "door_theatre": "Swing doors with round windows"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -4597,7 +4599,15 @@
           "kitchenRange": "Iron kitchen range",
           "parlourPalm": "Potted palm",
           "piledDesks": "Piled-up desks",
-          "fallenTiles": "Fallen roof tiles and beams"
+          "fallenTiles": "Fallen roof tiles and beams",
+          "ironBed": "Iron hospital bed",
+          "wheelchair": "Wheelchair",
+          "theatreLamp": "Operating lamp and table",
+          "medicineCabinet": "Glass medicine cabinet",
+          "receptionDesk": "Reception counter",
+          "morgueDrawers": "Mortuary drawers",
+          "dripScreen": "Drip stand and screen",
+          "waitingBench": "Waiting-room bench"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -4723,7 +4733,9 @@
           "door_mansion_ruin": "Derelict mansion doors",
           "door_parlour_ruin": "Derelict panelled door",
           "door_classroom_ruin": "Classroom door off its rail",
-          "door_fusuma_ruin": "Torn fusuma"
+          "door_fusuma_ruin": "Torn fusuma",
+          "door_ward": "Ward sliding door",
+          "door_theatre": "Swing doors with round windows"
         },
         "kind": {
           "battlefield": "Battlefield",
@@ -7927,7 +7939,16 @@
         "model_school_ruin_wall": "Derelict classroom wall",
         "model_plaster_ruin_wall": "Crumbling plaster wall",
         "model_prop_piledDesks": "Piled-up desks",
-        "model_prop_fallenTiles": "Fallen roof tiles and beams"
+        "model_prop_fallenTiles": "Fallen roof tiles and beams",
+        "model_hospital_wall": "Derelict hospital wall",
+        "model_prop_ironBed": "Iron hospital bed",
+        "model_prop_wheelchair": "Wheelchair",
+        "model_prop_theatreLamp": "Operating lamp and table",
+        "model_prop_medicineCabinet": "Glass medicine cabinet",
+        "model_prop_receptionDesk": "Reception counter",
+        "model_prop_morgueDrawers": "Mortuary drawers",
+        "model_prop_dripScreen": "Drip stand and screen",
+        "model_prop_waitingBench": "Waiting-room bench"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -8300,7 +8321,14 @@
         "kind_study": "Study",
         "kind_secretRoom": "Hidden room",
         "style_schoolRuin": "Derelict school",
-        "style_mattedHouseRuin": "Derelict matted house"
+        "style_mattedHouseRuin": "Derelict matted house",
+        "style_derelictHospital": "Derelict hospital",
+        "kind_reception": "Reception",
+        "kind_hospitalCorridor": "Long corridor",
+        "kind_ward": "Ward",
+        "kind_theatre": "Operating theatre",
+        "kind_mortuary": "Mortuary",
+        "kind_pharmacy": "Pharmacy"
       },
       "soft": {
         "title": "How to paint",

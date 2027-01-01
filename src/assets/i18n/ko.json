@@ -306,7 +306,9 @@
       "door_classroom_ruin": "빠진 교실 문",
       "door_fusuma_ruin": "찢어진 후스마",
       "worn_tatami": "해진 다다미",
-      "chipped_checker": "깨진 바둑판 타일"
+      "chipped_checker": "깨진 바둑판 타일",
+      "door_ward": "병실 미닫이문",
+      "door_theatre": "둥근 창 여닫이문"
     },
     "reorder": {
       "toTop": "맨 위로",
@@ -4597,7 +4599,15 @@
           "kitchenRange": "철제 조리대",
           "parlourPalm": "야자 화분",
           "piledDesks": "쌓아 올린 책상",
-          "fallenTiles": "떨어진 기와와 들보"
+          "fallenTiles": "떨어진 기와와 들보",
+          "ironBed": "철제 침대",
+          "wheelchair": "휠체어",
+          "theatreLamp": "무영등과 수술대",
+          "medicineCabinet": "유리문 약장",
+          "receptionDesk": "접수 창구",
+          "morgueDrawers": "영안실 서랍",
+          "dripScreen": "링거대와 칸막이",
+          "waitingBench": "대기실 긴 의자"
         },
         "summary": {
           "title": "던전 개요",
@@ -4723,7 +4733,9 @@
           "door_mansion_ruin": "폐허가 된 양관의 문",
           "door_parlour_ruin": "낡은 판자문",
           "door_classroom_ruin": "빠진 교실 문",
-          "door_fusuma_ruin": "찢어진 후스마"
+          "door_fusuma_ruin": "찢어진 후스마",
+          "door_ward": "병실 미닫이문",
+          "door_theatre": "둥근 창 여닫이문"
         },
         "kind": {
           "battlefield": "전장",
@@ -7927,7 +7939,16 @@
         "model_school_ruin_wall": "폐교 교실 벽",
         "model_plaster_ruin_wall": "무너진 회벽",
         "model_prop_piledDesks": "쌓아 올린 책상",
-        "model_prop_fallenTiles": "떨어진 기와와 들보"
+        "model_prop_fallenTiles": "떨어진 기와와 들보",
+        "model_hospital_wall": "폐병원 벽",
+        "model_prop_ironBed": "철제 침대",
+        "model_prop_wheelchair": "휠체어",
+        "model_prop_theatreLamp": "무영등과 수술대",
+        "model_prop_medicineCabinet": "유리문 약장",
+        "model_prop_receptionDesk": "접수 창구",
+        "model_prop_morgueDrawers": "영안실 서랍",
+        "model_prop_dripScreen": "링거대와 칸막이",
+        "model_prop_waitingBench": "대기실 긴 의자"
       },
       "shelf": {
         "search": "소재 찾기",
@@ -8300,7 +8321,14 @@
         "kind_study": "서재",
         "kind_secretRoom": "비밀의 방",
         "style_schoolRuin": "폐교",
-        "style_mattedHouseRuin": "폐가가 된 일본식 집"
+        "style_mattedHouseRuin": "폐가가 된 일본식 집",
+        "style_derelictHospital": "폐병원",
+        "kind_reception": "접수와 대기실",
+        "kind_hospitalCorridor": "긴 복도",
+        "kind_ward": "병실",
+        "kind_theatre": "수술실",
+        "kind_mortuary": "영안실",
+        "kind_pharmacy": "약국"
       },
       "soft": {
         "title": "칠하는 방법",

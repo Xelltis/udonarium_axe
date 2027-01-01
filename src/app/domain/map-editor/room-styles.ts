@@ -68,6 +68,8 @@ export interface RoomStyle {
   readonly outerDoor?: Pick<RoomStyle, 'door' | 'doorStyle' | 'hangsOwnDoors'>;
   /** The door that hangs beside the front of a shop let into its walls, under the end of its arch. */
   readonly frontDoor?: Pick<RoomStyle, 'door' | 'doorStyle' | 'hangsOwnDoors'>;
+  /** The door a room of it is come into by where a piece of furniture stands in it, which that door is made for. */
+  readonly doorsBy?: Readonly<Partial<Record<FurnishingId, Pick<RoomStyle, 'door' | 'doorStyle' | 'hangsOwnDoors'>>>>;
   /** The kinds of its rooms that look out, by windows in the wall across from the one they are come into by. */
   readonly windowed?: readonly string[];
   /** What is let into those walls for a kind of its rooms, where not windows along the one that looks out. */
@@ -438,6 +440,62 @@ const MANSION_PLANS: readonly FurnishingPlan[] = [
   },
 ];
 
+/**
+ * What a hospital nobody has worked in for long is still furnished with: where whoever came was put down and waited, the
+ * corridor its rooms are along, those of the sick, where they were operated on, where medicines were given out, and its
+ * mortuary.
+ */
+const HOSPITAL_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'waitingBench', arrangement: 'rows', roles: [Hall], every: 0, set: 'reception', back: 'receptionDesk' },
+  {
+    piece: 'medicineCabinet',
+    arrangement: 'wall',
+    farFirst: true,
+    roles: [Hall],
+    every: 40,
+    most: 1,
+    set: 'reception',
+  },
+  { piece: 'wheelchair', arrangement: 'corners', roles: [Hall], every: 40, set: ['reception', 'hospitalCorridor'] },
+  { piece: 'waitingBench', arrangement: 'wall', roles: [Hall], every: 14, most: 4, set: 'hospitalCorridor' },
+  { piece: 'ironBed', arrangement: 'wall', roles: [Hall], every: 40, most: 1, set: 'hospitalCorridor' },
+  { piece: 'ironBed', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 8, most: 6, set: 'ward' },
+  { piece: 'dripScreen', arrangement: 'scatter', roles: [Chamber], every: 20, set: 'ward' },
+  { piece: 'medicineCabinet', arrangement: 'wall', roles: [Chamber], every: 60, most: 1, set: 'ward' },
+  { piece: 'wheelchair', arrangement: 'scatter', roles: [Chamber], every: 50, set: 'ward' },
+  { piece: 'theatreLamp', arrangement: 'centre', roles: [Chamber], every: 0, set: 'theatre' },
+  {
+    piece: 'medicineCabinet',
+    arrangement: 'wall',
+    farFirst: true,
+    roles: [Chamber],
+    every: 16,
+    most: 3,
+    set: 'theatre',
+  },
+  { piece: 'dripScreen', arrangement: 'scatter', roles: [Chamber], every: 26, set: 'theatre' },
+  {
+    piece: 'medicineCabinet',
+    arrangement: 'wall',
+    farFirst: true,
+    roles: [Chamber],
+    every: 7,
+    most: 5,
+    set: 'pharmacy',
+  },
+  { piece: 'receptionDesk', arrangement: 'wall', roles: [Chamber], every: 40, most: 1, set: 'pharmacy' },
+  {
+    piece: 'morgueDrawers',
+    arrangement: 'wall',
+    farFirst: true,
+    roles: [DeadEnd],
+    every: 10,
+    most: 4,
+    set: 'mortuary',
+  },
+  { piece: 'ironBed', arrangement: 'scatter', roles: [DeadEnd], every: 24, set: 'mortuary' },
+];
+
 /** What lies about in a house left to itself: what came down of its ceilings, where its floors gave way, and what the wind brought in. */
 const RUIN_DEBRIS: readonly FurnishingPlan[] = [
   { piece: 'fallenCeiling', arrangement: 'scatter', roles: [Hall, Chamber, DeadEnd], every: 18 },
@@ -553,6 +611,27 @@ const SCHOOL: Omit<Dwelling, 'id'> = {
   roomSets: { hall: ['classroom', 'science'], chamber: ['music', 'doorway'], deadEnd: ['gymStore'] },
 };
 
+/** The rooms of a hospital daylight comes into, as it does on every side of them that is out of doors. */
+const HOSPITAL_WINDOWS = ['reception', 'hospitalCorridor', 'ward', 'pharmacy'] as const;
+
+/** A hospital nobody has worked in for long: it is built as it stands now, and was never anything else here. */
+const HOSPITAL: Dwelling = {
+  ...{ ...LEFT_TO_RUIN, id: 'derelictHospital', wall: 'hospital_wall', face: 'wall_concrete' },
+  ...{ floor: 'chipped_checker', partFloors: { [DeadEnd]: 'concrete_floor' }, plans: HOSPITAL_PLANS },
+  // Its floors are of stone over concrete, which no hole is worn through.
+  debris: RUIN_DEBRIS.filter(({ piece }) => piece !== 'floorHole' && piece !== 'toppledShelf'),
+  windowed: HOSPITAL_WINDOWS,
+  openings: Object.fromEntries(HOSPITAL_WINDOWS.map((kind) => [kind, { look: 'window', isAllRound: true } as const])),
+  ...{ door: 'door_ward', doorStyle: 'slide' },
+  doorsBy: { theatreLamp: { door: 'door_theatre', doorStyle: 'swing', hangsOwnDoors: true } },
+  outerDoor: { door: 'door_steel', doorStyle: 'swing', hangsOwnDoors: true },
+  roomSets: {
+    hall: ['reception', 'hospitalCorridor'],
+    chamber: ['ward', 'theatre', 'pharmacy'],
+    deadEnd: ['mortuary'],
+  },
+};
+
 /** What each room of a house built in the western way has over the middle of it, and on its walls. */
 const LIT_FROM_OVER = ['entranceHall', 'drawingRoom', 'diningRoom', 'billiardRoom'] as const;
 const WITH_WINDOWS = ['drawingRoom', 'diningRoom', 'billiardRoom', 'study', 'bedroom', 'kitchen'] as const;
@@ -603,10 +682,13 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
   dwelling({ ...SCHOOL, id: 'school' }),
   dwelling({
     ...{ ...SCHOOL, ...LEFT_TO_RUIN, id: 'schoolRuin', ruinOf: 'school' },
+    // What was in the jars of its laboratory has long dried up.
+    plans: SCHOOL_PLANS.map((plan) => (plan.piece === 'potionShelf' ? { ...plan, piece: 'medicineCabinet' } : plan)),
     ...{ wall: 'school_ruin_wall', floor: 'rotten_planks', door: 'door_classroom_ruin' },
     partFloors: { [DeadEnd]: 'concrete_floor' },
     debris: [{ piece: 'piledDesks', arrangement: 'wall', roles: [Hall, Chamber], every: 60, most: 1 }, ...RUIN_DEBRIS],
   }),
+  dwelling(HOSPITAL),
   dwelling({
     ...{ id: 'sailingShip', wall: 'ship_wall', face: 'wall_timber', floor: 'ship_planks', height: 1.5 },
     windowed: ['captain', 'gunDeck'],

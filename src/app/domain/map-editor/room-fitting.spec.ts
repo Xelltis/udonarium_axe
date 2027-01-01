@@ -12,8 +12,8 @@ import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { roomBuilder } from '@axe/testing/room-builder';
 
 describe('the styles rooms are built in', () => {
-  it('has every place built of a kit, seven houses, a school, a ship, two kinds of shop and a tower, each with rooms of several kinds, named each once', () => {
-    expect(ROOM_STYLES).toHaveLength(36);
+  it('has every place built of a kit, seven houses, a school, a hospital, a ship, two kinds of shop and a tower, each with rooms of several kinds, named each once', () => {
+    expect(ROOM_STYLES).toHaveLength(37);
     expect(new Set(ROOM_STYLES.map(({ id }) => id)).size).toBe(ROOM_STYLES.length);
     for (const { id, kinds } of ROOM_STYLES) {
       expect([id, kinds.length >= 3]).toEqual([id, true]);
@@ -44,7 +44,10 @@ describe.each(CASES)('fitting out a room of $id on a grid of kind $gridType', ({
       // The windows let into a room that looks out are of its walls, and no furniture of it.
       const added = things!.filter((thing) => !bare.includes(thing) && !builtKindOf(thing));
       expect(added.every(({ fitting }) => fitting)).toBe(true);
-      expect([kind.id, added.some(({ look }) => look.light.enabled)]).toEqual([kind.id, !style.ruinOf]);
+      expect([kind.id, added.some(({ look }) => look.light.enabled)]).toEqual([
+        kind.id,
+        style.lighting?.wall.length !== 0,
+      ]);
       const ids = new Set(added.map(({ id }) => id));
       expect(ids.size).toBe(added.length);
       const street = streetSideOf(style, kind.id);
@@ -250,6 +253,42 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       const door = things.find((thing) => builtKindOf(thing) === 'door')!;
       expect([porch.x, porch.turn]).toEqual([expect.closeTo(door.x, 2), 0]);
       expect(porch.y - porch.depth / 2).toBeGreaterThan(sides.s);
+    });
+  }
+);
+
+describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
+  'the doors of a hospital on a grid of kind %s',
+  (gridType) => {
+    const builder = roomBuilder(gridType);
+    const { grid } = builder;
+    const style = roomStyleOf('derelictHospital');
+    const at = (col: number, row: number) => cellIndexOf(grid, col, row);
+    const roomOn = (things: readonly SceneThing[], cell: number) => roomAt(builtOn(things, grid), grid, cell)!;
+    const fit = (things: readonly SceneThing[], cell: number, kindId: string) => {
+      const kind = style.kinds.find(({ id }) => id === kindId)!;
+      return roomFitted(things, roomOn(things, cell), style, kind, style.height, 1, builder)!;
+    };
+    const doorOn = (things: readonly SceneThing[], cell: number) => builtOn(things, grid).get(cell)!.thing.look.model;
+    // A corridor, and a room past the wall along its north.
+    const corridor = roomBuilt([], { col: 2, row: 10, width: 16, height: 5 }, style, 2, builder);
+    const both = roomBuilt(corridor, { col: 2, row: 2, width: 12, height: 9 }, style, 2, builder);
+    const door = at(8, 10);
+
+    it('are those of an operating theatre where a room is one, hung before it was fitted out or after', () => {
+      const hung = openedAt(both, door, 'door', [], builder);
+      expect(doorOn(hung, door)).toBe('door_ward');
+      const theatre = fit(hung, at(8, 6), 'theatre');
+      expect(doorOn(theatre, door)).toBe('door_theatre');
+      const after = openedAt(fit(both, at(8, 6), 'theatre'), door, 'door', [], builder);
+      expect(doorOn(after, door)).toBe('door_theatre');
+    });
+
+    it('stay so as the corridor is fitted out, and are those of a ward again once the room is one', () => {
+      const theatre = fit(openedAt(both, door, 'door', [], builder), at(8, 6), 'theatre');
+      const along = fit(theatre, at(8, 12), 'hospitalCorridor');
+      expect(doorOn(along, door)).toBe('door_theatre');
+      expect(doorOn(fit(along, at(8, 6), 'ward'), door)).toBe('door_ward');
     });
   }
 );

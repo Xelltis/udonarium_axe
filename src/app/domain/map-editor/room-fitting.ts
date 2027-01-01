@@ -1,6 +1,6 @@
 import { BUNDLED_LIGHT_MODELS, type BundledLightModel } from '@axe/core/storage/bundled-models';
 import { seededRandom } from '@axe/core/util/seeded-random';
-import { type Builder, thingsInRoom, wallOfStyle } from '@axe/domain/map-editor/room-making';
+import { type Builder, doorsAsWallsHave, thingsInRoom, wallOfStyle } from '@axe/domain/map-editor/room-making';
 import { cellsOn, standingAtWindows } from '@axe/domain/map-editor/room-sills';
 import type { RoomKind, RoomStyle } from '@axe/domain/map-editor/room-styles';
 import { isApart, standOf, windowsLetIn } from '@axe/domain/map-editor/room-windows';
@@ -509,7 +509,8 @@ export function roomFitted(
   const street = streetSideOf(style, kind.id);
   const outside = street ? streetLaid(rest, room, street, height, random, fitter) : [];
   const fitted = [...sills, ...furniture, ...over, ...pictures, ...lamps, ...outside];
-  return [...rest, ...(style.aged ? fitted.map((thing) => wornAs(thing, true)) : fitted)];
+  const all = [...rest, ...(style.aged ? fitted.map((thing) => wornAs(thing, true)) : fitted)];
+  return style.doorsBy ? doorsAsWallsHave(all, room.border, fitter) : all;
 }
 
 /** The things of a map with what a room was fitted out with taken out of it, and what was put there by hand left. */

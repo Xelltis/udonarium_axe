@@ -306,7 +306,9 @@
       "door_classroom_ruin": "外れた教室の戸",
       "door_fusuma_ruin": "破れた襖",
       "worn_tatami": "擦り切れた畳",
-      "chipped_checker": "欠けた市松のタイル"
+      "chipped_checker": "欠けた市松のタイル",
+      "door_ward": "病室の引き戸",
+      "door_theatre": "丸窓の押し戸"
     },
     "reorder": {
       "toTop": "いちばん上へ",
@@ -4597,7 +4599,15 @@
           "kitchenRange": "鉄の調理台",
           "parlourPalm": "鉢植えの椰子",
           "piledDesks": "積まれた机",
-          "fallenTiles": "落ちた瓦と梁"
+          "fallenTiles": "落ちた瓦と梁",
+          "ironBed": "鉄の寝台",
+          "wheelchair": "車椅子",
+          "theatreLamp": "無影灯と手術台",
+          "medicineCabinet": "ガラス戸の薬棚",
+          "receptionDesk": "受付の窓口",
+          "morgueDrawers": "霊安室の引き出し",
+          "dripScreen": "点滴台と衝立",
+          "waitingBench": "待合の長椅子"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -4723,7 +4733,9 @@
           "door_mansion_ruin": "荒れた洋館の両開きの戸",
           "door_parlour_ruin": "荒れた框の戸",
           "door_classroom_ruin": "外れた教室の戸",
-          "door_fusuma_ruin": "破れた襖"
+          "door_fusuma_ruin": "破れた襖",
+          "door_ward": "病室の引き戸",
+          "door_theatre": "丸窓の押し戸"
         },
         "kind": {
           "battlefield": "戦場",
@@ -7927,7 +7939,16 @@
         "model_school_ruin_wall": "荒れた教室の壁",
         "model_plaster_ruin_wall": "荒れた漆喰の壁",
         "model_prop_piledDesks": "積まれた机",
-        "model_prop_fallenTiles": "落ちた瓦と梁"
+        "model_prop_fallenTiles": "落ちた瓦と梁",
+        "model_hospital_wall": "廃病院の壁",
+        "model_prop_ironBed": "鉄の寝台",
+        "model_prop_wheelchair": "車椅子",
+        "model_prop_theatreLamp": "無影灯と手術台",
+        "model_prop_medicineCabinet": "ガラス戸の薬棚",
+        "model_prop_receptionDesk": "受付の窓口",
+        "model_prop_morgueDrawers": "霊安室の引き出し",
+        "model_prop_dripScreen": "点滴台と衝立",
+        "model_prop_waitingBench": "待合の長椅子"
       },
       "shelf": {
         "search": "素材を探す",
@@ -8300,7 +8321,14 @@
         "kind_study": "書斎",
         "kind_secretRoom": "隠し部屋",
         "style_schoolRuin": "廃校",
-        "style_mattedHouseRuin": "荒れた和風の家"
+        "style_mattedHouseRuin": "荒れた和風の家",
+        "style_derelictHospital": "廃病院",
+        "kind_reception": "受付と待合",
+        "kind_hospitalCorridor": "長い廊下",
+        "kind_ward": "病室",
+        "kind_theatre": "手術室",
+        "kind_mortuary": "霊安室",
+        "kind_pharmacy": "薬局"
       },
       "soft": {
         "title": "塗り方",

@@ -306,7 +306,9 @@
       "door_classroom_ruin": "脫軌的教室門",
       "door_fusuma_ruin": "破損的隔扇",
       "worn_tatami": "磨破的榻榻米",
-      "chipped_checker": "殘缺的棋盤地磚"
+      "chipped_checker": "殘缺的棋盤地磚",
+      "door_ward": "病房推拉門",
+      "door_theatre": "圓窗彈簧門"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -4597,7 +4599,15 @@
           "kitchenRange": "鑄鐵爐灶",
           "parlourPalm": "盆栽棕櫚",
           "piledDesks": "堆疊的課桌",
-          "fallenTiles": "塌落的瓦與梁"
+          "fallenTiles": "塌落的瓦與梁",
+          "ironBed": "鐵病床",
+          "wheelchair": "輪椅",
+          "theatreLamp": "無影燈與手術檯",
+          "medicineCabinet": "玻璃藥櫃",
+          "receptionDesk": "掛號窗口",
+          "morgueDrawers": "停屍櫃",
+          "dripScreen": "點滴架與屏風",
+          "waitingBench": "候診長椅"
         },
         "summary": {
           "title": "地下城概要",
@@ -4723,7 +4733,9 @@
           "door_mansion_ruin": "荒廢洋館雙開門",
           "door_parlour_ruin": "破舊的鑲板門",
           "door_classroom_ruin": "脫軌的教室門",
-          "door_fusuma_ruin": "破損的隔扇"
+          "door_fusuma_ruin": "破損的隔扇",
+          "door_ward": "病房推拉門",
+          "door_theatre": "圓窗彈簧門"
         },
         "kind": {
           "battlefield": "戰場",
@@ -7927,7 +7939,16 @@
         "model_school_ruin_wall": "廢校教室牆",
         "model_plaster_ruin_wall": "剝落的灰泥牆",
         "model_prop_piledDesks": "堆疊的課桌",
-        "model_prop_fallenTiles": "塌落的瓦與梁"
+        "model_prop_fallenTiles": "塌落的瓦與梁",
+        "model_hospital_wall": "廢棄醫院牆",
+        "model_prop_ironBed": "鐵病床",
+        "model_prop_wheelchair": "輪椅",
+        "model_prop_theatreLamp": "無影燈與手術檯",
+        "model_prop_medicineCabinet": "玻璃藥櫃",
+        "model_prop_receptionDesk": "掛號窗口",
+        "model_prop_morgueDrawers": "停屍櫃",
+        "model_prop_dripScreen": "點滴架與屏風",
+        "model_prop_waitingBench": "候診長椅"
       },
       "shelf": {
         "search": "搜尋素材",
@@ -8300,7 +8321,14 @@
         "kind_study": "書房",
         "kind_secretRoom": "密室",
         "style_schoolRuin": "廢校",
-        "style_mattedHouseRuin": "荒廢的和式房屋"
+        "style_mattedHouseRuin": "荒廢的和式房屋",
+        "style_derelictHospital": "廢棄醫院",
+        "kind_reception": "掛號候診處",
+        "kind_hospitalCorridor": "長走廊",
+        "kind_ward": "病房",
+        "kind_theatre": "手術室",
+        "kind_mortuary": "太平間",
+        "kind_pharmacy": "藥房"
       },
       "soft": {
         "title": "塗繪方式",
