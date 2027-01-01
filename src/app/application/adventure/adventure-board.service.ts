@@ -154,7 +154,10 @@ export class AdventureBoardService {
       land,
       isKnown: (cell) => this.isExploredAt(table, cell),
     });
-    battle.remains = [...remainsOf(run, pieces, grid, shelf), ...bonesOfTable(grid, terrains)];
+    battle.remains = [
+      ...remainsOf(run, pieces, grid, shelf),
+      ...bonesOfTable(grid, terrains).map((one) => ({ ...one })),
+    ];
     battle.carcasses = carcassesOf(run, pieces, shelf);
     battle.objects = objectsOfTable(run, grid, terrains);
     battle.isNight = isNightAt(readRunTime(run.storyTime).now);

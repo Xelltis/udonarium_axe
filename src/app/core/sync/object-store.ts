@@ -35,6 +35,7 @@ export class ObjectStore {
   private garbageSweepCooldown: ReturnType<typeof setTimeout> | null = null;
 
   private readonly localChanges: Map<string, number> = new Map();
+  private readonly changes: Map<ObjectAliasName, number> = new Map();
 
   private addingOwn = false;
 
@@ -90,6 +91,7 @@ export class ObjectStore {
       object.onStoreAdded();
     } finally {
       this.addingOwn = outer;
+      this.noteChange(object.aliasName);
     }
     if (shouldBroadcast && this.get(object.identifier) === object) {
       this.update(object.toContext());
@@ -111,6 +113,7 @@ export class ObjectStore {
     const objectsMap = this.aliasNameMap.get(object.aliasName);
     if (objectsMap) objectsMap.delete(object.identifier);
     object.onStoreRemoved();
+    this.noteChange(object.aliasName);
     objectRemoved$.emit({ identifier: object.identifier, aliasName: object.aliasName });
     return object;
   }
@@ -201,6 +204,20 @@ export class ObjectStore {
     this.localChanges.set(context.identifier, (this.localChanges.get(context.identifier) ?? 0) + 1);
 
     networkSendLatest('UPDATE_GAME_OBJECT', context, context.identifier);
+  }
+
+  /**
+   * How many times objects of an alias have been changed so far, here or from elsewhere, put in or taken out. It is
+   * counted the moment a change is made, in the middle of a batch as well, and not as it is told of a moment later: what
+   * was worked out from such objects holds for as long as this is what it was.
+   */
+  changesOf(aliasName: string): number {
+    return this.changes.get(aliasName) ?? 0;
+  }
+
+  /** Counts a change to an object of an alias, for {@link changesOf}; an object says so itself as it is changed. */
+  noteChange(aliasName: string): void {
+    this.changes.set(aliasName, (this.changes.get(aliasName) ?? 0) + 1);
   }
 
   /** How many times you changed it. A load or a sync does not count. */

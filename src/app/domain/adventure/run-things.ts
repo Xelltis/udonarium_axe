@@ -1,3 +1,4 @@
+import { keptOfBlocks } from '@axe/domain/adventure/kept-blocks';
 import { listOf, parsed, recordOf, whole } from '@axe/domain/adventure/run-text';
 import { type BattleGround, hasLine } from '@axe/domain/rules5e/battle-ground';
 import type { DungeonLayout, FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
@@ -88,6 +89,14 @@ export function thingsOfLayout({
   return [...(hasStairs ? [stairs] : []), ...touched];
 }
 
+/** Where the middle of each of some blocks is, by how many pixels a cell is. */
+const middlesOf = keptOfBlocks((cellPx: number, blocks) =>
+  blocks.map((block) => {
+    const { x, y } = block.location;
+    return { block, x: x + (block.width * cellPx) / 2, y: y + (block.depth * cellPx) / 2 };
+  })
+);
+
 /**
  * What tells the block each thing stands as among those of a floor, the one nearest the floor about its middle, or null
  * where it is gone. Where the blocks stand is read once for all the things asked about.
@@ -96,10 +105,7 @@ export function blocksByThing(
   blocks: readonly Terrain[],
   cellPx: number
 ): (thing: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>) => Terrain | null {
-  const stood = blocks.map((block) => {
-    const { x, y } = block.location;
-    return { block, x: x + (block.width * cellPx) / 2, y: y + (block.depth * cellPx) / 2 };
-  });
+  const stood = middlesOf(cellPx, blocks);
   return ({ x, y, w, h }) => {
     const [midX, midY] = [(x + w / 2) * cellPx, (y + h / 2) * cellPx];
     const there = stood.filter((one) => Math.abs(one.x - midX) < cellPx / 4 && Math.abs(one.y - midY) < cellPx / 4);

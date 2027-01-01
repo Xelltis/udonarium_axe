@@ -1,4 +1,5 @@
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { keptOfBlocks } from '@axe/domain/adventure/kept-blocks';
 import { type BoardRules, cellOf, creatureOfPiece } from '@axe/domain/adventure/run-board';
 import {
   type FighterKept,
@@ -18,7 +19,6 @@ import { bestiaryOf } from '@axe/domain/rules5e/summon-blocks';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import type { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { isOffTheFloor } from '@axe/domain/tabletop/table-surface';
-import type { Terrain } from '@axe/domain/tabletop/terrain';
 
 /** Whether what was kept of one brought down has it lie where it fell, whole enough for the dead to be made of it. */
 function hasBody({ dead, dust, gone, risen, effects = [] }: FighterKept): boolean {
@@ -96,13 +96,13 @@ export function keepCarcasses(run: DungeonRun, carcasses: readonly Carcass[] = [
 }
 
 /** The heaps of bones and the skeletons that lie on a table, each as the bones of one of the folk. */
-export function bonesOfTable(grid: CellGrid, terrains: readonly Terrain[]): Remains[] {
-  return terrains.flatMap((terrain): Remains[] => {
+export const bonesOfTable = keptOfBlocks((grid, terrains): readonly Remains[] =>
+  terrains.flatMap((terrain): Remains[] => {
     if (isOffTheFloor(terrain) || !/^prop_(boneHeap|skeleton)$/.test(modelNameOf(terrain))) return [];
     const space = spaceOfTerrain(grid, terrain);
     return space ? [{ id: terrain.identifier, ...space, of: 'bones' }] : [];
-  });
-}
+  })
+);
 
 /** Writes down how long it is yet till those of the dead who were put away rise by themselves (see `Remains.waking`). */
 export function keepWakings(run: DungeonRun, remains: readonly Remains[] = []): void {
