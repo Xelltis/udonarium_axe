@@ -9,12 +9,15 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { BackdropFrameService } from '@axe/application/ui/backdrop-frame.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { HandDrawnTurn } from '@axe/application/ui/hand-drawn-turn';
+import { MotionService } from '@axe/application/ui/motion.service';
 import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { clamp } from '@axe/core/util/clamp';
 import { isElementNode, isHtmlElement, isMouseEvent } from '@axe/core/util/dom-node';
 import { CAMERA_GLIDE_MS, easeOut, standToSee } from '@axe/domain/tabletop/camera/camera-glide';
 import { floorPointUnder, slideBringing } from '@axe/domain/tabletop/camera/camera-grip';
+import { HandMove } from '@axe/domain/tabletop/camera/hand-following';
 import {
   facingAboutMiddle,
   ISOMETRIC_TILT_DEG,
@@ -37,7 +40,11 @@ import {
   MarqueePoint,
   TableMarqueeGesture,
 } from '@axe/features/tabletop/game-table/table-marquee-gesture';
-import { TableMouseGesture, TableMouseGestureEvent } from '@axe/features/tabletop/game-table/table-mouse-gesture';
+import {
+  DRAG_PX_PER_DEGREE,
+  TableMouseGesture,
+  TableMouseGestureEvent,
+} from '@axe/features/tabletop/game-table/table-mouse-gesture';
 import { TableTouchGesture, TableTouchGestureEvent } from '@axe/features/tabletop/game-table/table-touch-gesture';
 
 /**
@@ -134,6 +141,7 @@ export class GameTableGestureService {
   private readonly thirdPerson = inject(ThirdPersonService);
   private readonly switchPresses = inject(SwitchPressService);
   private readonly switchNotices = inject(SwitchNoticeService);
+  private readonly motion = inject(MotionService);
 
   /**
    * Whether a left press began on the bare table, for pressing the painted ground under it once the
@@ -171,6 +179,11 @@ export class GameTableGestureService {
   private frame: number | null = null;
   private turned = false;
   private glideFrame: number | null = null;
+  /** What turns and tips the view after a hand that drags it round. */
+  private readonly turning = new HandDrawnTurn(
+    (by) => this.turnOn(by),
+    () => this.motion.enabled()
+  );
   /** Whether the view has been stood the isometric way, and has not been asked for another since. */
   private isometric = false;
 
@@ -244,6 +257,7 @@ export class GameTableGestureService {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     this.frame = null;
     this.stopGlide();
+    this.turning.stop();
     this.mouseGesture?.destroy();
     this.mouseGesture = null;
     this.touchGesture?.destroy();
@@ -306,6 +320,25 @@ export class GameTableGestureService {
     });
   }
 
+  /**
+   * Has the view turn and tip after a hand that drags it round, in degrees. Nothing is turned here, as a hand is heard
+   * many times in a frame (`HandDrawnTurn`).
+   */
+  private turnAfterHand(rotateX: number, rotateZ: number): void {
+    this.isTableTransformed = true;
+    this.turning.heard({ across: rotateZ * DRAG_PX_PER_DEGREE, down: rotateX * DRAG_PX_PER_DEGREE });
+  }
+
+  /** Turns and tips the view on after the hand, and shows it within the same frame. */
+  private turnOn({ across, down }: HandMove): void {
+    if (this.suspended || this.viewLocked) return this.turning.stop();
+    const [rotateX, rotateZ] = [down / DRAG_PX_PER_DEGREE, across / DRAG_PX_PER_DEGREE];
+    if (!this.orbitFollowed(0, 0, 0, rotateX, rotateZ)) this.setTransform(0, 0, 0, rotateX, 0, rotateZ);
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.showTransform();
+  }
+
   /** Writes the view out and tells the table which way it faces, both in the one frame. */
   private showTransform(): void {
     const view = this.currentView();
@@ -360,6 +393,7 @@ export class GameTableGestureService {
    */
   glideBy(tX: number, tY: number, tZ: number): void {
     this.stopGlide();
+    this.turning.stop();
     if (typeof requestAnimationFrame !== 'function') {
       this.setTransform(tX, tY, tZ, 0, 0, 0);
       return;
@@ -394,6 +428,7 @@ export class GameTableGestureService {
     if (this.isometric) return;
     this.isometric = true;
     this.tiltLocked = false;
+    this.turning.stop();
     this.face({ rotateX: ISOMETRIC_TILT_DEG, rotateZ: isometricTurnOf(this.viewRotateZ), orthographic: true });
     this.refreshView();
   }
@@ -405,6 +440,7 @@ export class GameTableGestureService {
   leaveIsometric(flat: boolean): void {
     if (!this.isometric) return;
     this.isometric = false;
+    this.turning.stop();
     if (flat) this.face({ rotateX: 0, rotateZ: 0 });
   }
 
@@ -415,6 +451,7 @@ export class GameTableGestureService {
 
   /** Stands a view that lay flat up again, leaning and facing as given, about what is at the middle of it. */
   standUp(facing: TableFacing): void {
+    this.turning.stop();
     this.face(facing);
     this.refreshView();
   }
@@ -437,6 +474,7 @@ export class GameTableGestureService {
 
   /** Puts the camera at a place outright, facing the way it faces. */
   moveTo(place: Pick<TableCameraView, 'positionX' | 'positionY' | 'positionZ'>): void {
+    this.turning.stop();
     this.setTransform(
       place.positionX - this.viewPositionX,
       place.positionY - this.viewPositionY,
@@ -635,6 +673,9 @@ export class GameTableGestureService {
 
     if ((srcEvent as Event).cancelable) (srcEvent as Event).preventDefault();
     if (this.thirdPerson.following() && event === TableMouseGestureEvent.KEYBOARD) return;
+    if (event === TableMouseGestureEvent.ROTATE) return this.turnAfterHand(rotateX, rotateZ);
+    if (this.thirdPerson.following() && event === TableMouseGestureEvent.DRAG)
+      return this.turnAfterHand(-transformY * ORBIT_DEG_PER_PX, transformX * ORBIT_DEG_PER_PX);
     if (this.orbitFollowed(transformX, transformY, transformZ / 50, rotateX, rotateZ)) return;
 
     const slid = event === TableMouseGestureEvent.DRAG ? this.slideHolding(transformX, transformY, srcEvent) : null;

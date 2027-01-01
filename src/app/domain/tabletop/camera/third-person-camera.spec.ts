@@ -76,7 +76,7 @@ describe('the camera that follows a piece', () => {
 
   it('turns round and tips, held short of looking straight down, and comes no nearer or further than it may', () => {
     expect(orbitTurned(DEFAULT_THIRD_PERSON_ORBIT, -30, 100)).toMatchObject({
-      turnDeg: 330,
+      turnDeg: -30,
       downDeg: MAX_THIRD_PERSON_DOWN_DEG,
     });
     expect(orbitPushed(DEFAULT_THIRD_PERSON_ORBIT, -10).boomCells).toBe(MIN_THIRD_PERSON_BOOM_CELLS);

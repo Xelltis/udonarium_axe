@@ -1585,6 +1585,29 @@ describe('VisionService', () => {
       expect(service.isTerrainHiddenByFog(terrainAt(650, 650, 2, true))).toBe(false);
     });
 
+    it('works out whether the fog lies over a block once for as long as neither changes, and anew as either does', () => {
+      tableRememberingCell('normal', NPC_CELL);
+      makeMyCursor('p1', PeerRole.Player);
+      const block = terrainAt(600, 600, 2, true);
+      const worked = vi.spyOn(service, 'terrainFogCover');
+
+      expect([1, 2, 3].map(() => service.isTerrainHiddenByFog(block))).toEqual([true, true, true]);
+      expect(worked).toHaveBeenCalledTimes(1);
+
+      block.location.x = 150;
+      block.location.y = 150;
+      block.update();
+      TestBed.tick();
+      expect([service.isTerrainHiddenByFog(block), worked.mock.calls.length]).toEqual([false, 2]);
+
+      makeMyCursor('gm', PeerRole.GameMaster);
+      block.location.x = 600;
+      block.location.y = 600;
+      block.update();
+      TestBed.tick();
+      expect(service.isTerrainHiddenByFog(block)).toBe(false);
+    });
+
     it('hides from a player a box laid on the floor the fog lies over whole, as turned, and not one the party has reached part of', () => {
       tableRememberingCell('normal', NPC_CELL);
       makeMyCursor('p1', PeerRole.Player);

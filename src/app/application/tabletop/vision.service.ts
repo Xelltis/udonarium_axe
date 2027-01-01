@@ -757,9 +757,36 @@ export class VisionService {
    * for a block put on a wall or a board.
    */
   isTerrainHiddenByFog(terrain: Terrain): boolean {
+    const scope = this.fogScope();
+    const version = this.objectChange.versionOf(terrain.identifier)();
+    const { x, y } = terrain.location;
+    const told = this.fogTold.get(terrain);
+    // Where it stands is compared as well: one a hand carries is moved before the change to it is told of.
+    if (told?.scope === scope && told.version === version && told.x === x && told.y === y) return told.isHidden;
     const cover = this.terrainFogCover(terrain);
-    return cover !== null && !cover.cleared.some((cell) => cell);
+    const isHidden = cover !== null && !cover.cleared.some((cell) => cell);
+    this.fogTold.set(terrain, { scope, version, x, y, isHidden });
+    return isHidden;
   }
+
+  /**
+   * What was told of each block by {@link isTerrainHiddenByFog}, and when: it is asked of every block of the table with
+   * every frame the view moves in, by what is laid over the canvas, and hangs on nothing of the view.
+   */
+  private readonly fogTold = new WeakMap<
+    Terrain,
+    {
+      readonly scope: object;
+      readonly version: number;
+      readonly x: number;
+      readonly y: number;
+      readonly isHidden: boolean;
+    }
+  >();
+  /** All that answer hangs on but the block itself, as one object that is new whenever any of it is. */
+  private readonly fogScope = computed<object>(() => ({
+    of: [this.active(), this.scene(), this.visionCells(), this.viewer(), this.exploredByStorey(), this.coverScope()],
+  }));
 
   /**
    * Whether the fog lies over the whole of a box laid on the floor and turned about its middle, as a

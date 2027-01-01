@@ -88,7 +88,7 @@ export class ThirdPersonService {
 
   readonly following = computed(() => this.piece() !== null);
 
-  /** Where the camera looks now and which way: over the middle of the piece, the way it faces, turned as far as the camera is turned round it. */
+  /** Where the camera looks now and which way, before it is turned round: over the middle of the piece, the way it faces. */
   private readonly aim = computed<Aim | null>(
     () => {
       const piece = this.piece();
@@ -99,7 +99,7 @@ export class ThirdPersonService {
       const foot = piece.posZ + piece.altitude * g + Math.max(0, this.ground.heightPxAt(middle.x, middle.y));
       return {
         point: { x: middle.x, y: middle.y, z: foot + AIM_HEIGHT_CELLS * g },
-        yawDeg: piece.rotate + this.orbitNow().turnDeg,
+        yawDeg: piece.rotate,
       };
     },
     { equal: sameAim }
@@ -113,27 +113,36 @@ export class ThirdPersonService {
     return !roof || !grid ? NO_CEILINGS : firstPersonCeilings(roof, grid, -Infinity);
   });
 
+  /**
+   * Where the camera looks as it is shown, turned round the piece as far as it is turned. The piece is glided after as it
+   * walks and turns; how far the camera is turned round it is not, for it to go as the hand that turns it does.
+   */
+  private readonly looked = computed<Aim | null>(() => {
+    const shown = this.shown();
+    return shown && { point: shown.point, yawDeg: shown.yawDeg + this.orbitNow().turnDeg };
+  });
+
   /** How far back the camera stands now, in table pixels, or null while no piece is followed. */
   private readonly boom = computed<number | null>(() => {
-    const shown = this.shown();
+    const looked = this.looked();
     const table = this.firstPerson.table();
-    if (!shown || !table || table.gridSize <= 0) return null;
-    return this.boomFor(shown, this.orbitNow(), table.gridSize);
+    if (!looked || !table || table.gridSize <= 0) return null;
+    return this.boomFor(looked, this.orbitNow(), table.gridSize);
   });
 
   /** The table's camera, standing back from the piece, or null while no piece is followed. */
   readonly view = computed<TableCameraView | null>(
     () => {
-      const shown = this.shown();
+      const looked = this.looked();
       const boom = this.boom();
       this.camera.layoutVersion();
       const layout = this.camera.layout;
-      if (!shown || boom === null || !layout) return null;
+      if (!looked || boom === null || !layout) return null;
       const orbit = this.orbitNow();
-      const eye = eyeBackFrom(shown.point, shown.yawDeg, orbit.downDeg, boom);
+      const eye = eyeBackFrom(looked.point, looked.yawDeg, orbit.downDeg, boom);
       return thirdPersonCameraView(
         eye,
-        shown.yawDeg,
+        looked.yawDeg,
         orbit.downDeg,
         layout,
         perspectiveForFov(layout.height, THIRD_PERSON_FOV_DEG)
