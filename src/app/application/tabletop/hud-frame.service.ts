@@ -113,7 +113,15 @@ interface Placed {
   /** What its style against the piece was last worked out from, while it is put against the piece's boxes. */
   styledFrom: StyledFrom | null;
   /** How large the page last laid it out, read while its piece may lie far off the view. */
-  laidSize: { width: number; height: number } | null;
+  laidSize: LaidSize | null;
+  /** How large the page lays it out now, for one laid on a face at its own size; read anew only once that changes. */
+  ownSize: LaidSize | null;
+}
+
+/** How large the page lays an element out, in pixels, before it is drawn anywhere else or at another size. */
+interface LaidSize {
+  readonly width: number;
+  readonly height: number;
 }
 
 /** Where on the page the points an element is put on or laid on are drawn; null for one not drawn. */
@@ -196,12 +204,18 @@ export class HudFrameService {
   /** The pieces left out of the page that something within has changed in since they were read. */
   private readonly changedFar = new Set<string>();
   private watching: MutationObserver | null = null;
+  /** Watches how large the elements laid on a face at their own size are; null in a browser that cannot. */
+  private readonly ownSizes =
+    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => this.noteOwnSizes(entries));
   private following: EffectRef | null = null;
   private frame: number | null = null;
   private kept: KeptBoxes | null = null;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.stopFollowing());
+    inject(DestroyRef).onDestroy(() => {
+      this.stopFollowing();
+      this.ownSizes?.disconnect();
+    });
   }
 
   /**
@@ -210,13 +224,16 @@ export class HudFrameService {
    */
   place(element: HTMLElement, anchor: HudAnchor): () => void {
     if (!element.style.transform) element.style.visibility = 'hidden';
-    const placed: Placed = { anchor, written: null, styledFrom: null, laidSize: null };
+    const placed: Placed = { anchor, written: null, styledFrom: null, laidSize: null, ownSize: null };
     this.placed.set(element, placed);
+    if (anchor.place === 'face') this.ownSizes?.observe(element, { box: 'border-box' });
+    else this.ownSizes?.unobserve(element);
     this.follow();
     this.writeSoon();
     return () => {
       if (this.placed.get(element) !== placed) return;
       this.placed.delete(element);
+      this.ownSizes?.unobserve(element);
       if (this.farRoots.delete(element)) element.style.contentVisibility = '';
       if (this.placed.size === 0) this.stopFollowing();
     };
@@ -288,6 +305,27 @@ export class HudFrameService {
     this.changedFar.clear();
   }
 
+  /**
+   * Takes in how large elements laid on a face at their own size are now, and has them laid on it anew. Read here, where the
+   * page has just been laid out; to read it as they are written, each time the table turns, has the page laid out once more.
+   */
+  private noteOwnSizes(entries: readonly ResizeObserverEntry[]): void {
+    for (const { target } of entries) {
+      const placed = this.placed.get(target as HTMLElement);
+      if (!placed) continue;
+      const size = laidSizeOf(target as HTMLElement);
+      if (placed.ownSize?.width === size.width && placed.ownSize.height === size.height) continue;
+      placed.ownSize = size;
+      this.writeSoon();
+    }
+  }
+
+  /** How large an element laid on a face at its own size is: as last taken in, or read now where nothing tells of it. */
+  private ownSizeOf(element: HTMLElement, placed: Placed): LaidSize {
+    if (!this.ownSizes) return laidSizeOf(element);
+    return (placed.ownSize ??= laidSizeOf(element));
+  }
+
   /** Has every piece left out of the page read again, as a font come in may make its elements larger. */
   private readonly fontsCameIn = () => {
     for (const owner of this.farRoots.values()) this.changedFar.add(owner);
@@ -344,10 +382,10 @@ export class HudFrameService {
     }
     const far = layout ? this.farOff(boxes, aims, layout, followed, largest) : new Map<string, HTMLElement[]>();
     this.leaveOut(far);
-    const sizes = new Map<HTMLElement, { width: number; height: number }>();
+    const sizes = new Map<HTMLElement, LaidSize>();
     for (const [element, placed] of this.placed) {
       if (placed.anchor.place === 'face' && !leftOut(element, placed.anchor, far))
-        sizes.set(element, { width: element.offsetWidth, height: element.offsetHeight });
+        sizes.set(element, this.ownSizeOf(element, placed));
     }
     for (const [element, placed] of this.placed) {
       if (leftOut(element, placed.anchor, far)) continue;
@@ -444,8 +482,7 @@ export class HudFrameService {
       const readAgain = this.changedFar.has(owner) || roots.some((root) => !this.farRoots.has(root));
       for (const [element, placed] of members) {
         if (!reachesPast(placed.anchor)) continue;
-        if (readAgain || !placed.laidSize)
-          placed.laidSize = { width: element.offsetWidth, height: element.offsetHeight };
+        if (readAgain || !placed.laidSize) placed.laidSize = laidSizeOf(element);
         const box = reachedBox(placed.anchor, piece, aims.get(element), placed.laidSize, largest);
         if (box) points.push({ x: box.left, y: box.top }, { x: box.left + box.width, y: box.top + box.height });
       }
@@ -471,6 +508,11 @@ export class HudFrameService {
       }
     }
   }
+}
+
+/** Reads how large the page lays an element out, which has the page laid out first where anything was written since. */
+function laidSizeOf(element: HTMLElement): LaidSize {
+  return { width: element.offsetWidth, height: element.offsetHeight };
 }
 
 /** Whether an element is put against a whole piece, as a root of it. */
@@ -508,7 +550,7 @@ function reachedBox(
   anchor: HudAnchor,
   piece: PiecePageBoxes,
   aim: Aim | undefined,
-  size: { width: number; height: number },
+  size: LaidSize,
   largest: number
 ): PageBox | null {
   if (anchor.at) return aim?.point ? boxCentredOn(aim.point, size, aim.scale ?? 1) : null;
@@ -526,7 +568,7 @@ function reachedBox(
 }
 
 /** The box of the page an element of a size, drawn at a scale, covers with its middle on a point. */
-function boxCentredOn(point: PagePoint, size: { width: number; height: number }, scale: number): PageBox {
+function boxCentredOn(point: PagePoint, size: LaidSize, scale: number): PageBox {
   const width = size.width * scale;
   const height = size.height * scale;
   return { left: point.x - width / 2, top: point.y - height / 2, width, height };
@@ -641,7 +683,7 @@ function styleOf(
   anchor: HudAnchor,
   piece: PiecePageBoxes,
   rank: number,
-  size: { width: number; height: number } | undefined,
+  size: LaidSize | undefined,
   origin: { left: number; top: number },
   largest = Infinity
 ): HudStyle | null {

@@ -73,6 +73,7 @@ describe('HudFrameService', () => {
 
   afterEach(() => {
     elements.splice(0);
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -210,6 +211,43 @@ describe('HudFrameService', () => {
 
     expect(laid.style.transform).toBe('matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 15, 0, 0, 1)');
     expect(laid.style.width).toBe('20px');
+  });
+
+  it('reads how large an element laid on a part is once, and again only as its size changes', async () => {
+    let tell: (entries: { target: HTMLElement }[]) => void = () => undefined;
+    const watched = new Set<HTMLElement>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(told: typeof tell) {
+          tell = told;
+        }
+        observe = (target: HTMLElement) => watched.add(target);
+        unobserve = (target: HTMLElement) => watched.delete(target);
+        disconnect = () => watched.clear();
+      }
+    );
+    const frames = TestBed.runInInjectionContext(() => new HudFrameService());
+    const laid = element();
+    const read = vi.fn(() => 20);
+    Object.defineProperty(laid, 'offsetWidth', { get: read });
+    Object.defineProperty(laid, 'offsetHeight', { get: () => 20 });
+    const stop = frames.place(laid, { owner: 'die', part: 'picture', place: 'face' });
+    frames.writeNow();
+    sprites.set([lying('die#frame', 120, 100, 0, 50), lying('die#picture', 120, 60, 10, 20)]);
+    frames.writeNow();
+    expect(read).toHaveBeenCalledTimes(1);
+    const before = laid.style.transform;
+
+    read.mockReturnValue(40);
+    tell([{ target: laid }]);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(laid.style.transform).not.toBe(before);
+    expect(laid.style.transform).toContain('matrix3d(0.5, 0, 0, 0, 0, 1,');
+
+    expect(watched).toEqual(new Set([laid]));
+    stop();
+    expect(watched.size).toBe(0);
   });
 
   it('covers a part with an element laid on its corners at the size the part is on the table', () => {

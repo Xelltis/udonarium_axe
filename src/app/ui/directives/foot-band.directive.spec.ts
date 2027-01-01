@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BAND_TOP_PROPERTY } from '@axe/application/ui/foot-bands.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { BAND_TOP_PROPERTY, FootBandDirective } from '@axe/ui/directives/foot-band.directive';
+import { FootBandDirective } from '@axe/ui/directives/foot-band.directive';
 
 @Component({
   imports: [FootBandDirective],
@@ -16,6 +17,7 @@ class HostComponent {
 describe('FootBandDirective', () => {
   let fixture: ComponentFixture<HostComponent>;
   let box: DOMRect;
+  let sizedAnew: () => void;
   const tableWidth = signal(1280);
 
   beforeEach(async () => {
@@ -30,6 +32,16 @@ describe('FootBandDirective', () => {
       height: 800,
     }));
     box = new DOMRect(0, 600, 400, 80);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(told: () => void) {
+          sizedAnew = told;
+        }
+        observe() {}
+        disconnect() {}
+      }
+    );
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => box);
     fixture = TestBed.createComponent(HostComponent);
     await fixture.whenStable();
@@ -37,6 +49,8 @@ describe('FootBandDirective', () => {
 
   afterEach(() => {
     document.documentElement.style.removeProperty(BAND_TOP_PROPERTY);
+    document.documentElement.style.removeProperty('--axe-table-bottom');
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -52,11 +66,27 @@ describe('FootBandDirective', () => {
     window.dispatchEvent(new Event('resize'));
     expect(top()).toBe('200px');
     box = new DOMRect(0, 560, 400, 120);
-    fixture.componentInstance.said.set('taller');
-    await fixture.whenStable();
+    sizedAnew();
     expect(top()).toBe('240px');
     fixture.destroy();
     expect(top()).toBe('');
+  });
+
+  it('says so again once what it is stood over is written on the root of the page', async () => {
+    band().style.bottom = '162px';
+    document.documentElement.style.setProperty('--axe-table-bottom', '50px');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(top()).toBe('250px');
+  });
+
+  it('is not measured again as the page is drawn for anything else', async () => {
+    const measured = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    measured.mockClear();
+    for (const said of ['one', 'two', 'three']) {
+      fixture.componentInstance.said.set(said);
+      await fixture.whenStable();
+    }
+    expect(measured).not.toHaveBeenCalled();
   });
 
   it('leaves how high it goes as it was while it is not drawn', () => {
