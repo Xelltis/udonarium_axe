@@ -48,6 +48,10 @@ const AO_SCALE = 0.5;
 
 const drawingSize = new Vector2();
 
+interface Disposable {
+  dispose(): void;
+}
+
 /** The count of the frames it draws a renderer keeps to itself, which it may not have yet. */
 interface FrameCount {
   readonly _nodes?: { readonly nodeFrame?: { update(): void } } | null;
@@ -76,6 +80,10 @@ export class TablePost {
   private pipeline: RenderPipeline | null = null;
   /** The pass the scene is drawn in through the finishing, while there is any. */
   private scenePass: PassNode | null = null;
+  /** What the finishing laid draws into pictures of its own, which are to be let go of with it. */
+  private drawing: Disposable[] = [];
+  /** What finishings taken down drew into pictures of their own, until the scene has been drawn without them. */
+  private outgoing: Disposable[] = [];
   private laidKey = '';
 
   constructor(
@@ -88,6 +96,17 @@ export class TablePost {
     beginFrame(this.renderer);
     if (this.pipeline) this.pipeline.render();
     else this.renderer.render(scene, camera);
+    this.letGoOfOutgoing();
+  }
+
+  /**
+   * Lets go of the pictures of the finishings taken down, which a renderer does not do with its pipeline: each is some as
+   * large as the screen and drawn at several samples a pixel, and the finishing changes as often as the last lamp that
+   * glows goes out of sight and comes back. It is done once the scene has been drawn through what came after, so that
+   * nothing drawn goes by a picture let go of.
+   */
+  private letGoOfOutgoing(): void {
+    for (const one of this.outgoing.splice(0)) one.dispose();
   }
 
   /**
@@ -150,9 +169,16 @@ export class TablePost {
 
   /** Takes the finishing down, so the next frame is drawn plain until it is laid again. */
   dispose(): void {
-    this.pipeline?.dispose();
+    this.takeDown();
     this.pipeline = null;
+    this.letGoOfOutgoing();
+  }
+
+  private takeDown(): void {
+    this.pipeline?.dispose();
     this.scenePass = null;
+    this.outgoing.push(...this.drawing);
+    this.drawing = [];
   }
 
   /** Builds the finishing again where the camera or the quality asks for another. */
@@ -160,14 +186,14 @@ export class TablePost {
     const key = plan.bloom || plan.ambientOcclusion ? `${camera.uuid}|${plan.bloom}|${plan.ambientOcclusion}` : '';
     if (key === this.laidKey) return;
     this.laidKey = key;
-    this.pipeline?.dispose();
-    this.scenePass = null;
+    this.takeDown();
     this.pipeline = key ? this.build(scene, camera, plan) : null;
   }
 
   private build(scene: Scene, camera: Camera, plan: Table3dQualityPlan): RenderPipeline {
     const scenePass = pass(scene, camera, { samples: SAMPLES });
     this.scenePass = scenePass;
+    this.drawing.push(scenePass);
     scenePass.setMRT(
       mrt({
         output,
@@ -181,11 +207,13 @@ export class TablePost {
       const normals = sample((uv) => unpackRGBToNormal(packed.sample(uv)));
       const shading = ao(scenePass.getTextureNode('depth'), normals, camera);
       shading.resolutionScale = AO_SCALE;
+      this.drawing.push(shading);
       colour = vec4(colour.rgb.mul(shading.getTextureNode().r), colour.a);
     }
     if (plan.bloom) {
       const glowing = scenePass.getTextureNode('glow');
       const spilled = bloom(glowing, BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD);
+      this.drawing.push(spilled);
       const own = max(glowing.r, max(glowing.g, glowing.b));
       const taken = mix(float(SPILL_TAKEN_UNLIT), float(1), smoothstep(0, SPILL_TAKEN_WHOLE_FROM, own));
       colour = vec4(colour.rgb.add(spilled.rgb.mul(taken)), colour.a);
