@@ -48,6 +48,8 @@ export interface ModelShown {
   readonly others: number;
   /** Whether an edge the effects make glow glows at the model's rim alone, as on the piece pointed out; not where not given. */
   readonly rimOnly?: boolean;
+  /** Whether how opaque it is drawn apart from the effects may change at any moment (`ModelEffectNodes.thin`); not where not given. */
+  readonly mayFade?: boolean;
 }
 
 /**
@@ -65,8 +67,8 @@ export class ModelEffectNodes {
   /** Whether any of them changes as the clock runs, which keeps the table being drawn. */
   readonly moves: boolean;
   /**
-   * Whether the model is ever drawn less than whole, by what else thins it or by an effect that
-   * fades or blinks it, which has its materials drawn see-through.
+   * Whether the model is ever drawn less than whole, by what else thins it now or may at any moment, or by an
+   * effect that fades or blinks it, which has its materials drawn see-through.
    */
   readonly fades: boolean;
   /** Whether any of them makes the picture's edge glow, which the model glows for. */
@@ -81,7 +83,7 @@ export class ModelEffectNodes {
     this.effects = readPictureEffects(shown.code);
     this.moves = pictureEffectsMove(this.effects);
     const still = pictureEffectAt(this.effects, 0, { still: true });
-    this.fades = shown.others < 1 || still.opacity < 1;
+    this.fades = shown.mayFade === true || shown.others < 1 || still.opacity < 1;
     this.glows = still.glowWidth > 0;
     this.values = new PictureEffectValues(shown.others);
     this.write(still);
@@ -95,6 +97,11 @@ export class ModelEffectNodes {
   /** Writes what the effects do to the model, as a sample gives it, for the next frame drawn. */
   write(sample: PictureEffectSample): void {
     this.values.write(sample);
+  }
+
+  /** Has the model be as opaque as this apart from its effects, from the next {@link write} on. */
+  thin(others: number): void {
+    this.values.thin(others);
   }
 
   /** What is written now, for a spec to read. */
@@ -136,14 +143,20 @@ export class ModelEffectNodes {
   }
 }
 
-/** What a model drawn for a piece is drawn with of its effects, or null for one drawn with none, whole. */
+/** What a model drawn for a piece is drawn with of its effects, or null for one drawn with none, whole and to stay so. */
 export function modelShownOf(model: {
   readonly pictureEffects?: string;
   readonly opacity?: number;
   readonly pointedOut?: boolean;
+  readonly mayFade?: boolean;
 }): ModelShown | null {
   const code = model.pictureEffects ?? '';
   const others = model.opacity ?? 1;
-  if (code === '' && others >= 1) return null;
-  return model.pointedOut ? { code, others, rimOnly: true } : { code, others };
+  if (code === '' && others >= 1 && !model.mayFade) return null;
+  return {
+    code,
+    others,
+    ...(model.pointedOut ? { rimOnly: true } : {}),
+    ...(model.mayFade ? { mayFade: true } : {}),
+  };
 }

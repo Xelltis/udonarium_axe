@@ -85,6 +85,12 @@ export interface TableWorldModel {
    */
   readonly opacity?: number;
   /**
+   * For a piece's model, whether how opaque it is drawn may change at any moment, as of the piece a camera follows, which
+   * is looked through as the camera comes near: it is then drawn from the first as one that may be thinned is, for
+   * thinning it to take nothing but a number. As any where not given.
+   */
+  readonly mayFade?: boolean;
+  /**
    * For a door: whether it stands open, and where its opening has taken it from where it stands shut,
    * on the board, as its faces are taken. A model whose own parts open, as leaves on their hinges do, opens by
    * them instead.

@@ -14,15 +14,17 @@ type Drawable = Object3D & {
   readonly isSprite?: boolean;
   readonly isPoints?: boolean;
   readonly isLine?: boolean;
+  readonly isInstancedMesh?: boolean;
   readonly material?: Material | Material[];
   readonly geometry?: BufferGeometry;
 };
 
 /**
  * The kinds of thing a scene draws, by what the graphics card builds to draw each: its material as it
- * stands, what its geometry carries, what it is and whether it throws a shadow. Kinds marked readied
- * are not handed back again, so the card can be readied for a new kind before the frame that first
- * draws it, rather than building it on that frame and holding the page up meanwhile.
+ * stands, what its geometry carries, what it is, one drawn many times at once apart from one alone, and
+ * whether it throws a shadow. Kinds marked readied are not handed back again, so the card can be readied
+ * for a new kind before the frame that first draws it, rather than building it on that frame and holding
+ * the page up meanwhile.
  *
  * The card keeps what it built for a kind only while something drawn as it is about: once the last
  * of them is let go of, or the material they wear is, it lets that go too, and the kind is handed back
@@ -68,7 +70,7 @@ export class DrawnKinds {
     for (const kind of kinds) if (this.users.has(kind)) this.readied.add(kind);
   }
 
-  private kindOf(object: Object3D, material: Material, geometry: BufferGeometry, index: number): string {
+  private kindOf(object: Drawable, material: Material, geometry: BufferGeometry, index: number): string {
     const kept = this.seen.get(object);
     const known = kept?.[index];
     if (
@@ -81,7 +83,8 @@ export class DrawnKinds {
       return known.kind;
     }
     const carried = Object.keys(geometry.attributes).sort().join(',');
-    const kind = `${material.id}:${material.version}:${object.type}:${object.castShadow ? 1 : 0}:${carried}`;
+    const type = `${object.type}${object.isInstancedMesh ? '*' : ''}`;
+    const kind = `${material.id}:${material.version}:${type}:${object.castShadow ? 1 : 0}:${carried}`;
     const seen = kept ?? [];
     seen[index] = { material, version: material.version, geometry, castShadow: object.castShadow, kind };
     if (!kept) this.seen.set(object, seen);

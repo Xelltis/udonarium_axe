@@ -629,11 +629,7 @@ export class ModelLayer {
       if (flock) flock.models.push(model);
       else flocks.set(herdKey, { key, shadowless, models: [model] });
     }
-    for (const [herdKey, herd] of this.herds) {
-      if (flocks.has(herdKey)) continue;
-      this.unherd(herd);
-      this.herds.delete(herdKey);
-    }
+    for (const [herdKey, herd] of this.herds) if (!flocks.has(herdKey) && herd.copies > 0) this.rest(herd);
     this.flocks = flocks;
     for (const [herdKey, flock] of flocks) this.herd(herdKey, this.loaded.get(flock.key)!, flock);
     this.noteUnused();
@@ -738,10 +734,15 @@ export class ModelLayer {
   }
 
   /**
-   * Lets go of a model read: its materials, and its meshes' shapes and pictures too unless another copy
-   * read of the same bytes, which shares them, is still held (see {@link variantOf}).
+   * Lets go of a model read: what its copies are drawn together by, its materials, and its meshes' shapes and
+   * pictures too unless another copy read of the same bytes, which shares them, is still held (see {@link variantOf}).
    */
   private letGoOf(key: string, loaded: LoadedModel): void {
+    for (const herdKey of [key, `${key}${SHADOWLESS_HERD}`]) {
+      const herd = this.herds.get(herdKey);
+      if (herd) this.unherd(herd);
+      this.herds.delete(herdKey);
+    }
     if (this.twinOf(key, 'loaded')) {
       disposeMaterialsOf(loaded.gltf.scene);
       letGoOfDepths(loaded);
@@ -782,6 +783,7 @@ export class ModelLayer {
     stood.actor.perform(model.act ?? null);
     stood.actor.speak(model.speaking === true);
     stood.pace = stood.actor.advance(moment);
+    stood.effects?.thin(model.opacity ?? 1);
     this.place(stood);
   }
 
@@ -862,13 +864,17 @@ export class ModelLayer {
     this.placeFlames(herd);
   }
 
-  /** Writes where the parts of joined walls are drawn, those that have sunk any of the way into the floor apart. */
+  /**
+   * Writes where the parts of joined walls are drawn, those that have sunk any of the way into the floor apart. Once
+   * any wall of the table has sunk, whatever else may is made ready to.
+   */
   private placeWalls(herd: Herd, walls: NonNullable<Herd['walls']>): void {
     walls.sunk.begin();
     herd.parts.forEach((part, index) => {
       let at = 0;
       for (const stand of walls.stands[index]) {
         const share = stand.low ? (stand.door ? this.opening : this.sinking).shareOver(stand.over) : 0;
+        if (share <= 0 && stand.low && this.hasSunk) walls.sunk.ready(index);
         if (share > 0) walls.sunk.add(index, stand, share);
         else if (!stand.onlyLow) part.setMatrixAt(at++, stand.tall);
       }
@@ -888,6 +894,19 @@ export class ModelLayer {
       part.instanceMatrix.needsUpdate = true;
       part.computeBoundingSphere();
     });
+  }
+
+  /**
+   * Has a herd draw nothing while no copy of its model is laid. It is kept for as long as the model read is
+   * ({@link UNUSED_MODEL_KEEP_MS}): the graphics card lets go of what it built for a thing as the last of them goes, and
+   * a lamp that goes with its wall as that sinks would have the picture stand still each time it comes back.
+   */
+  private rest(herd: Herd): void {
+    herd.copies = 0;
+    herd.turning = herd.flames = undefined;
+    if (!herd.walls) return this.placeHerd(herd, []);
+    herd.walls = { ...herd.walls, stands: herd.parts.map(() => []) };
+    this.placeWalls(herd, herd.walls);
   }
 
   private unherd(herd: Herd): void {

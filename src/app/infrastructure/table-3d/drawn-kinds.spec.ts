@@ -1,5 +1,5 @@
 import { DrawnKinds } from '@axe/infrastructure/table-3d/drawn-kinds';
-import { BoxGeometry, Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Scene } from 'three/webgpu';
+import { BoxGeometry, Group, InstancedMesh, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Scene } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 
 describe('the kinds of thing a scene draws', () => {
@@ -32,6 +32,18 @@ describe('the kinds of thing a scene draws', () => {
     drawn.add(new Mesh(new PlaneGeometry(2, 2), look));
 
     expect(kinds.unreadied(drawn)).toEqual({ kinds: [], things: [] });
+  });
+
+  it('tells a thing drawn many times at once from one of the same look drawn alone, which the card builds apart', () => {
+    const kinds = new DrawnKinds();
+    const [shape, look] = [new PlaneGeometry(1, 1), new MeshBasicNodeMaterial()];
+    const drawn = scene(new InstancedMesh(shape, look, 4));
+    kinds.markReadied(kinds.unreadied(drawn).kinds);
+
+    const alone = new Mesh(shape, look);
+    drawn.add(alone);
+
+    expect(kinds.unreadied(drawn).things).toEqual([alone]);
   });
 
   it('hands a kind back again once every thing drawn as it has been let go of, which the card forgets it with', () => {

@@ -24,12 +24,23 @@ describe('SunkWalls', () => {
     return new Vector3().setFromMatrixPosition(at).y;
   };
 
-  it('makes nothing until a wall sinks', () => {
+  it('makes nothing until a wall sinks or is to be ready to, and what it made ready is what draws it then', () => {
     const { sunk, drawn } = walls();
     sunk.begin();
     sunk.end();
-
     expect(drawn()).toEqual([]);
+
+    sunk.begin();
+    sunk.ready(0);
+    sunk.end();
+    const made = drawn().slice();
+    expect(made.map((mesh) => mesh.count)).toEqual([0, 0]);
+
+    sunk.begin();
+    sunk.add(0, stand(), 1);
+    sunk.end();
+    expect(drawn()).toEqual(made);
+    expect(made.map((mesh) => mesh.count)).toEqual([1, 1]);
   });
 
   it('shows a wall as far down as it has sunk, while a copy of it only the lamps see throws its whole shadow', () => {

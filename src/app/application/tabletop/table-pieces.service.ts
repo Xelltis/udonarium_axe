@@ -268,6 +268,7 @@ export class TablePiecesService {
       return {
         gridSize: this.gridLook().gridSize,
         lookedThrough: followed?.near ? followed.owner : '',
+        followed: followed?.owner ?? '',
         bare: this.topDownLook.bare(),
       };
     },

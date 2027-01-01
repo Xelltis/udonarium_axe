@@ -258,11 +258,14 @@ export function motionsOfModel(model: TableWorldModel): readonly ModelMotionFile
  * What a read model is kept by: where its bytes are, for a piece apart from a block, since the two
  * are made over differently for the moonlight (see `moonlitFor`) and one model may be drawn as both,
  * by how its piece has its materials drawn, where that is not as it was made, and by the effects on
- * its piece's picture and how opaque it is drawn, where it is drawn with any or less than whole.
+ * its piece's picture and how opaque it is drawn, where it is drawn with any or less than whole. One that
+ * may be thinned at any moment is kept as such, however opaque it is now.
  */
 export function modelReadKeyOf(model: TableWorldModel): string {
   const shown = modelShownOf(model);
-  return `${modelBaseKeyOf(model)}${shown ? `${SHOWN_READ}${shown.code}|${shown.others}${shown.rimOnly ? '|rim' : ''}` : ''}`;
+  if (!shown) return modelBaseKeyOf(model);
+  const opacity = shown.mayFade ? 'any' : shown.others;
+  return `${modelBaseKeyOf(model)}${SHOWN_READ}${shown.code}|${opacity}${shown.rimOnly ? '|rim' : ''}`;
 }
 
 /** The key a model read is kept by but for what is added for the effects it is drawn with and how opaque. */
