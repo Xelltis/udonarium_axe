@@ -29,6 +29,7 @@ import {
   viewTwisted,
   viewZoomed,
 } from '@axe/domain/map-editor/scene-view';
+import { HandFollowing } from '@axe/domain/tabletop/camera/hand-following';
 import {
   matrixColumns,
   pageOfTablePoint,
@@ -163,7 +164,7 @@ export class MapEditorView3dComponent {
     this.destroyRef.onDestroy(() => {
       this.gone = true;
       if (this.frame !== null) cancelAnimationFrame(this.frame);
-      if (this.zoomFrame !== null) cancelAnimationFrame(this.zoomFrame);
+      if (this.viewFrame !== null) cancelAnimationFrame(this.viewFrame);
       this.engine?.dispose();
       this.engine = null;
     });
@@ -207,21 +208,21 @@ export class MapEditorView3dComponent {
     told(() => {
       const { width, height } = this.size();
       if (width < 1 || height < 1) return;
-      const view = this.view();
-      const eye = tableEyeMatrix(view, this.layout());
       engine.resize(
         width,
         height,
         untracked(() => canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1)
       );
-      engine.setCamera({
-        eye: matrixColumns(eye),
-        axes: eyeAxesOf(eye),
-        orthographic: view.orthographic,
-        width,
-        height,
-      });
+      this.aim(engine);
     });
+  }
+
+  /** Has the map drawn from where it is looked at now. */
+  private aim(engine: Table3dEngine): void {
+    const view = this.view();
+    const { width, height } = this.size();
+    const eye = tableEyeMatrix(view, this.layout());
+    engine.setCamera({ eye: matrixColumns(eye), axes: eyeAxesOf(eye), orthographic: view.orthographic, width, height });
   }
 
   /** Draws on the next frame, and goes on for as long as anything on the map moves by itself. */
@@ -281,15 +282,19 @@ export class MapEditorView3dComponent {
     return event.button === 1 || event.button === 2;
   }
 
-  /** What a pointer that took hold of the view does to it as it is dragged. */
+  /**
+   * What a pointer that took hold of the view does to it as it is dragged. Each move is only heard here, however many come
+   * in a picture's time; the view goes on once to a picture (`goOn`).
+   */
   takeHold(press: PointerEvent, slides = press.button === 1 || press.shiftKey): (event: PointerEvent) => void {
     let at = this.pointOf(press);
     const held = this.floorAt(at);
     return (event) => {
       const to = this.pointOf(event);
-      if (slides && held) this.moved.set(viewSlid(this.view(), this.layout(), held, to));
-      else if (!slides) this.moved.set(viewTurned(this.view(), this.layout(), to.x - at.x, to.y - at.y));
+      if (slides && held) this.slide = () => viewSlid(this.view(), this.layout(), held, to);
+      else if (!slides) this.turning.heard({ across: to.x - at.x, down: to.y - at.y });
       at = to;
+      this.goSoon();
     };
   }
 
@@ -300,7 +305,8 @@ export class MapEditorView3dComponent {
     return (event) => {
       if (!held) return;
       const to = { x: width / 2 + event.clientX - press.clientX, y: height / 2 + event.clientY - press.clientY };
-      this.moved.set(viewSlid(this.view(), this.layout(), held, to));
+      this.slide = () => viewSlid(this.view(), this.layout(), held, to);
+      this.goSoon();
     };
   }
 
@@ -327,27 +333,74 @@ export class MapEditorView3dComponent {
     event.preventDefault();
     this.zoomOwed += Math.log(ZOOM_BY) * (event.deltaY < 0 ? 1 : -1);
     this.zoomAt = this.pointOf(event);
-    this.zoomSince ??= performance.now();
-    this.zoomFrame ??= requestAnimationFrame((time) => this.zoomOn(time));
+    this.goSoon();
   }
 
   /** How much nearer the wheel has asked for that is still to come, as a logarithm, and where to. */
   private zoomOwed = 0;
   private zoomAt: ViewPoint = { x: 0, y: 0 };
-  private zoomSince: number | null = null;
-  private zoomFrame: number | null = null;
+  /** How far a hand has gone to turn and to tip the view that it is still to follow. */
+  private readonly turning = new HandFollowing();
+  /** The view as it is where the hand that slides it was heard last; null once it is there. */
+  private slide: (() => TableCameraView) | null = null;
+  private viewFrame: number | null = null;
+  private viewSince: number | null = null;
 
-  /** Brings the view a part of the way the wheel has asked for, frame by frame rather than a notch at a time. */
-  private zoomOn(time: number): void {
-    this.zoomFrame = null;
-    const took = Math.max(0, time - (this.zoomSince ?? time));
-    this.zoomSince = time;
+  /** Has the view go on with the next picture to where hands have asked it to be. */
+  private goSoon(): void {
+    this.viewSince ??= performance.now();
+    this.viewFrame ??= requestAnimationFrame((time) => this.goOn(time));
+  }
+
+  /**
+   * Brings the view a part of the way hands have asked for, once to a picture however often they are heard, and has that
+   * very picture drawn from there rather than the next.
+   */
+  private goOn(time: number): void {
+    this.viewFrame = null;
+    if (this.gone) return;
+    const took = Math.max(0, time - (this.viewSince ?? time));
+    this.viewSince = time;
+    if (this.slide) this.moved.set(this.slide());
+    this.slide = null;
+    this.turnOn(took);
+    this.zoomOn(took);
+    const isThere = this.zoomOwed === 0 && this.turning.isAtRest;
+    if (isThere) this.viewSince = null;
+    else this.goSoon();
+    if (!this.engine) return;
+    this.aim(this.engine);
+    this.drawSoon();
+  }
+
+  /** Has the view be where hands have asked it to be at once, for a press that comes now to land on what is seen there. */
+  settle(): void {
+    if (this.viewFrame === null) return;
+    const isTurning = !this.turning.isAtRest;
+    const { across, down } = this.turning.finish();
+    this.standStill();
+    if (isTurning) this.moved.set(viewTurned(this.view(), this.layout(), across, down));
+  }
+
+  /** Lets go of all that was asked of the view and is still to come. */
+  private standStill(): void {
+    this.turning.forget();
+    [this.slide, this.zoomOwed] = [null, 0];
+  }
+
+  private turnOn(took: number): void {
+    if (this.turning.isAtRest) return;
+    const { across, down } = this.motion.enabled() ? this.turning.goOn(took) : this.turning.finish();
+    this.moved.set(viewTurned(this.view(), this.layout(), across, down));
+  }
+
+  private zoomOn(took: number): void {
+    if (this.zoomOwed === 0) return;
     const isNear = Math.abs(this.zoomOwed) < 0.003;
     const part = isNear ? this.zoomOwed : this.zoomOwed * (1 - Math.exp(-took / ZOOM_EASING_MS));
     this.zoomOwed -= part;
+    if (isNear) this.zoomOwed = 0;
     if (part !== 0) this.zoom(Math.exp(part), this.zoomAt);
-    if (isNear || this.gone) this.zoomSince = null;
-    else this.zoomFrame = requestAnimationFrame((next) => this.zoomOn(next));
   }
 
   /** Goes over the floor to the right and ahead, by so many pixels as they are seen in the middle. */
@@ -367,11 +420,13 @@ export class MapEditorView3dComponent {
 
   /** Slides the view until a point of the floor is in its middle. */
   bringIntoView(floor: ViewPoint): void {
+    this.standStill();
     this.moved.set(viewOver(this.view(), this.layout(), floor));
   }
 
   /** Shows the whole map again, seen the way it is seen now. */
   showWhole(): void {
+    this.standStill();
     this.moved.set(viewOfWhole(this.layout(), this.view()));
   }
 }

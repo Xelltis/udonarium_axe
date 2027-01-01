@@ -1261,11 +1261,16 @@ export class MapEditorPanelComponent {
   /** What stops the pointer being followed that is followed now. */
   private following: AbortController | null = null;
 
-  /** Tells of each move of a pointer anywhere on the page until it is let go, or taken away. */
+  /**
+   * Tells of each move of a pointer anywhere on the page until it is let go, or taken away. One followed `alone`, as it
+   * looks round the map, is heard by nothing else meanwhile: a mouse tells of itself many times in a picture's time, and
+   * whatever else hears it would have the page gone over each time for nothing.
+   */
   private follow(
     press: PointerEvent,
     moved: (event: PointerEvent) => void,
-    letGo: (event: PointerEvent) => void
+    letGo: (event: PointerEvent) => void,
+    alone = false
   ): void {
     const page = this.stage()!.nativeElement.ownerDocument;
     this.following?.abort();
@@ -1279,7 +1284,13 @@ export class MapEditorPanelComponent {
       if (event.type === 'pointerup') moved(event);
       letGo(event);
     });
-    page.addEventListener('pointermove', only(moved), { signal: ends.signal });
+    const heard = alone
+      ? only((event) => {
+          event.stopPropagation();
+          moved(event);
+        })
+      : only(moved);
+    page.addEventListener('pointermove', heard, { signal: ends.signal, capture: alone });
     page.addEventListener('pointerup', end, { signal: ends.signal });
     page.addEventListener('pointercancel', end, { signal: ends.signal });
   }
@@ -1380,10 +1391,11 @@ export class MapEditorPanelComponent {
     if (!view) return;
     if (view.isForView(event) || (event.button === 0 && this.spacePan())) {
       event.preventDefault();
-      this.follow(event, view.takeHold(event, event.button < 2 || event.shiftKey), () => {});
+      this.follow(event, view.takeHold(event, event.button < 2 || event.shiftKey), () => {}, true);
       return;
     }
     if (event.button !== 0) return;
+    view.settle();
     this.follow(
       event,
       (moved) => this.onPointerMove(moved),

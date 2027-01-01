@@ -5,6 +5,7 @@ import { TABLE_3D_ENGINES, TABLE_GRAPHICS } from '@axe/application/tabletop/tabl
 import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { reliefLayerOf } from '@axe/domain/map-editor/relief';
+import { TURNED_PER_PX } from '@axe/domain/map-editor/scene-view';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -258,8 +259,53 @@ describe('the map editor in three dimensions', () => {
     document.dispatchEvent(new PointerEvent('pointermove', { ...over(14, 7, 0), buttons: 2 }));
     document.dispatchEvent(new PointerEvent('pointerup', over(14, 7, 0)));
 
-    expect(view().view().rotateZ).not.toBe(before.rotateZ);
+    await vi.waitFor(() => expect(Math.abs(view().view().rotateZ - before.rotateZ)).toBeGreaterThan(5));
     expect(things.all().map(({ x, y }) => [x, y])).toEqual([[10, 7]]);
+  });
+
+  it('turns once to a picture however often the mouse is heard in its time, as far as that went, and nothing else hears of it', async () => {
+    await see(true);
+    const before = view().view().rotateZ;
+    const canvas = host.querySelector('map-editor-view-3d canvas')!;
+    const heard = vi.fn();
+    canvas.addEventListener('pointermove', heard);
+    const at = (x: number) => ({ bubbles: true, clientX: x, clientY: 200, pointerId: 1 });
+
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { ...at(100), button: 2, buttons: 2 }));
+    for (let x = 101; x <= 160; x++) canvas.dispatchEvent(new PointerEvent('pointermove', { ...at(x), buttons: 2 }));
+    expect([view().view().rotateZ, heard.mock.calls.length]).toEqual([before, 0]);
+
+    const seen = new Set<number>();
+    await vi.waitFor(() => {
+      seen.add(view().view().rotateZ);
+      expect(view().view().rotateZ).toBeCloseTo(before - 60 * TURNED_PER_PX, 4);
+    });
+    expect(seen.size).toBeGreaterThan(2);
+    canvas.dispatchEvent(new PointerEvent('pointerup', at(160)));
+    canvas.dispatchEvent(new PointerEvent('pointermove', at(170)));
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('is where the mouse turned it to at once as a tool is pressed on it, and stands still as all of the map is shown', async () => {
+    await see(true);
+    const before = view().view().rotateZ;
+    const canvas = host.querySelector('map-editor-view-3d canvas')!;
+    const at = (x: number) => ({ bubbles: true, clientX: x, clientY: 200, pointerId: 1 });
+    const turnBy = (px: number) => {
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { ...at(100), button: 2, buttons: 2 }));
+      canvas.dispatchEvent(new PointerEvent('pointermove', { ...at(100 + px), buttons: 2 }));
+      canvas.dispatchEvent(new PointerEvent('pointerup', at(100 + px)));
+    };
+    turnBy(40);
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { ...at(300), button: 0, buttons: 1 }));
+    expect(view().view().rotateZ).toBeCloseTo(before - 40 * TURNED_PER_PX, 4);
+    canvas.dispatchEvent(new PointerEvent('pointerup', at(300)));
+
+    turnBy(40);
+    view().showWhole();
+    const whole = view().view().rotateZ;
+    await new Promise((done) => setTimeout(done, 60));
+    expect(view().view().rotateZ).toBe(whole);
   });
 
   it('has the table behind it draw nothing for itself meanwhile, and says so where it cannot draw at all', async () => {

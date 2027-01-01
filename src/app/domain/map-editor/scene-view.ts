@@ -31,9 +31,8 @@ const NEAREST_PX = 300;
 const FURTHEST_PX = 17000;
 /** How far the map is tipped at most, in degrees: short of edge-on, where a press lands nowhere on it. */
 const MOST_TIPPED = 82;
-/** How far a drag of a pixel turns and tips the view, in degrees. */
-const TURN_PER_PX = 0.35;
-const TIP_PER_PX = 0.28;
+/** How far a drag of a pixel turns and tips the view, in degrees: as far as it does the table. */
+export const TURNED_PER_PX = 0.25;
 const MARGIN_PX = 28;
 /** How many times further than the middle of the view the floor may lie that a hand takes hold of: toward the horizon a pixel is a great way. */
 const FURTHEST_HELD = 4;
@@ -113,8 +112,8 @@ function about(
 /** The view turned and tipped by a drag of so many pixels, about what is in its middle. */
 export function viewTurned(view: TableCameraView, layout: TableLayout, dx: number, dy: number): TableCameraView {
   return about(view, layout, middleOf(layout), {
-    rotateZ: view.rotateZ - dx * TURN_PER_PX,
-    rotateX: clamp(view.rotateX - dy * TIP_PER_PX, 0, MOST_TIPPED),
+    rotateZ: view.rotateZ - dx * TURNED_PER_PX,
+    rotateX: clamp(view.rotateX - dy * TURNED_PER_PX, 0, MOST_TIPPED),
   });
 }
 
