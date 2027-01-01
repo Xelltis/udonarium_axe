@@ -147,6 +147,7 @@ door_shop cb1b78eb824b43f8
 door_shutter a9f7d680398e7d07
 door_steel f7498b44a6de9e68
 door_stone 957d9db6838ef034
+door_tower 58edb624fc59d313
 door_wicket e09229b64e39eefe
 door_wood 7357a63d5bd04c4d
 fountain 9c1e040c0955e73d
@@ -307,6 +308,7 @@ prop_fileCabinets af785f7939e0598f
 prop_fireplace 3d13f52fd5e7df2a
 prop_flagPlain 6162ce80d249b1fe
 prop_flagSkull c168636bf66751d4
+prop_floatingCrystal cca67c0fbec90af8
 prop_floorCracks 446b1bae4180fe7f
 prop_floorHatch d1403d2938c47f18
 prop_floorVent 44fdeabac285e978
@@ -331,6 +333,7 @@ prop_grating d5fd898de78c7561
 prop_gravestone 87c9a320a5d49de7
 prop_graveyardGate 50d6b10facd8a140
 prop_greatBell bdb0387f4517275e
+prop_greatTelescope f407fcd774f88f67
 prop_guideLights 11c3ccfc36992a70
 prop_haiden 8553e7f01cea7407
 prop_hammock 1d5ca0dfe0f990cf
@@ -355,6 +358,7 @@ prop_kamakura 97ca37a52fb9500f
 prop_kitchenCounter e38b076d0afc52dd
 prop_labBench 6899dd3fbe182b01
 prop_ladder 9cd4ca4e197152b3
+prop_ladderShelf a048b805faf901da
 prop_landingPad a7f6827532696615
 prop_laundryLine 9b5a7bed4f04dc39
 prop_lectern a8272a3441fd6b3f
@@ -442,6 +446,7 @@ prop_scatteredPapers 813acd977aef3943
 prop_schoolDesk 71c23f7b1214435f
 prop_scienceTable a625c9a76f75ef90
 prop_scorchMark a35a8764305ce7b9
+prop_scrollRack 1012d31728b95b3d
 prop_sentryGun 526290da43ccdccf
 prop_serverRacks 8940f2eb7656f470
 prop_shadeCloth c8a3441c6d895cb6
@@ -467,6 +472,7 @@ prop_sofa 87dafaa946203a58
 prop_speaker 40b33a83f693d86f
 prop_specimenTank f431ebf60217f4bc
 prop_spinningWheel d5d4666d58bcedc2
+prop_spiralStair 5398274852cc4c3c
 prop_stalagmites 4f63c74f23803067
 prop_steppingStones f50f683605ade5db
 prop_stepStone 3d193ade6a85878e
@@ -575,6 +581,8 @@ stone_tower_square 7388c41bcbd11882
 stone_wall_battlement 7e67d1be78c8ebfe
 timber_frame_wall 6bf55d2ee59501d2
 totem 414d72ef3c5b3438
+tower_parapet a0d192264803a515
+tower_wall 6f05c7ce80d24518
 town_brick b3ba78a333a50b5a 346d040d65ff92ff
 town_brownstone eeac16511e36291c 60946554f3c8065b
 town_concrete cb0dfa8d3c88b52e c94fa87b00a69a8e

@@ -291,7 +291,9 @@
       "lozenge_parquet": "菱形拼花地板",
       "door_shop": "上下兩截店門",
       "white_shopfloor": "便利店白地磚",
-      "door_auto": "玻璃自動門"
+      "door_auto": "玻璃自動門",
+      "star_mosaic": "星圖馬賽克",
+      "door_tower": "鉚釘塔門"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -4542,7 +4544,12 @@
           "checkout": "收銀台",
           "checkoutBack": "收銀台後櫃",
           "magazineRack": "雜誌架",
-          "cashMachine": "ATM"
+          "cashMachine": "ATM",
+          "spiralStair": "旋轉樓梯",
+          "ladderShelf": "帶梯高書架",
+          "scrollRack": "卷軸架",
+          "floatingCrystal": "懸浮水晶",
+          "greatTelescope": "天文臺大望遠鏡"
         },
         "summary": {
           "title": "地下城概要",
@@ -4654,7 +4661,8 @@
           "door_izba": "木屋矮門",
           "door_bamboo": "竹推拉門",
           "door_shop": "上下兩截店門",
-          "door_auto": "玻璃自動門"
+          "door_auto": "玻璃自動門",
+          "door_tower": "鉚釘塔門"
         },
         "kind": {
           "battlefield": "戰場",
@@ -6902,7 +6910,8 @@
         "steps": "台階·樓梯",
         "ground": "地面高度",
         "garden": "庭園",
-        "ship": "船"
+        "ship": "船",
+        "tower": "塔"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，並用草、土、巖、沙塗色。不會進入匯出的圖片，「放到桌面」後會成為桌面的地面。塗色會以下筆的區塊（16格見方）為單位寫到桌面，其他區塊保留桌面的塗色。"
@@ -7808,7 +7817,14 @@
         "model_prop_checkout": "收銀台",
         "model_prop_checkoutBack": "收銀台後櫃",
         "model_prop_magazineRack": "雜誌架",
-        "model_prop_cashMachine": "ATM"
+        "model_prop_cashMachine": "ATM",
+        "model_tower_wall": "石塔牆",
+        "model_tower_parapet": "塔頂胸牆",
+        "model_prop_spiralStair": "旋轉樓梯",
+        "model_prop_ladderShelf": "帶梯高書架",
+        "model_prop_scrollRack": "卷軸架",
+        "model_prop_floatingCrystal": "懸浮水晶",
+        "model_prop_greatTelescope": "天文臺大望遠鏡"
       },
       "shelf": {
         "search": "搜尋素材",
@@ -8052,7 +8068,8 @@
         "deed_pickGarden": "選擇庭園",
         "deed_moveGarden": "移動整個庭園",
         "deed_roomApart": "不貼靠相鄰的牆",
-        "deed_ship": "建造船"
+        "deed_ship": "建造船",
+        "deed_tower": "建造塔"
       },
       "shown": {
         "title": "顯示",
@@ -8150,7 +8167,13 @@
         "opening_shut": "關上的售貨窗",
         "style_convenienceStore": "便利店",
         "kind_salesFloor": "賣場",
-        "kind_backRoom": "員工室"
+        "kind_backRoom": "員工室",
+        "style_stoneTower": "石塔",
+        "kind_greatHall": "大廳",
+        "kind_library": "書庫",
+        "kind_laboratory": "煉金工坊",
+        "kind_observatory": "天文臺",
+        "kind_guardroom": "衛兵室"
       },
       "soft": {
         "title": "塗繪方式",
@@ -8225,6 +8248,14 @@
         "hold": "也建造甲板下的船艙",
         "fitted": "也擺放物件",
         "tooSmall": "船至少需要{{long}}×{{across}}格"
+      },
+      "tower": {
+        "how": "從塔的中心向外拖，就能一次建好帶有各層和旋轉樓梯的塔。樓梯在拖向的一側。建好後可以像房間和物件一樣逐個修改",
+        "about": "自下而上依次是大廳、書庫、煉金工坊和天文臺，屋頂圍有胸牆。從中心到牆{{least}}至{{most}}格",
+        "levels": "層數",
+        "fitted": "也擺放家具",
+        "tooSmall": "塔從中心到牆至少需要{{least}}格",
+        "offBoard": "塔會超出地圖。請從更靠內的位置開始拖"
       }
     },
     "mapImport": {

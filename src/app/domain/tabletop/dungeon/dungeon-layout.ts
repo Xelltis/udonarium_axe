@@ -270,6 +270,11 @@ export const FURNISHING_IDS = [
   'checkoutBack',
   'magazineRack',
   'cashMachine',
+  'spiralStair',
+  'ladderShelf',
+  'scrollRack',
+  'floatingCrystal',
+  'greatTelescope',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

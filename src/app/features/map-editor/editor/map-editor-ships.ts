@@ -1,25 +1,17 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
-import { layRoomFloor } from '@axe/domain/map-editor/room-floor';
-import { withoutBuilt } from '@axe/domain/map-editor/room-making';
-import { stoodOnFeet, wallsStanding } from '@axe/domain/map-editor/room-rise';
-import { boxBetween, builtKindOf, type CellBox, cellsUnderThing } from '@axe/domain/map-editor/rooms';
-import type { FillStyle, MapScene } from '@axe/domain/map-editor/scene';
-import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { raisedUnderIn } from '@axe/domain/map-editor/scene-world';
+import { heightsOnMap, layBuilding } from '@axe/domain/map-editor/building-laying';
+import { boxBetween, type CellBox } from '@axe/domain/map-editor/rooms';
 import { ShipHull } from '@axe/domain/map-editor/ship-hull';
 import {
   bowToward,
   DECK_CELLS,
   isRoomForShip,
-  type ShipDeck,
   shipLaid,
   type ShipPlan,
   type Shipwright,
 } from '@axe/domain/map-editor/ship-making';
-import { addStorey, floorAtOf, riseOver, setStoreyRise, storeysOf } from '@axe/domain/map-editor/storeys';
-import { isWall } from '@axe/domain/map-editor/thing-catalogue';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { TEXTURE_ASSET_URLS, tileCellsOf } from '@axe/domain/media/texture-catalog';
 import {
@@ -138,65 +130,15 @@ export class MapEditorShips {
   /** Builds a ship over the map from its ground up, and takes the highest of its decks in hand for the whole of it to be seen. */
   private build(plan: ShipPlan): void {
     const { state } = this;
-    const freeboard = plan.hasHold ? 0 : FREEBOARD;
-    let top = 1;
+    const foot = plan.hasHold ? 0 : FREEBOARD;
+    const count = plan.hasHold ? 3 : 2;
+    const floorName = this.t('feature.mapEditor.room.floorLayer');
     state.applyCommitted(() => {
-      const { whole } = state;
-      const heights = this.heightsFor(whole, plan, freeboard);
-      const { decks, cells } = shipLaid(plan, this.wright(), heights);
-      decks.forEach((deck, at) => {
-        if (storeysOf(whole).length <= at) {
-          addStorey(whole);
-          setStoreyRise(whole, at + 1, heights[at - 1] + (at === 1 ? freeboard : 0));
-        }
-        this.layDeck(storeysOf(whole)[at], deck, cells, at === 0 ? freeboard : 0);
-      });
-      top = decks.length;
+      const wright = this.wright();
+      const heights = heightsOnMap(state.whole, count, DECK_CELLS, foot);
+      const { decks, cells } = shipLaid(plan, wright, heights);
+      layBuilding(state.whole, decks, cells, heights, { builder: wright, floorName, foot });
     });
-    state.toStorey(top);
-  }
-
-  /** How tall the decks of a ship are to be, for each to come up to the storey over it where the map has that already. */
-  private heightsFor(whole: MapScene, { hasHold }: ShipPlan, freeboard: number): number[] {
-    const count = hasHold ? 3 : 2;
-    const has = storeysOf(whole).length;
-    return Array.from({ length: count }, (_, at) => {
-      const foot = at === 0 ? freeboard : 0;
-      if (at + 1 < has) return floorAtOf(whole, at + 2) - floorAtOf(whole, at + 1) - foot;
-      const isBuilt = at < has && (storeysOf(whole)[at].things ?? []).some(isWall);
-      return isBuilt ? Math.max(DECK_CELLS, riseOver(storeysOf(whole)[at]) - foot) : DECK_CELLS;
-    });
-  }
-
-  /** Lays one deck of a ship on a storey, in place of whatever was built where it lies. */
-  private layDeck(storey: MapScene, { things, floors }: ShipDeck, cells: ReadonlySet<number>, rise: number): void {
-    const grid = this.grid();
-    const wright = this.wright();
-    const isAboard = (thing: SceneThing) =>
-      (thing.fitting || thing.step) === true &&
-      cellsUnderThing({ ...thing, width: 1, depth: 1 }, grid).some((cell) => cells.has(cell));
-    const rest = withoutBuilt(storey.things ?? [], cells, wright).filter((thing) => !isAboard(thing));
-    storey.things = rest;
-    const was = wallsStanding(storey, grid);
-    storey.things = [...rest, ...things];
-    const byFill = new Map<string, { readonly fill: FillStyle; readonly cells: number[] }>();
-    for (const [cell, fill] of floors) {
-      const key = JSON.stringify(fill);
-      const held = byFill.get(key) ?? { fill, cells: [] };
-      held.cells.push(cell);
-      byFill.set(key, held);
-    }
-    const name = this.t('feature.mapEditor.room.floorLayer');
-    for (const { fill, cells: laid } of byFill.values()) layRoomFloor(storey, laid, fill, name, grid, rise);
-    if (rise === 0) return;
-    const stood = stoodOnFeet(storey, was, {}, wright);
-    const own = new Set(things.map(({ id }) => id));
-    storey.things = stood;
-    const raisedUnder = raisedUnderIn(storey);
-    // What reaches out over the side stands as high as the deck does all the same.
-    storey.things = stood.map((thing) => {
-      if (!own.has(thing.id) || builtKindOf(thing)) return thing;
-      return { ...thing, lift: thing.lift + rise - raisedUnder(thing) };
-    });
+    state.toStorey(count);
   }
 }

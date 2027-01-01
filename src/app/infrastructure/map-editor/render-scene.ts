@@ -24,6 +24,7 @@ import {
   StrokeDash,
   StrokeStyle,
   TextItem,
+  type TextureFill,
 } from '@axe/domain/map-editor/scene';
 import { outlinesOfCorners } from '@axe/domain/map-editor/wall-sides';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -45,10 +46,7 @@ import { drawSteps } from '@axe/infrastructure/map-editor/render-steps';
 import { drawSoftLayer, type MapBox } from '@axe/infrastructure/map-editor/soft-layer';
 import { fillHexPath, strokeHexPath } from '@axe/infrastructure/tabletop/hex-canvas';
 export interface RenderHelpers {
-  texturePattern(
-    fill: { textureId: string; scale: number; rotation: number },
-    cellPx: number
-  ): CanvasPattern | string | null;
+  texturePattern(fill: Omit<TextureFill, 'type'>, cellPx: number): CanvasPattern | string | null;
   stampImage(item: StampItem): CanvasImageSource | null;
   rasterImage?(item: ImageItem): CanvasImageSource | null;
   /** A bundled model seen from straight above, as wide and deep as it stands, or null where there is none to hand. */
@@ -75,7 +73,8 @@ export interface RenderOptions {
 
 function resolveFill(fill: FillStyle, helpers: RenderHelpers, cellPx: number): string | CanvasPattern | null {
   if (fill.type === 'solid') return fill.color;
-  return helpers.texturePattern({ textureId: fill.textureId, scale: fill.scale, rotation: fill.rotation }, cellPx);
+  const { type: _type, ...picture } = fill;
+  return helpers.texturePattern(picture, cellPx);
 }
 
 function dashPattern(dash: StrokeDash, width: number): number[] {
@@ -622,7 +621,9 @@ function keysOf({ cells, split }: CellLayer): string[] {
 }
 
 function fillTold(fill: FillStyle): string {
-  return fill.type === 'solid' ? fill.color : `${fill.textureId}|${fill.scale}|${fill.rotation}`;
+  if (fill.type === 'solid') return fill.color;
+  const { textureId, scale, rotation, from } = fill;
+  return `${textureId}|${scale}|${rotation}${from ? `|${from.x},${from.y}` : ''}`;
 }
 
 /** Adds the outlines of cells of a row to the path being traced, those side by side as one. */

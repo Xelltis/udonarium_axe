@@ -264,6 +264,11 @@ const FURNISHING: readonly Row[] = [
   ['prop_checkoutBack', 1.6, 0.43, 1.38, 1.6, true, false],
   ['prop_magazineRack', 1.3, 0.44, 0.92, 1.3, true, false],
   ['prop_cashMachine', 0.46, 0.507, 1.12, 0.51, true, false],
+  ['prop_spiralStair', 2.54, 2.54, 2, 2.54, false, false],
+  ['prop_ladderShelf', 2, 1.141, 1.9, 2, true, true],
+  ['prop_scrollRack', 1.36, 0.425, 1.38, 1.36, true, false],
+  ['prop_floatingCrystal', 0.86, 0.86, 1.6, 0.86, true, false],
+  ['prop_greatTelescope', 1.6, 2.155, 2.524, 1.98, true, true],
 ];
 
 /**
@@ -320,6 +325,8 @@ const SETTLEMENT: readonly Row[] = [
   ['amakan_wall', 1, 1, 1, 1, true, true],
   ['shop_wall', 1, 1, 1, 1, true, true],
   ['conv_wall', 1, 1, 1, 1, true, true],
+  ['tower_wall', 1, 1, 1, 1, true, true],
+  ['tower_parapet', 1, 1, 1, 1, true, false],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -455,6 +462,8 @@ const CAPPED: ReadonlySet<string> = new Set([
     'amakan_wall',
     'shop_wall',
     'conv_wall',
+    'tower_wall',
+    'tower_parapet',
     'ship_rail_wall',
     'ship_baluster_wall',
   ],

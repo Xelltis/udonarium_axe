@@ -28,6 +28,20 @@ describe('createImageTexturePattern', () => {
     expect(createImageTexturePattern(ctx, img, 32)).toBeNull();
   });
 
+  it('lays the picture from where it is told to, in cells, and from the corner of the map where it is not', () => {
+    const laid: [number, number][] = [];
+    const pattern = { setTransform: (m: DOMMatrix) => laid.push([m.e, m.f]) } as unknown as CanvasPattern;
+    const img = { width: 50, height: 50 } as unknown as CanvasImageSource;
+    createImageTexturePattern(patternCtx(pattern), img, 32, 1.5, 90, 8, { x: 2, y: -0.5 });
+    createImageTexturePattern(patternCtx(pattern), img, 32, 1.5, 90, 8);
+    if (typeof DOMMatrix !== 'undefined') {
+      expect(laid).toEqual([
+        [64, -16],
+        [0, 0],
+      ]);
+    }
+  });
+
   it('scales the source so its width maps to 2 cells', () => {
     const transforms: { a: number; d: number }[] = [];
     const pattern = {

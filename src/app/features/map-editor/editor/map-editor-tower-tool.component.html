@@ -1,0 +1,43 @@
+<p class="text-ui-muted narrow:hidden m-0 shrink-0 text-[12px]">{{ 'feature.mapEditor.tower.how' | transloco }}</p>
+<div
+  class="bg-ui-elevated border-ui-border-panel rounded-ui-sm narrow:hidden flex shrink-0 flex-col gap-1.5 overflow-hidden border border-solid"
+>
+  <div class="grid grid-cols-4 bg-[radial-gradient(circle_at_50%_42%,#8a94a4,#4b5463)]">
+    @for (picture of pictures; track picture) {
+      <img class="aspect-square w-full object-contain" [src]="picture" alt="" loading="lazy" draggable="false" />
+    }
+  </div>
+  <p class="text-ui-muted m-0 px-2 pb-1.5 text-[11px]/snug">
+    {{ 'feature.mapEditor.tower.about' | transloco: reach }}
+  </p>
+</div>
+<div class="flex shrink-0 flex-col gap-2 text-[12px]">
+  <div class="flex items-center gap-2" role="group" [attr.aria-label]="'feature.mapEditor.tower.levels' | transloco">
+    <span class="text-ui-muted shrink-0">{{ 'feature.mapEditor.tower.levels' | transloco }}</span>
+    <div class="border-ui-border-panel rounded-ui-sm flex gap-0.5 border border-solid p-0.5">
+      @for (count of counts; track count) {
+        <button
+          type="button"
+          class="hover:bg-ui-hover rounded-ui-sm m-0 h-7 w-9 cursor-pointer border-0 text-[12px]"
+          [class.bg-ui-accent-bg]="towers.levels() === count"
+          [class.text-ui-accent]="towers.levels() === count"
+          [class.bg-transparent]="towers.levels() !== count"
+          [attr.aria-pressed]="towers.levels() === count"
+          [attr.data-testid]="'map-editor-tower-levels-' + count"
+          (click)="towers.setLevels(count)"
+        >
+          {{ count }}
+        </button>
+      }
+    </div>
+  </div>
+  <label class="flex cursor-pointer items-center gap-1.5 select-none">
+    <input
+      type="checkbox"
+      data-testid="map-editor-tower-fitted"
+      [ngModel]="towers.isFitted()"
+      (ngModelChange)="towers.isFitted.set($event)"
+    />
+    {{ 'feature.mapEditor.tower.fitted' | transloco }}
+  </label>
+</div>

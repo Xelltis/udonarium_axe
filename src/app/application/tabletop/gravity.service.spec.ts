@@ -8,6 +8,7 @@ import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-ch
 import { ensureGroundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
 import { TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
+import { SPIRAL_STAIR } from '@axe/domain/tabletop/winding-stair';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 /** A registered piece drawn in an element of its own. */
@@ -267,6 +268,20 @@ describe('applying gravity through the spatial index', () => {
     applyNow(svc);
 
     expect(char.object.posZ).toBeCloseTo(50);
+  });
+
+  it('leaves a character on the tread of a stair that winds it stands on, and lets one over the lowest down to that', () => {
+    // Two cells high about a post in the middle of it, come onto from the south and going up by the west.
+    const stair = makeTerrain({ x: 0, y: 0, w: 2, d: 2, h: 2, identifier: 'stair' });
+    (stair.object as Terrain).modelIdentifier = SPIRAL_STAIR;
+    const climbing = makeCharacter({ x: 50, y: 0, posZ: 62.5 });
+    const dropped = makeCharacter({ x: 0, y: 50, posZ: 90 });
+    const svc = setup([stair, climbing, dropped]);
+
+    applyNow(svc);
+
+    expect(climbing.object.posZ).toBe(62.5);
+    expect(dropped.object.posZ).toBe(12.5);
   });
 
   it('rests a character at the foot of a ramp on the floor', () => {

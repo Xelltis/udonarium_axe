@@ -95,7 +95,9 @@ const DEG_PLACES = 1000;
  * as far as the side, so that its runs meet at their corners and at their junctions and run on into
  * the doors hung in them, on squares and on hexes alike, each cell's arms in the order they turn to
  * from east. A block that reaches out to nothing is left out, as are the doors, which are drawn as
- * they hang, but for those in a wall that runs past the middle of their cell, told where it does with no arms. A pier stands alone, whole or broken off, reaching out to nothing and reached by nothing.
+ * they hang, but for those in a wall that runs past the middle of their cell, told where it does with no arms. Where a wall
+ * turns between two cells of it, as from a side of a tower to one aslant, it is told of there with no arms as well, for its
+ * corner to stand there. A pier stands alone, whole or broken off, reaching out to nothing and reached by nothing.
  * Walls of one storey of a building reach out to none of another, over or under them.
  */
 export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<string, WallJoinCell[]> {
@@ -184,6 +186,9 @@ function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<st
           ...(lookOf ? { lookOf } : {}),
           ...(roomsOf ? { indoors: roomsOf(next) } : {}),
         });
+        if (isSided && wall && next > index && turnsBetween(meet, side, lines.middleOf(next))) {
+          ends.push({ ...side, arms: [], wears: '' });
+        }
         if (isLeant) {
           // It goes on to where the wall it leans on stands, past the side of its own cell.
           const from = lines.middleOf(next);
@@ -207,6 +212,17 @@ function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<st
 /** The name a model goes by, for one that comes with the app. */
 function nameOf(model: string): string {
   return bundledMapModelName(model) ?? model;
+}
+
+/** How much a wall has to turn between two cells for its corner to stand there, in degrees. */
+const TURNS_FROM = 5;
+
+/** Whether a wall that goes from one point to another by way of a third turns there. */
+function turnsBetween(from: CellPoint, by: CellPoint, to: CellPoint): boolean {
+  const came = Math.atan2(by.y - from.y, by.x - from.x);
+  const goes = Math.atan2(to.y - by.y, to.x - by.x);
+  const off = Math.abs(((goes - came) * 180) / Math.PI) % 360;
+  return Math.min(off, 360 - off) > TURNS_FROM;
 }
 
 /** An arm from one point to another: the way it turns to and how long it is. */

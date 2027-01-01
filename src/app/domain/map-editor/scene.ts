@@ -17,8 +17,17 @@ export const DEFAULT_SCENE_GRID_COLOR = '#00000059';
 
 export type LayerKind = 'cell' | 'shape' | 'stamp' | 'freehand' | 'text' | 'image' | 'function' | 'relief';
 
-export type FillStyle =
-  { type: 'solid'; color: string } | { type: 'texture'; textureId: string; scale: number; rotation: number };
+export type FillStyle = { type: 'solid'; color: string } | TextureFill;
+
+/** A picture laid again and again over what is filled with it. */
+export interface TextureFill {
+  type: 'texture';
+  textureId: string;
+  scale: number;
+  rotation: number;
+  /** Where on the board a corner of it lies, in cells; left out, at the corner of the board. */
+  from?: { readonly x: number; readonly y: number };
+}
 
 export type StrokeDash = 'solid' | 'dashed' | 'dotted' | 'dashdot' | 'longdash';
 

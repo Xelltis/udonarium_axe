@@ -11,6 +11,7 @@ import {
   SlopePoint,
   SlopeRoof,
 } from '@axe/domain/tabletop/terrain-slope-roof';
+import { treadHeightPxAt, windsUp } from '@axe/domain/tabletop/winding-stair';
 
 /** How a surface leans under a point: the way it runs down, and how steeply. */
 export interface SurfaceLean {
@@ -35,6 +36,11 @@ export function terrainSlopeRoofOf(terrain: DrawnBlock, gridSize: number, gridTy
     terrain.height * gridSize,
     gridSlopeKind(gridType)
   );
+}
+
+/** Whether the top of a block stands as high everywhere, rather than sloping or winding up as a stair does (see {@link terrainTopPxAt}). */
+export function hasLevelTop(terrain: DrawnBlock, gridSize: number, gridType: GridType): boolean {
+  return !windsUp(terrain) && terrainSlopeRoofOf(terrain, gridSize, gridType) === null;
 }
 
 /** The outline of a block's top, in pixels from the corner the block is drawn from. */
@@ -62,7 +68,8 @@ export function terrainTopOutline(terrain: DrawnBlock, gridSize: number, gridTyp
  * How high the top of a block stands over one point of the table, in pixels above the floor.
  *
  * A flat block stands the same height everywhere; a sloping one is read where it is stood on,
- * so a piece walked up a ramp climbs it rather than stepping onto the high end of it.
+ * so a piece walked up a ramp climbs it rather than stepping onto the high end of it, and a stair that
+ * winds round a post tread by tread.
  */
 export function terrainTopPxAt(
   terrain: DrawnBlock,
@@ -72,6 +79,7 @@ export function terrainTopPxAt(
   y: number
 ): number {
   const base = terrain.altitude * gridSize + terrain.posZ;
+  if (windsUp(terrain)) return base + treadHeightPxAt(terrain, gridSize, x, y);
   const roof = terrainSlopeRoofOf(terrain, gridSize, gridType);
   if (!roof) return base + terrain.height * gridSize;
   const local = intoBlock(terrain, gridSize, x, y);

@@ -1,4 +1,5 @@
 import { stepsOfFlight } from '@axe/domain/map-editor/block-stairs';
+import type { BuildingStorey } from '@axe/domain/map-editor/building-laying';
 import { doorAcross, doorLook } from '@axe/domain/map-editor/doors';
 import { type Fitter, roomFitted } from '@axe/domain/map-editor/room-fitting';
 import { wallOfStyle, wallsOver } from '@axe/domain/map-editor/room-making';
@@ -29,11 +30,8 @@ export interface Shipwright extends Fitter {
   readonly stairs: { readonly name: string; readonly picture: string; readonly tileCells: number };
 }
 
-/** One deck of a ship: what stands on it, and what each of its cells is laid with. */
-export interface ShipDeck {
-  readonly things: readonly SceneThing[];
-  readonly floors: ReadonlyMap<number, FillStyle>;
-}
+/** One deck of a ship. */
+export type ShipDeck = BuildingStorey;
 
 /** A ship built: its decks from the lowest up, and all the cells it is over. */
 export interface ShipLaid {

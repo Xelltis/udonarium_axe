@@ -56,6 +56,7 @@ import { LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS } from '@axe/domain/map-editor/soft
 import { SLAB_COLOUR } from '@axe/domain/map-editor/storeys';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { thingAlong } from '@axe/domain/map-editor/thing-ray';
+import { TOWER_REACH } from '@axe/domain/map-editor/tower-hull';
 import { cellCenterOf, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import type { GroundPoint } from '@axe/domain/tabletop/ground/ground-along';
@@ -113,6 +114,8 @@ import { MapEditorThingDetailsComponent } from '@axe/features/map-editor/editor/
 import { type HandKeys, MapEditorThingHands } from '@axe/features/map-editor/editor/map-editor-thing-hands';
 import { MapEditorThingListComponent } from '@axe/features/map-editor/editor/map-editor-thing-list.component';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
+import { MapEditorTowerToolComponent } from '@axe/features/map-editor/editor/map-editor-tower-tool.component';
+import { MapEditorTowers } from '@axe/features/map-editor/editor/map-editor-towers';
 import {
   MapEditorView3dComponent,
   type View3dLight,
@@ -312,6 +315,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorRooms,
     MapEditorGardens,
     MapEditorShips,
+    MapEditorTowers,
     MapEditorLooks,
     MapEditorFilesService,
     MapEditorDraftsService,
@@ -340,6 +344,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorGardenBarComponent,
     MapEditorGardenToolComponent,
     MapEditorShipToolComponent,
+    MapEditorTowerToolComponent,
     MapEditorRoomBarComponent,
     MapEditorRoomCardComponent,
     MapEditorRoomToolComponent,
@@ -357,6 +362,7 @@ export class MapEditorPanelComponent {
   protected readonly rooms = inject(MapEditorRooms);
   protected readonly gardens = inject(MapEditorGardens);
   protected readonly ships = inject(MapEditorShips);
+  protected readonly towers = inject(MapEditorTowers);
   protected readonly looks = inject(MapEditorLooks);
   protected readonly steps = inject(MapEditorSteps);
   protected readonly storeys = inject(MapEditorStoreys);
@@ -496,6 +502,7 @@ export class MapEditorPanelComponent {
     { tool: 'wall', icon: 'border_outer', key: 'W' },
     { tool: 'garden', icon: 'park', key: 'N' },
     { tool: 'ship', icon: 'sailing', key: 'Y' },
+    { tool: 'tower', icon: 'castle', key: 'O' },
     { tool: 'cellPaint', icon: 'edit', key: 'B' },
     {
       tool: 'cellErase',
@@ -530,7 +537,7 @@ export class MapEditorPanelComponent {
       id: 'building',
       icon: 'meeting_room',
       labelKey: 'feature.mapEditor.tools.building',
-      tools: ['room', 'wall', 'garden', 'ship'],
+      tools: ['room', 'wall', 'garden', 'ship', 'tower'],
     },
     {
       id: 'floor',
@@ -792,6 +799,7 @@ export class MapEditorPanelComponent {
         this.rooms.callOff();
         this.gardens.callOff();
         this.ships.callOff();
+        this.towers.callOff();
         this.looks.callOff();
         this.steps.callOff();
         this.takeUpRole(tool);
@@ -1057,6 +1065,7 @@ export class MapEditorPanelComponent {
     if (this.state.tool() === 'look') return lookMarksOf(looks.draft(), looks.picked(), looks.grid());
     if (this.state.tool() === 'garden') return this.gardenMarks();
     if (this.state.tool() === 'ship') return this.shipMarks();
+    if (this.state.tool() === 'tower') return { draft: this.towers.draft(), picked: null, over: null };
     const [box, room, wall] = [rooms.draft(), rooms.room(), rooms.wall()];
     const draft = box && {
       ...cellsOfBox(box, rooms.grid(), rooms.style().wall),
@@ -1405,6 +1414,10 @@ export class MapEditorPanelComponent {
       this.handling.set(true);
       return this.ships.down(this.toSpot(event));
     }
+    if (this.state.tool() === 'tower') {
+      this.handling.set(true);
+      return this.towers.down(this.toSpot(event));
+    }
     if (this.state.tool() === 'look') {
       this.handling.set(true);
       return this.looks.down(this.toSpot(event), event.altKey);
@@ -1556,6 +1569,7 @@ export class MapEditorPanelComponent {
       return;
     }
     if (this.state.tool() === 'ship') return this.ships.move(this.toSpot(event));
+    if (this.state.tool() === 'tower') return this.towers.move(this.toSpot(event));
     if (this.state.tool() === 'look') {
       this.gesture.lastMove = pos;
       this.looks.move(this.toSpot(event));
@@ -1592,6 +1606,7 @@ export class MapEditorPanelComponent {
     }
     if (this.state.tool() === 'garden') return this.endGarden();
     if (this.state.tool() === 'ship') return this.endShip();
+    if (this.state.tool() === 'tower') return this.endTower();
     if (this.state.tool() === 'look') return this.looks.up();
     if (this.state.tool() === 'steps') return this.steps.up();
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
@@ -1611,6 +1626,14 @@ export class MapEditorPanelComponent {
   /** Builds the ship drawn, or says how much room one needs. */
   private endShip(): void {
     if (this.ships.up() === 'tooSmall') this.notice.show(this.t('feature.mapEditor.ship.tooSmall', { ...LEAST_SHIP }));
+  }
+
+  /** Builds the tower drawn, or says how much room one needs. */
+  private endTower(): void {
+    const end = this.towers.up();
+    if (end === 'tooSmall' || end === 'offBoard') {
+      this.notice.show(this.t(`feature.mapEditor.tower.${end}`, { ...TOWER_REACH }));
+    }
   }
 
   protected setReliefBrush(change: Partial<ReliefBrush>): void {

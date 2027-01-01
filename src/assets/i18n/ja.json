@@ -291,7 +291,9 @@
       "lozenge_parquet": "菱形の寄せ木",
       "door_shop": "上下に割れた店の戸",
       "white_shopfloor": "コンビニの白い床",
-      "door_auto": "ガラスの自動の戸"
+      "door_auto": "ガラスの自動の戸",
+      "star_mosaic": "星図のモザイク",
+      "door_tower": "鋲を打った塔の戸"
     },
     "reorder": {
       "toTop": "いちばん上へ",
@@ -4542,7 +4544,12 @@
           "checkout": "レジ台",
           "checkoutBack": "レジの後ろの棚",
           "magazineRack": "雑誌の棚",
-          "cashMachine": "ATM"
+          "cashMachine": "ATM",
+          "spiralStair": "螺旋階段",
+          "ladderShelf": "はしご付きの高い本棚",
+          "scrollRack": "巻物の棚",
+          "floatingCrystal": "浮かぶ水晶",
+          "greatTelescope": "天文台の大望遠鏡"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -4654,7 +4661,8 @@
           "door_izba": "丸太の家の低い板戸",
           "door_bamboo": "竹の引き戸",
           "door_shop": "上下に割れた店の戸",
-          "door_auto": "ガラスの自動の戸"
+          "door_auto": "ガラスの自動の戸",
+          "door_tower": "鋲を打った塔の戸"
         },
         "kind": {
           "battlefield": "戦場",
@@ -6902,7 +6910,8 @@
         "steps": "段・階段",
         "ground": "地面の高さ",
         "garden": "庭",
-        "ship": "船"
+        "ship": "船",
+        "tower": "塔"
       },
       "relief": {
         "hint": "卓の地面を盛る・削る・ならす・平らにし、草・土・岩・砂で塗ります。書き出す画像には入らず、「卓に出す」で卓の地面になります。塗りは筆を入れた区画（16マス四方）ごとに卓へ書き、ほかの区画は卓の塗りのまま残します。"
@@ -7808,7 +7817,14 @@
         "model_prop_checkout": "レジ台",
         "model_prop_checkoutBack": "レジの後ろの棚",
         "model_prop_magazineRack": "雑誌の棚",
-        "model_prop_cashMachine": "ATM"
+        "model_prop_cashMachine": "ATM",
+        "model_tower_wall": "塔の石壁",
+        "model_tower_parapet": "塔の胸壁",
+        "model_prop_spiralStair": "螺旋階段",
+        "model_prop_ladderShelf": "はしご付きの高い本棚",
+        "model_prop_scrollRack": "巻物の棚",
+        "model_prop_floatingCrystal": "浮かぶ水晶",
+        "model_prop_greatTelescope": "天文台の大望遠鏡"
       },
       "shelf": {
         "search": "素材を探す",
@@ -8052,7 +8068,8 @@
         "deed_pickGarden": "庭を選ぶ",
         "deed_moveGarden": "庭ごと動かす",
         "deed_roomApart": "隣の壁に寄せない",
-        "deed_ship": "船を作る"
+        "deed_ship": "船を作る",
+        "deed_tower": "塔を建てる"
       },
       "shown": {
         "title": "表示",
@@ -8150,7 +8167,13 @@
         "opening_shut": "閉めた売り窓",
         "style_convenienceStore": "コンビニ",
         "kind_salesFloor": "売り場",
-        "kind_backRoom": "控室"
+        "kind_backRoom": "控室",
+        "style_stoneTower": "石の塔",
+        "kind_greatHall": "広間",
+        "kind_library": "書庫",
+        "kind_laboratory": "錬金の工房",
+        "kind_observatory": "天文台",
+        "kind_guardroom": "衛兵の詰め所"
       },
       "soft": {
         "title": "塗り方",
@@ -8225,6 +8248,14 @@
         "hold": "甲板の下の船内も作る",
         "fitted": "物も置く",
         "tooSmall": "船は{{long}}×{{across}}マスから作れます"
+      },
+      "tower": {
+        "how": "塔のまん中から外へ引くと、階と螺旋階段のそろった塔が1回で建ちます。階段は引いた側に付きます。できた後は、部屋や物と同じように1つずつ直せます",
+        "about": "下から広間・書庫・錬金の工房・天文台の順に重なり、屋上に胸壁が付きます。まん中から壁まで{{least}}〜{{most}}マス",
+        "levels": "階の数",
+        "fitted": "家具も置く",
+        "tooSmall": "塔は、まん中から壁まで{{least}}マスから建てられます",
+        "offBoard": "塔が地図の外にはみ出します。もう少し内側から引いてください"
       }
     },
     "mapImport": {

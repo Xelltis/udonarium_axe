@@ -2,6 +2,7 @@ import { TabletopOverlapRegistryEntry } from '@axe/application/ui/tabletop-overl
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
+import { SPIRAL_STAIR } from '@axe/domain/tabletop/winding-stair';
 import {
   buildClimbBlocks,
   buildContactProbe,
@@ -89,6 +90,14 @@ describe('slopeTopReader()', () => {
     const level = block({ identifier: 'level' });
     expect(slopeTopReader(level, 'floor', TABLE)).toBeUndefined();
     expect(slopeTopReader(level, 'north-wall', TABLE)).toBeUndefined();
+  });
+
+  it('reads a stair that winds tread by tread', () => {
+    const stair = block({ identifier: 'stair' });
+    Object.assign(stair, { width: 2, depth: 2, height: 2, modelIdentifier: SPIRAL_STAIR });
+    const { x, y } = stair.location;
+    const top = slopeTopReader(stair, 'floor', TABLE)!;
+    expect([top(x + 25, y + 75), top(x + 25, y + 25), top(x + 75, y + 75)]).toEqual([12.5, 37.5, 87.5]);
   });
 });
 

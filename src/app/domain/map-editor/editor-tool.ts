@@ -25,10 +25,11 @@ export type EditorTool =
   | 'wall'
   | 'garden'
   | 'ship'
+  | 'tower'
   | 'look';
 
 /** The tools that work on the ground of a map, of which a storey over it has none. */
-export const GROUND_TOOLS: ReadonlySet<EditorTool> = new Set(['relief', 'look', 'garden', 'ship']);
+export const GROUND_TOOLS: ReadonlySet<EditorTool> = new Set(['relief', 'look', 'garden', 'ship', 'tower']);
 
 export type LineKind = 'straight' | 'polyline' | 'curve' | 'closedCurve';
 

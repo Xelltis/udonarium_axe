@@ -349,6 +349,46 @@ const CONVENIENCE_PLANS: readonly FurnishingPlan[] = [
   { piece: 'crate', arrangement: 'corners', roles: [DeadEnd], every: 5, set: 'storeroom' },
 ];
 
+/** What the floors of a tower are furnished with: a hall to come into, where a wizard sleeps, reads, brews and watches the stars, and what one kept by soldiers has. */
+const TOWER_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'fireplace', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'greatHall' },
+  { piece: 'tableWood', arrangement: 'scatter', roles: [Hall], every: 22, set: 'greatHall' },
+  { piece: 'chairWood', arrangement: 'scatter', roles: [Hall], every: 12, set: 'greatHall' },
+  { piece: 'cupboard', arrangement: 'wall', roles: [Hall], every: 40, most: 1, set: 'greatHall' },
+  { piece: 'candelabra', arrangement: 'scatter', roles: [Hall], every: 30, set: 'greatHall' },
+  { piece: 'greatTelescope', arrangement: 'centre', roles: [Hall], every: 0, set: 'observatory' },
+  { piece: 'scrollRack', arrangement: 'wall', farFirst: true, roles: [Hall], every: 24, most: 2, set: 'observatory' },
+  { piece: 'writingDesk', arrangement: 'wall', roles: [Hall], every: 40, most: 1, set: 'observatory' },
+  { piece: 'orrery', arrangement: 'scatter', roles: [Hall], every: 44, set: 'observatory' },
+  { piece: 'canopyBed', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 60, most: 1, set: 'bedroom' },
+  { piece: 'wardrobe', arrangement: 'wall', roles: [Chamber], every: 40, most: 1, set: 'bedroom' },
+  { piece: 'chestWood', arrangement: 'wall', roles: [Chamber], every: 30, most: 1, set: 'bedroom' },
+  { piece: 'writingDesk', arrangement: 'wall', roles: [Chamber], every: 50, most: 1, set: 'bedroom' },
+  { piece: 'ladderShelf', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 8, most: 5, set: 'library' },
+  { piece: 'scrollRack', arrangement: 'wall', roles: [Chamber], every: 26, most: 2, set: 'library' },
+  { piece: 'lectern', arrangement: 'centre', roles: [Chamber], every: 0, set: 'library' },
+  { piece: 'bookPile', arrangement: 'corners', roles: [Chamber], every: 16, set: 'library' },
+  { piece: 'cauldron', arrangement: 'centre', roles: [Chamber], every: 0, set: 'laboratory' },
+  {
+    piece: 'alchemyTable',
+    arrangement: 'wall',
+    farFirst: true,
+    roles: [Chamber],
+    every: 16,
+    most: 2,
+    set: 'laboratory',
+  },
+  { piece: 'potionShelf', arrangement: 'wall', roles: [Chamber], every: 20, most: 2, set: 'laboratory' },
+  { piece: 'floatingCrystal', arrangement: 'scatter', roles: [Chamber], every: 40, set: 'laboratory' },
+  { piece: 'bunkBed', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 16, most: 3, set: 'guardroom' },
+  { piece: 'weaponRack', arrangement: 'wall', roles: [Chamber], every: 20, most: 2, set: 'guardroom' },
+  { piece: 'tableWood', arrangement: 'scatter', roles: [Chamber], every: 30, set: 'guardroom' },
+  {
+    ...{ piece: 'barrel', arrangement: 'corners', roles: [DeadEnd], every: 5, set: 'storeroom' },
+    pieces: ['barrel', 'crate', 'flourSacks', 'storageJars'],
+  },
+];
+
 /** The front every kind of room that sells to the street has. */
 const SHOP_FRONT: Openings = { look: 'stall', front: 'arched' };
 
@@ -487,6 +527,17 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
     frontDoor: { door: 'door_auto', doorStyle: 'slide', hangsOwnDoors: true },
     lighting: { wall: ['fluorescent'], open: [], colors: ['#f4f7ff'] },
     roomSets: { hall: ['salesFloor'], chamber: ['backRoom'], deadEnd: ['storeroom'] },
+  }),
+  dwelling({
+    ...{ id: 'stoneTower', wall: 'tower_wall', face: 'wall_rubble', floor: 'castle_flags' },
+    kindFloors: { library: 'lozenge_parquet', bedroom: 'oak_parquet', observatory: 'star_mosaic' },
+    ...{ door: 'door_tower', doorStyle: 'swing', plans: TOWER_PLANS },
+    lighting: { wall: ['sconce'], open: [] },
+    roomSets: {
+      hall: ['greatHall', 'observatory'],
+      chamber: ['library', 'laboratory', 'bedroom', 'guardroom'],
+      deadEnd: ['storeroom'],
+    },
   }),
 ];
 

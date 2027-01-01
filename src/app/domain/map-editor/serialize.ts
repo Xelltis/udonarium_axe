@@ -79,11 +79,14 @@ function sanitizeFill(value: unknown): FillStyle | null {
     return { type: 'solid', color: typeof v['color'] === 'string' ? v['color'] : '#000000' };
   }
   if (v['type'] === 'texture' && typeof v['textureId'] === 'string') {
+    const from = v['from'] as Record<string, unknown> | undefined;
+    const [x, y] = [from?.['x'], from?.['y']];
     return {
       type: 'texture',
       textureId: normalizeTextureId(v['textureId']),
       scale: isFiniteNumber(v['scale']) ? (v['scale'] as number) : 1,
       rotation: isFiniteNumber(v['rotation']) ? (v['rotation'] as number) : 0,
+      ...(isFiniteNumber(x) && isFiniteNumber(y) ? { from: { x: x as number, y: y as number } } : {}),
     };
   }
   return null;

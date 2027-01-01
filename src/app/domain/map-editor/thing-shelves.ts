@@ -62,7 +62,7 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ['bridge', /^(span|bridge|pier)_/],
   ['door', /^prop_floorHatch$/],
   ['light', /^prop_(andon|stoneLantern|sternLantern)$/],
-  ['wall', /_wall(_|$)|_fence$|^palisade_spikes$/],
+  ['wall', /_wall(_|$)|_fence$|_parapet$|^palisade_spikes$/],
   [
     'laid',
     /^prop_(rugMedallion|modernRug|redCarpet|blueCarpet|furPelt|fallenLeaves|petals|strawLitter|mossPatch|cobweb|floorCracks|scorchMark|bloodSplatter|footprints|cartRuts|puddle|hazardStripes|landingPad|guideLights|floorVent|cableRun|coolantSpill|scatteredPapers|crosswalk|roadArrow|parkingBay|manhole|oilStain|tyreMarks|steppingStones|talismans|courtLines|hopscotch)$/,
@@ -95,6 +95,8 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
     'trade',
     /^prop_(drawerWall|scaleCounter|paperCounter|openTubs|clothShelf|hangingMeat|plateDresser|bellowsForge|slackTub|joinersBench|pottersWheel|potteryKiln|potteryShelf|printingPress|typeCase|dryingSheets|glassFurnace|tailorsTable|goodsGondola|drinkCooler|chilledCase|checkout|checkoutBack|magazineRack|cashMachine)$/,
   ],
+  ['magic', /^prop_(ladderShelf|scrollRack|floatingCrystal|greatTelescope)$/],
+  ['cellar', /^prop_spiralStair$/],
   ['home', /^prop_(sofa|television|refrigerator|kitchenCounter|washingMachine)$/],
   ['war', /^prop_(ballista|catapult|trainingDummy|archeryTarget|pillory|gallows|warTable)$/],
   ['ruin', /^prop_(runestone|trilithon|obelisk|marbleColumn|brokenColumn|fallenPillar)$/],

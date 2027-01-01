@@ -281,12 +281,12 @@ export function floorLaidOver(
       else if (pieces[0] !== outline) shared.set(cell, by);
     }
   }
-  const trimmed = trimmedToWalls(cells, walls, grid);
+  const trimmed = trimmedToWalls(cells, painted, walls, grid);
   for (const cell of trimmed.keys()) if (!shared.has(cell)) shared.set(cell, []);
   const mask = new Uint8Array(grid.cols * grid.rows);
   for (const cell of cells) if (!shared.has(cell)) mask[cell] = 1;
   const isHex = isHexGrid(grid.type);
-  const { insetOf, partsOf } = floorEndsAt(cells, walls, grid);
+  const { insetOf, partsOf } = floorEndsAt(painted, walls, grid);
   const whole = mergeMaskToRects(mask, grid.cols, grid.rows, isHex ? 1 : LONGEST_SLAB)
     .flatMap(({ x, y, w, h }) => partsOf({ col: x, row: y, width: w, height: h }))
     .map((box) => ({ ...box, inset: insetOf(box) }));
@@ -345,10 +345,11 @@ function pieceBeside(piece: readonly MapSpot[], part: number): PieceBeside {
 /**
  * What is laid of the cells whose outer walls take more off them than a strip along a side, as all of them on hexes do,
  * and on squares one that runs aslant and one that turns in round a court: what lies within those walls, for the floor not
- * to stand out past them.
+ * to stand out past them. `painted` are all the cells of the floor, those a stair takes the whole of among them.
  */
 function trimmedToWalls(
   floor: ReadonlySet<number>,
+  painted: ReadonlySet<number>,
   walls: readonly SceneThing[],
   grid: CellGrid
 ): Map<number, readonly (readonly MapSpot[])[]> {
@@ -360,7 +361,7 @@ function trimmedToWalls(
     const wall = built.get(cell);
     if (!wall) continue;
     const looks = cellsLookedTo(cell, lines, grid);
-    const within = [...looks.keys()].filter((corner) => looks[corner] === WITHIN_WALLS || floor.has(looks[corner]));
+    const within = [...looks.keys()].filter((corner) => looks[corner] === WITHIN_WALLS || painted.has(looks[corner]));
     const isTurnedIn = within.length === looks.length - 1 && isJoinedWall(wall.thing);
     if (!isHex && !isTurnedIn && !meetingIn(cell, lines, grid).meet) continue;
     if (within.length > 0 && within.length < looks.length) {

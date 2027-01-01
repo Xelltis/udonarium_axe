@@ -25,7 +25,8 @@ prop_crewBunks prop_cryoPod prop_specimenTank prop_tansu prop_tokonoma prop_kama
 prop_shoeLockers prop_handWash prop_divan prop_clayOven prop_waterJars prop_whiteStove
 prop_wallBench prop_woodRack prop_porchSteps prop_bambooBed prop_clayStove prop_bambooLadder prop_drawerWall
 prop_openTubs prop_clothShelf prop_plateDresser prop_bellowsForge prop_potteryShelf prop_typeCase prop_hangingMeat
-prop_drinkCooler prop_chilledCase prop_checkoutBack prop_magazineRack prop_cashMachine light_sconce`.split(/\s+/)
+prop_drinkCooler prop_chilledCase prop_checkoutBack prop_magazineRack prop_cashMachine prop_ladderShelf prop_scrollRack
+light_sconce`.split(/\s+/)
 );
 
 /**
@@ -48,7 +49,7 @@ export function hasBack(thing: { readonly look: Pick<ThingLook, 'model'> }): boo
 }
 
 /** The models made as walls: a dungeon's kits, and the walls of a village and a fort, which join those beside them. */
-const WALL_MODEL = /^wall_|_wall(_|$)/;
+const WALL_MODEL = /^wall_|_wall(_|$)|_parapet$/;
 
 /**
  * Whether a thing is wall, which things with a back stand against: one drawn as a wall's model that is
@@ -131,6 +132,7 @@ const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
       'prop_workLight',
       'prop_sternLantern',
       'prop_lighthouse',
+      'prop_floatingCrystal',
     ] as const
   ).map((id) => [id, LightPreset.LANTERN] as const),
   ...(

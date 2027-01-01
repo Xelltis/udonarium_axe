@@ -1,10 +1,12 @@
 import { stepsOfFlight } from '@axe/domain/map-editor/block-stairs';
 import { type Flight, flightBetween, stairsLaid } from '@axe/domain/map-editor/ground-shapes';
-import { wellsOverGround, wellsOverStairs } from '@axe/domain/map-editor/stairwells';
+import { SPIRAL_STAIR, wellsOverGround, wellsOverStairs } from '@axe/domain/map-editor/stairwells';
+import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { areaOf, isWithin } from '@axe/domain/tabletop/convex-outline';
 import { cellCenterOf, cellCount, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 
 const FLOOR = 2.5;
 const LOOK = { rise: FLOOR, upTo: FLOOR };
@@ -103,5 +105,25 @@ describe('what is cut out of a floor for a stair of blocks', () => {
     expect(areaOf(well)).toBeCloseTo(8, 1);
     expect(isWithin(well, { x: 4 + way.x * 2, y: 4 + way.y * 2 }, 0.99)).toBe(true);
     expect(wellsOverStairs(steps, FLOOR + 2)).toEqual([]);
+  });
+});
+
+describe('what is cut out of a floor for a stair that winds round a post', () => {
+  const made = bundledThing(placeableModelOf(SPIRAL_STAIR)!, 'stair');
+  const stair = { ...made, id: 'stair', x: 5.5, y: 4.5, width: 1.5, depth: 1.5, turn: 30 };
+
+  it('is as near round as few sides come, with all of the stair in it and little more', () => {
+    const [well, ...more] = wellsOverStairs([stair], made.look.height);
+    expect(more).toEqual([]);
+    for (let at = 0; at < 24; at++) {
+      const angle = (at * Math.PI) / 12;
+      expect(isWithin(well, { x: 5.5 + Math.cos(angle) * 0.749, y: 4.5 + Math.sin(angle) * 0.749 })).toBe(true);
+    }
+    expect(areaOf(well)).toBeLessThan(1.5 * 1.5);
+  });
+
+  it('is nothing for one that comes up to another floor than that', () => {
+    expect(wellsOverStairs([stair], made.look.height + 1.5)).toEqual([]);
+    expect(wellsOverStairs([{ ...stair, lift: 1.5 }], made.look.height + 1.5)).toHaveLength(1);
   });
 });

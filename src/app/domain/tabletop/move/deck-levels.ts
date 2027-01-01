@@ -15,6 +15,7 @@ import { storeyFloorOf, storeyOf } from '@axe/domain/tabletop/storeys/storey-tag
 import { type Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
+import { isInPost, treadThickPx, windsUp } from '@axe/domain/tabletop/winding-stair';
 
 /** The level of a cell that is its ground. */
 export const GROUND_LEVEL = 0;
@@ -61,8 +62,12 @@ export interface DeckLevels {
   onto(cell: number, from: number, level: number): number;
 }
 
-/** Whether a block hangs over the ground with room to walk under it, and is walked on, as a bridge or an upper floor is. */
+/**
+ * Whether a block hangs over the ground with room to walk under it, and is walked on, as a bridge or an upper floor is;
+ * or as the treads of a stair that winds are, each as high as it is there.
+ */
 export function isDeck(terrain: Terrain): boolean {
+  if (windsUp(terrain)) return canBeStoodOn(terrain);
   if (terrain.altitude < HEAD_ROOM_CELLS || !canBeStoodOn(terrain)) return false;
   return !terrain.hasWall || storeyFloorOf(terrain) !== null;
 }
@@ -84,9 +89,12 @@ export function deckLevelsOn(
   for (const terrain of terrains) {
     if (!isDeck(terrain)) continue;
     const lift = groundLiftOfBlock(ground, cellPx, terrain);
-    const foot = terrain.altitude * cellPx + lift;
+    const thick = windsUp(terrain) ? treadThickPx(terrain, cellPx) : null;
     forEachCovered(grid, cellPx, terrain, (cell, x, y) => {
-      const deck = { top: terrainTopPxAt(terrain, cellPx, grid.type, x, y) + lift, foot, storey: storeyOf(terrain) };
+      if (thick !== null && isInPost(terrain, cellPx, x, y)) return;
+      const top = terrainTopPxAt(terrain, cellPx, grid.type, x, y) + lift;
+      const foot = thick === null ? terrain.altitude * cellPx + lift : top - thick;
+      const deck = { top, foot, storey: storeyOf(terrain) };
       const held = over.get(cell);
       if (held) held.push(deck);
       else over.set(cell, [deck]);
@@ -147,8 +155,11 @@ export function deckLevelsOn(
     },
     levelFrom,
     onto: (cell, from, level) => {
-      const onto = levelFrom(cell, heightOf(from, level));
+      const at = heightOf(from, level);
+      const onto = levelFrom(cell, at);
       if (onto >= 0 || level !== GROUND_LEVEL) return onto;
+      // What stands on the ground there and would be stepped onto, as a gun under a low deck, leaves no room over itself.
+      if (isWalkableStep(floorOf(cell), at, cellPx) && !isRoomAt(cell, floorOf(cell))) return -1;
       const isStep = isWalkableStep(groundOf(cell), groundOf(from), cellPx) && isRoomAt(cell, groundOf(cell));
       return isStep ? GROUND_LEVEL : -1;
     },

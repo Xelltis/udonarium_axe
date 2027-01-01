@@ -154,13 +154,15 @@ export async function exportSceneToBlob(scene: MapScene, defs: StampDef[], opts:
         if (!resolveImageUrl) return null;
         const url = resolveImageUrl(imageTextureIdentifier(fill.textureId));
         const image = url ? getRasterImage(url) : null;
-        return image ? createImageTexturePattern(target.ctx, image, cellPx, fill.scale, fill.rotation) : null;
+        return image
+          ? createImageTexturePattern(target.ctx, image, cellPx, fill.scale, fill.rotation, undefined, fill.from)
+          : null;
       }
       const id = normalizeTextureId(fill.textureId);
       if (!isTextureId(id)) return null;
       const image = getRasterImage(TEXTURE_ASSET_URLS[id]);
       return image
-        ? createImageTexturePattern(target.ctx, image, cellPx, fill.scale, fill.rotation, tileCellsOf(id))
+        ? createImageTexturePattern(target.ctx, image, cellPx, fill.scale, fill.rotation, tileCellsOf(id), fill.from)
         : null;
     },
     stampImage: (item) => {

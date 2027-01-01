@@ -127,6 +127,7 @@ describe('the texture catalog', () => {
       'sooty_floor',
       'lozenge_parquet',
       'white_shopfloor',
+      'star_mosaic',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

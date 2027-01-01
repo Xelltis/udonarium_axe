@@ -1,12 +1,14 @@
 import { stairsAmong } from '@axe/domain/map-editor/block-stairs';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { climbWayOf, stretchesOf, type TreadStretch } from '@axe/domain/map-editor/step-marks';
+import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { isWithin } from '@axe/domain/tabletop/convex-outline';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import { cellCenterOf, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
+import { SPIRAL_STAIR } from '@axe/domain/tabletop/winding-stair';
 
 /** What is cut out of the floor of a storey for a stair that comes up to it: a convex outline, its corners clockwise on the screen, in cells. */
 export type Stairwell = readonly MapSpot[];
@@ -152,8 +154,34 @@ export function wellsOverGround({ treads }: GroundSurface, floorAt: number, grid
   });
 }
 
-/** The same for the stairs built of blocks on the storey under it that come up to it, that floor so many cells over the storey. */
+/** How many sides what is cut for it has: few enough for what is left of a cell beside it to be of few pieces. */
+const SPIRAL_SIDES = 8;
+
+export { SPIRAL_STAIR };
+
+/** Whether a thing is a stair that winds round a post. */
+export function isSpiralStair({ look }: SceneThing): boolean {
+  return bundledNameOf(look.model) === SPIRAL_STAIR;
+}
+
+/** What is cut out of a floor for a stair that winds up to it: as near round as so many sides come, none of the stair past them. */
+function roundStair({ x, y, width, depth, turn }: SceneThing): Stairwell {
+  const far = Math.max(width, depth) / 2 / Math.cos(Math.PI / SPIRAL_SIDES);
+  return Array.from({ length: SPIRAL_SIDES }, (_, at) => {
+    const angle = ((at + 0.5) * 2 * Math.PI) / SPIRAL_SIDES + (turn * Math.PI) / 180;
+    return { x: x + Math.cos(angle) * far, y: y + Math.sin(angle) * far };
+  });
+}
+
+/** The same for the stairs on the storey under it that come up to it, that floor so many cells over the storey: those built of blocks, and those that wind round a post. */
 export function wellsOverStairs(things: readonly SceneThing[], rise: number): Stairwell[] {
+  const winding = things.filter(
+    (thing) => isSpiralStair(thing) && Math.abs(thing.lift + thing.look.height - rise) <= COMES_WITHIN
+  );
+  return [...winding.map(roundStair), ...wellsOverBlocks(things, rise)];
+}
+
+function wellsOverBlocks(things: readonly SceneThing[], rise: number): Stairwell[] {
   return stairsAmong(things).flatMap(({ steps, mark }) => {
     const [foot, { lift, look }] = [steps[0], steps[steps.length - 1]];
     if (mark.kind !== 'climb' || Math.abs(lift + look.height - rise) > COMES_WITHIN) return [];

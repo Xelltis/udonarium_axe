@@ -242,6 +242,26 @@ describe('wallJoinsOf()', () => {
       expect(onIn('door_wood')).toEqual([[], ['on'], ['back'], []]);
     });
 
+    it('stands a corner between two cells where a wall turns there, as from a side to one aslant, and none in a room of straight walls', () => {
+      // Along to the east, and from there down aslant as a stair.
+      const stair = [at(0, 0), at(1, 0), at(2, 0), at(2, 1), at(3, 1), at(3, 2), at(4, 2), at(4, 3), at(4, 4)];
+      const corners = (model: string, cells: number[], on = grid) =>
+        wallJoinsOf(on, [wall('run', cells, model)])
+          .get('run')!
+          .filter(({ arms }) => arms.length < 1)
+          .map(({ x, y }) => [x, y]);
+      expect(corners('ship_wall', stair)).toEqual([
+        [100, 25],
+        [225, 150],
+      ]);
+      expect(corners('timber_frame_wall', stair)).toEqual([]);
+      for (const type of [GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL]) {
+        const board = cellGridOf(12, 12, 50, type);
+        const { edge } = cellsOfBox({ col: 1, row: 1, width: 8, height: 7 }, board, 'ship_wall');
+        expect(corners('ship_wall', edge, board)).toEqual([]);
+      }
+    });
+
     it('tells it on hexes, by the corner of the cell either hand lies at', () => {
       const hexes = cellGridOf(9, 9, 50, GridType.HEX_VERTICAL);
       const { edge } = cellsOfBox({ col: 1, row: 1, width: 7, height: 7 }, hexes);

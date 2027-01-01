@@ -185,6 +185,12 @@ export const FURNISHING_MODEL_IDS = [
   'prop_magazineRack',
   'prop_cashMachine',
   'door_auto',
+  'prop_spiralStair',
+  'prop_ladderShelf',
+  'prop_scrollRack',
+  'prop_floatingCrystal',
+  'prop_greatTelescope',
+  'door_tower',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -256,6 +262,7 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_bamboo: 'door_bamboo',
   door_shop: 'door_shop',
   door_auto: 'door_auto',
+  door_tower: 'door_tower',
 };
 
 /**
@@ -290,6 +297,7 @@ export const DOOR_KINDS = [
   'door_bamboo',
   'door_shop',
   'door_auto',
+  'door_tower',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -304,6 +312,7 @@ export const DOORS_THICK: Readonly<Partial<Record<DoorKind, number>>> = {
   door_izba: 0.32,
   door_shop: 0.39,
   door_auto: 0.29,
+  door_tower: 0.49,
 };
 
 /** The doors hung in the walls of rooms. */
@@ -332,6 +341,7 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_bamboo: 'slide',
   door_shop: 'swing',
   door_auto: 'slide',
+  door_tower: 'swing',
 };
 
 /**

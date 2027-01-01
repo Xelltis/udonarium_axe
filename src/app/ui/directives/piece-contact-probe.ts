@@ -9,7 +9,7 @@ import { terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { surfaceOf, TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBasePx } from '@axe/domain/tabletop/terrain-height';
-import { terrainSlopeRoofOf, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
+import { hasLevelTop, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
 
 /** The table a piece is dragged over, as far as what it can stand on depends on it. */
 export interface ProbeTable {
@@ -30,8 +30,8 @@ export interface RiderState {
 }
 
 /**
- * How high a sloping block's surface stands over a point, for the probe to ask as the piece
- * moves, or nothing for anything with a level top.
+ * How high the surface of a block that slopes, or winds up as a stair, stands over a point, for the probe to ask as
+ * the piece moves, or nothing for anything with a level top.
  */
 export function slopeTopReader(
   object: TabletopObject,
@@ -39,7 +39,7 @@ export function slopeTopReader(
   table: ProbeTable
 ): ((x: number, y: number) => number) | undefined {
   if (!(object instanceof Terrain) || selfSurface !== 'floor' || surfaceOf(object) !== 'floor') return undefined;
-  if (!terrainSlopeRoofOf(object, table.gridSize, table.gridType)) return undefined;
+  if (hasLevelTop(object, table.gridSize, table.gridType)) return undefined;
   return (x, y) => terrainTopPxAt(object, table.gridSize, table.gridType, x, y);
 }
 

@@ -291,7 +291,9 @@
       "lozenge_parquet": "菱形拼花地板",
       "door_shop": "上下两截店门",
       "white_shopfloor": "便利店白地砖",
-      "door_auto": "玻璃自动门"
+      "door_auto": "玻璃自动门",
+      "star_mosaic": "星图马赛克",
+      "door_tower": "铆钉塔门"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -4542,7 +4544,12 @@
           "checkout": "收银台",
           "checkoutBack": "收银台后柜",
           "magazineRack": "杂志架",
-          "cashMachine": "ATM"
+          "cashMachine": "ATM",
+          "spiralStair": "旋转楼梯",
+          "ladderShelf": "带梯高书架",
+          "scrollRack": "卷轴架",
+          "floatingCrystal": "悬浮水晶",
+          "greatTelescope": "天文台大望远镜"
         },
         "summary": {
           "title": "地下城概要",
@@ -4654,7 +4661,8 @@
           "door_izba": "木屋矮门",
           "door_bamboo": "竹推拉门",
           "door_shop": "上下两截店门",
-          "door_auto": "玻璃自动门"
+          "door_auto": "玻璃自动门",
+          "door_tower": "铆钉塔门"
         },
         "kind": {
           "battlefield": "战场",
@@ -6902,7 +6910,8 @@
         "steps": "台阶·楼梯",
         "ground": "地面高度",
         "garden": "庭园",
-        "ship": "船"
+        "ship": "船",
+        "tower": "塔"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，并用草、土、岩、沙涂色。不会进入导出的图片，“放到桌面”后会成为桌面的地面。涂色会以下笔的区块（16格见方）为单位写到桌面，其他区块保留桌面的涂色。"
@@ -7808,7 +7817,14 @@
         "model_prop_checkout": "收银台",
         "model_prop_checkoutBack": "收银台后柜",
         "model_prop_magazineRack": "杂志架",
-        "model_prop_cashMachine": "ATM"
+        "model_prop_cashMachine": "ATM",
+        "model_tower_wall": "石塔墙",
+        "model_tower_parapet": "塔顶胸墙",
+        "model_prop_spiralStair": "旋转楼梯",
+        "model_prop_ladderShelf": "带梯高书架",
+        "model_prop_scrollRack": "卷轴架",
+        "model_prop_floatingCrystal": "悬浮水晶",
+        "model_prop_greatTelescope": "天文台大望远镜"
       },
       "shelf": {
         "search": "搜索素材",
@@ -8052,7 +8068,8 @@
         "deed_pickGarden": "选择庭园",
         "deed_moveGarden": "移动整个庭园",
         "deed_roomApart": "不贴靠相邻的墙",
-        "deed_ship": "建造船"
+        "deed_ship": "建造船",
+        "deed_tower": "建造塔"
       },
       "shown": {
         "title": "显示",
@@ -8150,7 +8167,13 @@
         "opening_shut": "关上的售货窗",
         "style_convenienceStore": "便利店",
         "kind_salesFloor": "卖场",
-        "kind_backRoom": "员工室"
+        "kind_backRoom": "员工室",
+        "style_stoneTower": "石塔",
+        "kind_greatHall": "大厅",
+        "kind_library": "书库",
+        "kind_laboratory": "炼金工坊",
+        "kind_observatory": "天文台",
+        "kind_guardroom": "卫兵室"
       },
       "soft": {
         "title": "涂绘方式",
@@ -8225,6 +8248,14 @@
         "hold": "也建造甲板下的船舱",
         "fitted": "也摆放物件",
         "tooSmall": "船至少需要{{long}}×{{across}}格"
+      },
+      "tower": {
+        "how": "从塔的中心向外拖，就能一次建好带有各层和旋转楼梯的塔。楼梯在拖向的一侧。建好后可以像房间和物件一样逐个修改",
+        "about": "自下而上依次是大厅、书库、炼金工坊和天文台，屋顶围有胸墙。从中心到墙{{least}}至{{most}}格",
+        "levels": "层数",
+        "fitted": "也摆放家具",
+        "tooSmall": "塔从中心到墙至少需要{{least}}格",
+        "offBoard": "塔会超出地图。请从更靠内的位置开始拖"
       }
     },
     "mapImport": {

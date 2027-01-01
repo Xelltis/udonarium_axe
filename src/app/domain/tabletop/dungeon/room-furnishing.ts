@@ -954,6 +954,46 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     cells: { w: 1, d: 1 },
     whole: true,
   },
+  spiralStair: {
+    skin: { side: 'wall_ashlar', top: 'wall_ashlar' },
+    height: 2,
+    fill: 0.85,
+    blocksSight: false,
+    cells: { w: 3, d: 3 },
+    whole: true,
+  },
+  ladderShelf: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.9,
+    fill: 0.9,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  scrollRack: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.38,
+    fill: 0.42,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  floatingCrystal: {
+    skin: { side: 'wall_ashlar', top: 'ice' },
+    height: 1.6,
+    fill: 0.86,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  greatTelescope: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 2.44,
+    fill: 0.8,
+    blocksSight: true,
+    cells: { w: 2, d: 2 },
+    whole: true,
+  },
 };
 
 /** How long and how wide a shipping container stands on the floor, in cells. */

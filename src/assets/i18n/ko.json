@@ -291,7 +291,9 @@
       "lozenge_parquet": "마름모 쪽매 마루",
       "door_shop": "위아래로 나뉜 가게 문",
       "white_shopfloor": "편의점 흰 바닥",
-      "door_auto": "유리 자동문"
+      "door_auto": "유리 자동문",
+      "star_mosaic": "별자리 모자이크",
+      "door_tower": "징 박힌 탑 문"
     },
     "reorder": {
       "toTop": "맨 위로",
@@ -4542,7 +4544,12 @@
           "checkout": "계산대",
           "checkoutBack": "계산대 뒤 선반",
           "magazineRack": "잡지 진열대",
-          "cashMachine": "ATM"
+          "cashMachine": "ATM",
+          "spiralStair": "나선 계단",
+          "ladderShelf": "사다리 딸린 높은 책장",
+          "scrollRack": "두루마리 선반",
+          "floatingCrystal": "떠 있는 수정",
+          "greatTelescope": "천문대 대망원경"
         },
         "summary": {
           "title": "던전 개요",
@@ -4654,7 +4661,8 @@
           "door_izba": "통나무집의 낮은 문",
           "door_bamboo": "대나무 미닫이문",
           "door_shop": "위아래로 나뉜 가게 문",
-          "door_auto": "유리 자동문"
+          "door_auto": "유리 자동문",
+          "door_tower": "징 박힌 탑 문"
         },
         "kind": {
           "battlefield": "전장",
@@ -6902,7 +6910,8 @@
         "steps": "단·계단",
         "ground": "지면 높이",
         "garden": "정원",
-        "ship": "배"
+        "ship": "배",
+        "tower": "탑"
       },
       "relief": {
         "hint": "테이블의 지면을 높이고, 낮추고, 고르고, 평평하게 하며, 풀・흙・바위・모래로 칠합니다. 내보내는 이미지에는 들어가지 않고, 「테이블에 내놓기」로 테이블의 지면이 됩니다. 칠은 붓이 닿은 구역(16칸 사방)마다 테이블에 쓰고, 다른 구역은 테이블의 칠을 그대로 둡니다."
@@ -7808,7 +7817,14 @@
         "model_prop_checkout": "계산대",
         "model_prop_checkoutBack": "계산대 뒤 선반",
         "model_prop_magazineRack": "잡지 진열대",
-        "model_prop_cashMachine": "ATM"
+        "model_prop_cashMachine": "ATM",
+        "model_tower_wall": "탑의 돌벽",
+        "model_tower_parapet": "탑의 흉벽",
+        "model_prop_spiralStair": "나선 계단",
+        "model_prop_ladderShelf": "사다리 딸린 높은 책장",
+        "model_prop_scrollRack": "두루마리 선반",
+        "model_prop_floatingCrystal": "떠 있는 수정",
+        "model_prop_greatTelescope": "천문대 대망원경"
       },
       "shelf": {
         "search": "소재 찾기",
@@ -8052,7 +8068,8 @@
         "deed_pickGarden": "정원 고르기",
         "deed_moveGarden": "정원째 옮기기",
         "deed_roomApart": "옆 벽에 붙이지 않기",
-        "deed_ship": "배 만들기"
+        "deed_ship": "배 만들기",
+        "deed_tower": "탑 세우기"
       },
       "shown": {
         "title": "표시",
@@ -8150,7 +8167,13 @@
         "opening_shut": "닫은 판매 창",
         "style_convenienceStore": "편의점",
         "kind_salesFloor": "매장",
-        "kind_backRoom": "직원실"
+        "kind_backRoom": "직원실",
+        "style_stoneTower": "돌탑",
+        "kind_greatHall": "큰 홀",
+        "kind_library": "서고",
+        "kind_laboratory": "연금술 공방",
+        "kind_observatory": "천문대",
+        "kind_guardroom": "위병소"
       },
       "soft": {
         "title": "칠하는 방법",
@@ -8225,6 +8248,14 @@
         "hold": "갑판 아래 선실도 만들기",
         "fitted": "물건도 놓기",
         "tooSmall": "배는 {{long}}×{{across}}칸부터 만들 수 있습니다"
+      },
+      "tower": {
+        "how": "탑의 한가운데에서 바깥으로 끌면 모든 층과 나선 계단을 갖춘 탑이 한 번에 세워집니다. 계단은 끌어간 쪽에 붙습니다. 세운 뒤에는 방이나 물건처럼 하나씩 고칠 수 있습니다",
+        "about": "아래부터 큰방, 서고, 연금술 공방, 천문대가 차례로 쌓이고 옥상에는 흉벽이 둘러집니다. 한가운데에서 벽까지 {{least}}~{{most}}칸",
+        "levels": "층수",
+        "fitted": "가구도 놓기",
+        "tooSmall": "탑은 한가운데에서 벽까지 {{least}}칸부터 세울 수 있습니다",
+        "offBoard": "탑이 지도 밖으로 나갑니다. 조금 더 안쪽에서 끌어 주세요"
       }
     },
     "mapImport": {

@@ -38,6 +38,8 @@ export const SIDED_WALLS: ReadonlySet<string> = new Set([
   'amakan_wall',
   'shop_wall',
   'conv_wall',
+  'tower_wall',
+  'tower_parapet',
 ]);
 
 /** What the front of a shop under an arch wears from cell to cell, all of it under the one: open over its counter, or its shutters up. */
@@ -77,8 +79,11 @@ export function goesOnOver(look: WallLook | '' | null | undefined, next: WallLoo
 /** The walls that run straight wherever they go, by the names of their models: on hexes too, where they turn square corners, and aslant over squares (see `wallLinesOf`). */
 export const STRAIGHT_WALLS: ReadonlySet<string> = SIDED_WALLS;
 
-/** The walls that run on into those of another model as one: the bulwark round the deck of a ship into the side of its cabins. */
-export const WALLS_ALIKE: Readonly<Record<string, string>> = { ship_rail_wall: 'ship_wall' };
+/** The walls that run on into those of another model as one: the bulwark round the deck of a ship into the side of its cabins, and the parapet round the roof of a tower into the head of its stair. */
+export const WALLS_ALIKE: Readonly<Record<string, string>> = {
+  ship_rail_wall: 'ship_wall',
+  tower_parapet: 'tower_wall',
+};
 
 /**
  * The low walls that reach right to the middle of a wall of another model beside them, for no gap to be left where the
@@ -87,6 +92,7 @@ export const WALLS_ALIKE: Readonly<Record<string, string>> = { ship_rail_wall: '
 export const LEANING_WALLS: Readonly<Record<string, readonly string[]>> = {
   ship_rail_wall: ['ship_wall'],
   ship_baluster_wall: ['ship_rail_wall', 'ship_wall'],
+  tower_parapet: ['tower_wall'],
 };
 
 /** The least height of a door hung in a wall, in cells: what opens and shuts lower than that is a lid let into a floor. */

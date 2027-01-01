@@ -111,6 +111,21 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(walkedPath(grid, [half.at(-1)!, half.at(-1)!], open, { levels }).walkable).toBe(true);
     });
 
+    it('is not walked under over what stands on the ground there and is stepped onto, where that leaves no room', () => {
+      const slab = wide(4, 3, 1.5);
+      const chest = Terrain.create('箱', 1, 1, 0.9, '', '');
+      chest.mode = TerrainViewState.FLOOR;
+      const cell = at(6, 5.5);
+      const { x, y } = cellCenterOf(grid, cell);
+      chest.location = { name: 'table', x: x - CELL / 2, y: y - CELL / 2 };
+      const flat = groundSurfaceOf([]);
+      const beside = at(6, 4.5);
+      expect(deckLevelsOn(grid, CELL, [slab], flat, null)!.onto(cell, beside, 0)).toBe(0);
+      expect(deckLevelsOn(grid, CELL, [slab, chest], flat, null)!.onto(cell, beside, 0)).toBe(-1);
+      chest.height = 0.1;
+      expect(deckLevelsOn(grid, CELL, [slab, chest], flat, null)!.onto(cell, beside, 0)).toBe(0);
+    });
+
     it('is not walked under where it hangs too low over the ground', () => {
       const slab = wide(4, 3, 2);
       const pit = groundSurfaceOf([]);

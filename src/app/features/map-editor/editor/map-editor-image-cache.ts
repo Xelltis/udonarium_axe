@@ -46,7 +46,7 @@ export class MapEditorImageCache {
         const image = url ? this.picture(url) : null;
         if (!image) return null;
         const tileCells = tileCellsOf(normalizeTextureId(fill.textureId));
-        return createImageTexturePattern(ctx, image, cellPx, fill.scale, fill.rotation, tileCells);
+        return createImageTexturePattern(ctx, image, cellPx, fill.scale, fill.rotation, tileCells, fill.from);
       },
       stampImage: (item) => this.stamp(item.stampId, item.size, item.color),
       rasterImage: (item) => this.image(item.imageIdentifier),

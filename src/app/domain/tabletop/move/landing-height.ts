@@ -8,6 +8,7 @@ import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { SurfaceLean, terrainLeanAt, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
+import { treadThickPx, windsUp } from '@axe/domain/tabletop/winding-stair';
 
 /**
  * Whether a block is something a piece walked at ends up standing on top of: never one that lets
@@ -132,8 +133,9 @@ export function walkedHeightAt(
     if (!canBeStoodOn(terrain) || !terrainCovers(terrain, gridSize, x, y)) continue;
     const top = topAt(from.ground, terrain, gridSize, gridType, x, y);
     const isOutOfReach = top.over > setOut && !isWalkableStep(top.over, setOut, gridSize);
-    const foot = terrain.altitude * gridSize + (top.over - top.kept);
-    if (isOutOfReach && terrain.altitude >= HEAD_ROOM_CELLS) overhead.push({ foot, top });
+    const under = undersideOf(terrain, top.kept, gridSize);
+    const foot = under + (top.over - top.kept);
+    if (isOutOfReach && under >= HEAD_ROOM_CELLS * gridSize - LEVEL_TOLERANCE_PX) overhead.push({ foot, top });
     else standing = higherOf(standing, top);
   }
   const hasRoom = overhead.every(({ foot }) => foot - standing.over >= HEAD_ROOM_CELLS * gridSize - LEVEL_TOLERANCE_PX);
@@ -163,6 +165,11 @@ export function footingHeightAt(
     if (top.over <= setOut || isWalkableStep(top.over, setOut, gridSize)) standing = higherOf(standing, top);
   }
   return standing.kept;
+}
+
+/** How high the underside of a block is at a point its top stands so high at, as both are kept: that of the tread there for a stair that winds. */
+function undersideOf(terrain: Terrain, topPx: number, gridSize: number): number {
+  return windsUp(terrain) ? topPx - treadThickPx(terrain, gridSize) : terrain.altitude * gridSize;
 }
 
 /** The ground at a point, as something to stand on. */

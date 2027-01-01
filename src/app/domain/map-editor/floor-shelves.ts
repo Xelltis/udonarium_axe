@@ -53,6 +53,7 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
         'checker_tiles',
         'office_carpet',
         'ward_tiles',
+        'star_mosaic',
       ] as const),
       ...([
         'tatami',

@@ -151,6 +151,8 @@ const LOOSE: Readonly<Partial<Record<string, LooseMade>>> = {
   checkoutBack: large,
   magazineRack: medium,
   cashMachine: medium,
+  scrollRack: large,
+  floatingCrystal: medium,
 };
 
 /** What a kind of thing is, where magic may put life into one, or nothing for any other. */

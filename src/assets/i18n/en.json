@@ -291,7 +291,9 @@
       "lozenge_parquet": "Lozenge parquet",
       "door_shop": "Split shop door",
       "white_shopfloor": "White shop floor",
-      "door_auto": "Automatic glass door"
+      "door_auto": "Automatic glass door",
+      "star_mosaic": "Star chart mosaic",
+      "door_tower": "Studded tower door"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -4542,7 +4544,12 @@
           "checkout": "Checkout counter",
           "checkoutBack": "Shelves behind a checkout",
           "magazineRack": "Magazine rack",
-          "cashMachine": "Cash machine"
+          "cashMachine": "Cash machine",
+          "spiralStair": "Winding stair",
+          "ladderShelf": "Tall bookshelves with a ladder",
+          "scrollRack": "Scroll rack",
+          "floatingCrystal": "Floating crystal",
+          "greatTelescope": "Great telescope"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -4654,7 +4661,8 @@
           "door_izba": "Low door of a log house",
           "door_bamboo": "Bamboo sliding door",
           "door_shop": "Split shop door",
-          "door_auto": "Automatic glass door"
+          "door_auto": "Automatic glass door",
+          "door_tower": "Studded tower door"
         },
         "kind": {
           "battlefield": "Battlefield",
@@ -6902,7 +6910,8 @@
         "steps": "Steps, stairs",
         "ground": "Ground height",
         "garden": "Garden",
-        "ship": "Ship"
+        "ship": "Ship",
+        "tower": "Tower"
       },
       "relief": {
         "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you put the map on it. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
@@ -7808,7 +7817,14 @@
         "model_prop_checkout": "Checkout counter",
         "model_prop_checkoutBack": "Shelves behind a checkout",
         "model_prop_magazineRack": "Magazine rack",
-        "model_prop_cashMachine": "Cash machine"
+        "model_prop_cashMachine": "Cash machine",
+        "model_tower_wall": "Tower wall",
+        "model_tower_parapet": "Tower parapet",
+        "model_prop_spiralStair": "Winding stair",
+        "model_prop_ladderShelf": "Tall bookshelves with a ladder",
+        "model_prop_scrollRack": "Scroll rack",
+        "model_prop_floatingCrystal": "Floating crystal",
+        "model_prop_greatTelescope": "Great telescope"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -8052,7 +8068,8 @@
         "deed_pickGarden": "pick a garden",
         "deed_moveGarden": "move the garden",
         "deed_roomApart": "keep off the wall beside",
-        "deed_ship": "Build a ship"
+        "deed_ship": "Build a ship",
+        "deed_tower": "Build a tower"
       },
       "shown": {
         "title": "View",
@@ -8150,7 +8167,13 @@
         "opening_shut": "Shut shop front",
         "style_convenienceStore": "Convenience store",
         "kind_salesFloor": "Shop floor",
-        "kind_backRoom": "Back room"
+        "kind_backRoom": "Back room",
+        "style_stoneTower": "Stone tower",
+        "kind_greatHall": "Great hall",
+        "kind_library": "Library",
+        "kind_laboratory": "Laboratory",
+        "kind_observatory": "Observatory",
+        "kind_guardroom": "Guardroom"
       },
       "soft": {
         "title": "How to paint",
@@ -8225,6 +8248,14 @@
         "hold": "Build the deck below as well",
         "fitted": "Set things out aboard",
         "tooSmall": "A ship takes {{long}}×{{across}} cells at least"
+      },
+      "tower": {
+        "how": "Draw from the middle of a tower outward to build it with all its floors and a winding stair, which lies on the side drawn to. Once built, it is changed piece by piece as rooms and things are",
+        "about": "A hall, a library, a laboratory and an observatory one over another, and a parapet round the roof. {{least}} to {{most}} cells from the middle to the wall",
+        "levels": "Floors",
+        "fitted": "Furnish it as well",
+        "tooSmall": "A tower takes {{least}} cells from its middle to its wall at least",
+        "offBoard": "The tower would stand past the edge of the map. Draw it from a little further in"
       }
     },
     "mapImport": {
