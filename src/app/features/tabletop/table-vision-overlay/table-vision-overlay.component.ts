@@ -18,7 +18,14 @@ import { perfCounters, perfTimed } from '@axe/core/util/perf-counters';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
 import { HEX_SURFACE_INFLATE_PX, hexSurfaceCells, SurfacePoint } from '@axe/domain/tabletop/surface-cells';
-import { computeOverlayPlan, OverlayPlan, sameOverlayPlan, VisionScene } from '@axe/domain/tabletop/vision-scene';
+import {
+  computeOverlayPlan,
+  OverlayPlan,
+  OverlayVision,
+  sameOverlayPlan,
+  sameOverlayVision,
+  VisionScene,
+} from '@axe/domain/tabletop/vision-scene';
 import {
   type BakeCanvas,
   drawOverlayPlan,
@@ -129,6 +136,8 @@ export class TableVisionOverlayComponent {
   private readonly images = new Map<string, HTMLImageElement>();
   private darkness: HTMLCanvasElement | null = null;
   private glowing: HTMLCanvasElement | null = null;
+  /** What the fog lying on its canvas now was drawn from, or null where it is to be drawn whatever it is. */
+  private drawnFog: { readonly vision: OverlayVision | undefined; readonly layout: string } | null = null;
   /** The plan the glow of the lamps a table drawn on a canvas adds is drawn from, or none. */
   private glowPlan: OverlayPlan | null = null;
   /** The plan the darkness a table drawn on a canvas lights itself by is drawn from. */
@@ -209,6 +218,7 @@ export class TableVisionOverlayComponent {
   private forgetScene(): void {
     this.tableVeil.forget();
     this.plan = null;
+    this.drawnFog = null;
     this.drawnLayout = '';
     this.animated = false;
     this.scratches.clear();
@@ -281,10 +291,9 @@ export class TableVisionOverlayComponent {
     const ctx = canvas?.getContext('2d');
     if (!plan || !canvas || !ctx) return;
     if (holdsFog(plan)) {
-      const fog = { ...plan, darknessAlpha: 0, reveals: [], revealCells: [], glows: [], shadows: [] };
-      this.paint(ctx, fog, 'veil');
-      this.tableVeil.show(canvas);
+      this.drawFog(canvas, ctx, plan);
     } else {
+      this.drawnFog = null;
       this.tableVeil.forgetVeil();
     }
     if (!(plan.darknessAlpha > 0)) {
@@ -307,6 +316,19 @@ export class TableVisionOverlayComponent {
     this.drawGlow();
     this.animated = !!this.glowPlan?.glows.some((shape) => shape.animation && shape.animation !== 'none');
     this.syncLoop();
+  }
+
+  /**
+   * Draws the fog and what is only remembered, unless they lie there already: the darkness beside them is drawn anew with
+   * every lamp the scene takes up or lets go of, which turning the table has it do, and nothing of that is in the fog.
+   */
+  private drawFog(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, plan: OverlayPlan): void {
+    const layout = JSON.stringify([this.veilSheet, this.surfaceOriginX, this.surfaceOriginY, this.surfaceKey]);
+    const drawn = this.drawnFog;
+    if (drawn?.layout === layout && sameOverlayVision(drawn.vision, plan.vision) && this.tableVeil.veil()) return;
+    this.drawnFog = { vision: plan.vision, layout };
+    this.paint(ctx, { ...plan, darknessAlpha: 0, reveals: [], revealCells: [], glows: [], shadows: [] }, 'veil');
+    this.tableVeil.show(canvas);
   }
 
   /** Draws the glow of the lamps the scene does not light itself, out of sight, for the scene to add. */

@@ -148,12 +148,12 @@ describe('TableVisionOverlayComponent on a hex table', () => {
     overlayVision.set(fogVision());
     await show(hexScene());
     const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
-    const first = veil.veil()?.revision ?? 0;
+    const first = veil.lightMap()?.revision ?? 0;
     await show(hexScene({ darknessLevel: 0.5 }));
 
     expect(canvas.classList.contains('invisible')).toBe(true);
     expect(veil.veil()?.canvas).toBe(canvas);
-    expect(veil.veil()!.revision).toBeGreaterThan(first);
+    expect(veil.lightMap()!.revision).toBeGreaterThan(first);
     expect(veil.veil()!.box.width).toBeGreaterThan(0);
     expect(veil.lightMap()?.canvas).not.toBe(canvas);
     expect(veil.lightMap()!.box).toEqual(veil.veil()!.box);
@@ -195,6 +195,26 @@ describe('TableVisionOverlayComponent on a hex table', () => {
     expect(sizes[1].dark).toEqual(sizes[0].dark);
     expect(sizes[1].fog).toEqual(sizes[0].dark);
     expect(sizes.map(({ glow }) => glow)).toEqual([2 * (100 - gridSize), 2 * (400 - gridSize)]);
+  });
+
+  it('leaves the fog as it lies while only what is lit changes, and draws it again once more is seen', async () => {
+    const veil = TestBed.inject(TableVeilService);
+    const drawn = () => [veil.veil()!.revision, veil.lightMap()!.revision];
+    overlayVision.set(fogVision());
+    await show(hexScene({ lights: [lampReaching(100)] }));
+    const [fog, dark] = drawn();
+
+    await show(hexScene({ lights: [lampReaching(200)] }));
+    expect(drawn()).toEqual([fog, dark + 1]);
+
+    const walked = new CellBits(80);
+    walked.set(3);
+    overlayVision.set({ ...fogVision(), explored: walked });
+    await show(hexScene({ lights: [lampReaching(200)] }));
+    expect(drawn()).toEqual([fog + 1, dark + 2]);
+
+    await show(hexScene({ lights: [lampReaching(200)], widthPx: 600 }));
+    expect(drawn()).toEqual([fog + 2, dark + 3]);
   });
 
   it('draws the glow of a flickering lamp again and again, but not while something lies over the table', async () => {
