@@ -52,6 +52,27 @@ function fogVision(): OverlayVision {
   };
 }
 
+/** A lamp in the middle of the board, standing still, that lights so far. */
+function lampReaching(dimPx: number): VisionScene['lights'][number] {
+  return {
+    x: 200,
+    y: 200,
+    z: 25,
+    brightPx: dimPx / 2,
+    dimPx,
+    color: '#ffaa55',
+    angle: 360,
+    direction: 0,
+    pitch: 0,
+    revealToAll: false,
+    castShadows: false,
+    ignoreOcclusion: false,
+    animation: 'none',
+    sourceId: 'lamp',
+    surface: 'floor',
+  };
+}
+
 describe('TableVisionOverlayComponent on a hex table', () => {
   let fixture: ComponentFixture<TableVisionOverlayComponent>;
   let borrowed: BorrowedGlobals;
@@ -145,54 +166,41 @@ describe('TableVisionOverlayComponent on a hex table', () => {
 
   it('hands over the glow of a lamp the scene does not light itself, apart from the darkness', async () => {
     const veil = TestBed.inject(TableVeilService);
-    const lamp = {
-      x: 200,
-      y: 200,
-      z: 25,
-      brightPx: 100,
-      dimPx: 200,
-      color: '#ffaa55',
-      angle: 360,
-      direction: 0,
-      pitch: 0,
-      revealToAll: false,
-      castShadows: false,
-      ignoreOcclusion: false,
-      animation: 'none',
-      sourceId: 'lamp',
-      surface: 'floor' as const,
-    };
+    const lamp = lampReaching(200);
 
     await show(hexScene({ lights: [lamp] }));
 
     expect(veil.glow()?.canvas).not.toBe(veil.lightMap()?.canvas);
-    expect(veil.glow()!.box).toEqual(veil.lightMap()!.box);
-
     await show(hexScene());
 
     expect(veil.glow()).toBeNull();
   });
 
+  it('keeps the fog and the darkness at one size however far the lamps reach, and the glow as far out as they do', async () => {
+    const veil = TestBed.inject(TableVeilService);
+    overlayVision.set(fogVision());
+    const sizes: { dark: number[]; fog: number[]; glow: number }[] = [];
+    const { gridSize } = hexScene();
+    for (const reach of [100, 400]) {
+      await show(hexScene({ lights: [lampReaching(reach)] }));
+      const [dark, fog, glow] = [veil.lightMap()!, veil.veil()!, veil.glow()!];
+      sizes.push({
+        dark: [dark.canvas.width, dark.box.x],
+        fog: [fog.canvas.width, fog.box.x],
+        glow: glow.box.width - dark.box.width,
+      });
+      expect(glow.canvas.width / glow.box.width).toBeCloseTo(dark.canvas.width / dark.box.width / 2, 2);
+    }
+
+    expect(sizes[1].dark).toEqual(sizes[0].dark);
+    expect(sizes[1].fog).toEqual(sizes[0].dark);
+    expect(sizes.map(({ glow }) => glow)).toEqual([2 * (100 - gridSize), 2 * (400 - gridSize)]);
+  });
+
   it('draws the glow of a flickering lamp again and again, but not while something lies over the table', async () => {
     const veil = TestBed.inject(TableVeilService);
     const cover = TestBed.inject(TableCoverService);
-    const lamp = {
-      x: 200,
-      y: 200,
-      z: 25,
-      brightPx: 100,
-      dimPx: 200,
-      color: '#ffaa55',
-      angle: 360,
-      direction: 0,
-      pitch: 0,
-      revealToAll: false,
-      castShadows: false,
-      ignoreOcclusion: false,
-      animation: 'flicker',
-      sourceId: 'lamp',
-      surface: 'floor' as const,
-    };
+    const lamp = { ...lampReaching(200), animation: 'flicker' as const };
     await show(hexScene({ lights: [lamp] }));
     const drawn = () => veil.glow()!.revision;
 

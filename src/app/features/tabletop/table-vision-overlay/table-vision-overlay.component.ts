@@ -29,7 +29,26 @@ import {
 } from '@axe/infrastructure/tabletop/vision/vision-overlay-render';
 import { translateZCss, Z_OFFSET_DARKNESS_PX } from '@axe/ui/tabletop/z-offset';
 
+/** How far past the board the glow of a lamp is drawn at the most, in table pixels. */
 const SPILL_MARGIN_CAP_PX = 800;
+
+/**
+ * How fine the glow of the lamps is drawn beside the fog and the darkness, and how fine at the least, in pixels to one of
+ * the board. It is nothing but light fading out, which looks the same drawn smaller and stretched, and it is drawn and
+ * sent to the graphics card again all the while a lamp flickers.
+ */
+const GLOW_FINENESS = 0.5;
+const GLOW_LEAST_SCALE = 0.35;
+
+/** A sheet lying over the board for something to be drawn on: how far past the board it goes, how fine it is and where it lies. */
+interface Sheet {
+  /** How far past the board it goes on every side, and how large it is, in table pixels. */
+  readonly margin: number;
+  readonly width: number;
+  readonly height: number;
+  /** How many pixels of its own it has to one of the board. */
+  readonly scale: number;
+}
 
 /** The scene with some of its lights left out. */
 function withoutLights(scene: VisionScene, left: ReadonlySet<string>): VisionScene {
@@ -40,6 +59,29 @@ function withoutLights(scene: VisionScene, left: ReadonlySet<string>): VisionSce
 function holdsFog(plan: OverlayPlan): boolean {
   return plan.vision?.fogEnabled === true;
 }
+
+/** Where a canvas lies on the board, as its style places it. */
+interface CanvasBox {
+  readonly left: string;
+  readonly top: string;
+  readonly width: string;
+  readonly height: string;
+}
+
+const NO_SHEET: Sheet = { margin: 0, width: 0, height: 0, scale: 1 };
+
+/**
+ * Makes a canvas as large as a sheet, and lays it where that lies on the board; one that is to hold nothing is kept a pixel
+ * across, which the table can still be sent.
+ */
+function sizeToSheet(canvas: HTMLCanvasElement, { width, height, scale }: Sheet, box: CanvasBox, holds = true): void {
+  const across = holds ? Math.ceil(width * scale) : 1;
+  const down = holds ? Math.ceil(height * scale) : 1;
+  if (canvas.width !== across) canvas.width = across;
+  if (canvas.height !== down) canvas.height = down;
+  Object.assign(canvas.style, box);
+}
+
 /** How often the flicker is redrawn, about twenty times a second. */
 export const VISION_ANIMATION_INTERVAL_MS = 50;
 
@@ -73,16 +115,16 @@ export class TableVisionOverlayComponent {
    * on the table moves, and the cells depend on none of that.
    */
   private surfaceKey = '';
-  private margin = 0;
-  private scale = 1;
-  /** How many pixels across and down the canvases of the surface are drawn at, as the scene was last laid out. */
-  private pixelWidth = 0;
-  private pixelHeight = 0;
-  /** Where the canvases of the surface lie on the board, as the scene was last laid out, as their style places them. */
-  private box = { left: '0px', top: '0px', width: '0px', height: '0px' };
+  /**
+   * What the fog and the darkness are drawn on. They cover the board and nothing past it, so this goes a cell past it and
+   * no further, and is of one size however far the lamps reach.
+   */
+  private veilSheet: Sheet = NO_SHEET;
+  /** What the glow of the lamps is drawn on, which spills past the board as far as they reach. */
+  private glowSheet: Sheet = NO_SHEET;
   private animated = false;
-  private scratch: BakeCanvas | null = null;
-  private scratchSize = '';
+  /** The surfaces a pass is gathered on, by the sheet it is for. */
+  private readonly scratches = new Map<'veil' | 'glow', { readonly size: string; readonly bake: BakeCanvas | null }>();
   private rafId: number | null = null;
   private readonly images = new Map<string, HTMLImageElement>();
   private darkness: HTMLCanvasElement | null = null;
@@ -106,7 +148,6 @@ export class TableVisionOverlayComponent {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       const maxDim = scene.lights.reduce((m, l) => Math.max(m, l.dimPx), 0);
-      this.margin = Math.min(SPILL_MARGIN_CAP_PX, Math.ceil(maxDim));
 
       const gridType = scene.gridType ?? GridType.SQUARE;
       const cols = scene.gridSize > 0 ? Math.round(scene.widthPx / scene.gridSize) : 0;
@@ -124,34 +165,28 @@ export class TableVisionOverlayComponent {
         this.surfaceKey = surfaceKey;
       }
 
-      const cw = this.surfaceWidth + 2 * this.margin;
-      const ch = this.surfaceHeight + 2 * this.margin;
-      // A board too big to hold a canvas of its own size is drawn smaller and let up to
-      // size by the browser, which soft gradients take without complaint.
-      this.scale = this.renderLite.active()
-        ? overlayScale(cw, ch, LIGHT_OVERLAY_PIXEL_BUDGET, LIGHT_MIN_OVERLAY_SCALE)
-        : overlayScale(cw, ch);
-      const pw = Math.ceil(cw * this.scale);
-      const ph = Math.ceil(ch * this.scale);
-      this.pixelWidth = pw;
-      this.pixelHeight = ph;
-      this.box = {
-        left: this.surfaceOriginX - this.margin + 'px',
-        top: this.surfaceOriginY - this.margin + 'px',
-        width: cw + 'px',
-        height: ch + 'px',
+      this.veilSheet = this.sheetOf(Math.max(1, Math.ceil(scene.gridSize)));
+      const spilt = this.sheetOf(Math.min(SPILL_MARGIN_CAP_PX, Math.ceil(maxDim)));
+      this.glowSheet = {
+        ...spilt,
+        scale: Math.max(spilt.scale * GLOW_FINENESS, Math.min(spilt.scale, GLOW_LEAST_SCALE)),
       };
       const vision = this.visionService.overlayVision();
       const plan = computeOverlayPlan(scene, viewer, vision);
-      this.sizeToSurface(canvas, holdsFog(plan));
+      sizeToSheet(canvas, this.veilSheet, this.boxOf(this.veilSheet), holdsFog(plan));
       const lit = this.lightSlots.ids();
       const darkPlan = lit.size > 0 ? computeOverlayPlan(withoutLights(scene, lit), viewer, vision) : plan;
-      const layout = `${pw}x${ph}@${this.scale}:${this.margin}:${this.surfaceOriginX}:${this.surfaceOriginY}:${[...lit]}`;
+      const layout = JSON.stringify([
+        this.veilSheet,
+        this.glowSheet,
+        this.surfaceOriginX,
+        this.surfaceOriginY,
+        [...lit],
+      ]);
       if (this.plan && layout === this.drawnLayout && sameOverlayPlan(this.plan, plan)) return;
       this.plan = plan;
       this.darkPlan = darkPlan;
       this.drawnLayout = layout;
-      this.refreshScratch(cw, ch);
       this.ensureImages();
       untracked(() => this.drawForCanvas());
     });
@@ -176,10 +211,8 @@ export class TableVisionOverlayComponent {
     this.plan = null;
     this.drawnLayout = '';
     this.animated = false;
-    this.scratch = null;
-    this.scratchSize = '';
-    this.margin = 0;
-    this.scale = 1;
+    this.scratches.clear();
+    this.veilSheet = this.glowSheet = NO_SHEET;
     this.surfaceCells = undefined;
     this.surfaceKey = '';
     this.darkness = null;
@@ -188,20 +221,45 @@ export class TableVisionOverlayComponent {
   }
 
   /**
-   * The surface a pass is gathered on before it is cut back to what can be seen.
+   * A sheet going so far past the board. A board too big to hold a canvas of its own size is drawn smaller and let up to
+   * size by the browser, which soft gradients take without complaint.
+   */
+  private sheetOf(margin: number): Sheet {
+    const width = this.surfaceWidth + 2 * margin;
+    const height = this.surfaceHeight + 2 * margin;
+    const scale = this.renderLite.active()
+      ? overlayScale(width, height, LIGHT_OVERLAY_PIXEL_BUDGET, LIGHT_MIN_OVERLAY_SCALE)
+      : overlayScale(width, height);
+    return { margin, width, height, scale };
+  }
+
+  /** Where a sheet lies on the board, as the style of a canvas places it. */
+  private boxOf({ margin, width, height }: Sheet): CanvasBox {
+    return {
+      left: `${this.surfaceOriginX - margin}px`,
+      top: `${this.surfaceOriginY - margin}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+    };
+  }
+
+  /**
+   * The surface a pass is gathered on before it is cut back to what can be seen, as large as the sheet it is for.
    *
    * Only a table that hides something behind a wall needs one, so a plain lit board never
    * makes a second surface the size of itself.
    */
-  private refreshScratch(width: number, height: number): void {
+  private scratchFor(name: 'veil' | 'glow', { width, height, scale }: Sheet): BakeCanvas | null {
     if (!this.plan?.vision?.clipReveals) {
-      this.scratch = null;
-      this.scratchSize = '';
-      return;
+      this.scratches.clear();
+      return null;
     }
-    const key = `${width}x${height}@${this.scale}`;
-    this.scratch = overlayScratch(width, height, this.scale, this.scratchSize === key ? this.scratch : null);
-    this.scratchSize = this.scratch ? key : '';
+    const size = `${width}x${height}@${scale}`;
+    const kept = this.scratches.get(name);
+    if (kept?.size === size) return kept.bake;
+    const bake = overlayScratch(width, height, scale);
+    this.scratches.set(name, { size, bake });
+    return bake;
   }
 
   private now(): number {
@@ -224,7 +282,7 @@ export class TableVisionOverlayComponent {
     if (!plan || !canvas || !ctx) return;
     if (holdsFog(plan)) {
       const fog = { ...plan, darknessAlpha: 0, reveals: [], revealCells: [], glows: [], shadows: [] };
-      this.paint(ctx, fog);
+      this.paint(ctx, fog, 'veil');
       this.tableVeil.show(canvas);
     } else {
       this.tableVeil.forgetVeil();
@@ -240,7 +298,7 @@ export class TableVisionOverlayComponent {
     if (!darkCtx) return;
     const darkPlan = this.darkPlan ?? plan;
     const vision = darkPlan.vision ? { ...darkPlan.vision, fogEnabled: false } : darkPlan.vision;
-    this.paint(darkCtx, { ...darkPlan, darknessColor: '#000000', glows: [], vision });
+    this.paint(darkCtx, { ...darkPlan, darknessColor: '#000000', glows: [], vision }, 'veil');
     this.tableVeil.showDarkness(dark, plan.darknessAlpha * (1 - plan.baseRevealAlpha));
     this.glowPlan =
       darkPlan.glows.length > 0
@@ -259,42 +317,31 @@ export class TableVisionOverlayComponent {
       return;
     }
     const glow = (this.glowing ??= document.createElement('canvas'));
-    this.sizeToSurface(glow);
+    sizeToSheet(glow, this.glowSheet, this.boxOf(this.glowSheet));
     const ctx = glow.getContext('2d');
     if (!ctx) return;
-    this.paint(ctx, this.glowPlan);
+    this.paint(ctx, this.glowPlan, 'glow');
     this.tableVeil.showGlow(glow);
   }
 
-  /** A canvas of the surface, kept off the page, for the darkness to be drawn on. */
+  /** A canvas kept off the page, for the darkness to be drawn on. */
   private darkCanvas(): HTMLCanvasElement {
     const dark = (this.darkness ??= document.createElement('canvas'));
-    this.sizeToSurface(dark);
+    sizeToSheet(dark, this.veilSheet, this.boxOf(this.veilSheet));
     return dark;
   }
 
-  /**
-   * Sizes a canvas to the surface as the scene was last laid out, and places it as the surface lies on
-   * the board; one that is to hold nothing is kept a pixel across, which the table can still be sent.
-   */
-  private sizeToSurface(canvas: HTMLCanvasElement, holds = true): void {
-    const width = holds ? this.pixelWidth : 1;
-    const height = holds ? this.pixelHeight : 1;
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-    Object.assign(canvas.style, this.box);
-  }
-
-  private paint(ctx: CanvasRenderingContext2D, plan: OverlayPlan): void {
+  private paint(ctx: CanvasRenderingContext2D, plan: OverlayPlan, on: 'veil' | 'glow'): void {
+    const sheet = on === 'glow' ? this.glowSheet : this.veilSheet;
     perfCounters.bump('overlayDraw');
     perfTimed('overlay', () =>
       drawOverlayPlan(ctx, plan, this.surfaceWidth, this.surfaceHeight, {
         timeMs: this.flickerClock.now(),
         images: this.images,
-        margin: this.margin,
+        margin: sheet.margin,
         surface: this.surfaceOf(),
-        scale: this.scale,
-        scratch: this.scratch,
+        scale: sheet.scale,
+        scratch: this.scratchFor(on, sheet),
       })
     );
   }
