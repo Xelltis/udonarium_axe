@@ -536,6 +536,12 @@ export class MapEditorRooms {
     return this.room()?.cells === room.cells ? (known ?? null) : null;
   }
 
+  /** Writes what another tool built on the map in hand and the ground it laid there, as what this one builds is written. */
+  rebuild(things: readonly SceneThing[], lay: () => void): void {
+    this.unpick();
+    this.write(things, lay, { isPanelled: true });
+  }
+
   /** Writes the things of the map, and what else goes with them, as one step of its history, all that is built standing on its foot after it. */
   private write(things: readonly SceneThing[], also: () => void = () => {}, settling: Settling = {}): void {
     const before = this.standing();

@@ -6984,7 +6984,8 @@
         "ground": "Ground height",
         "garden": "Garden",
         "ship": "Ship",
-        "tower": "Tower"
+        "tower": "Tower",
+        "sewer": "Sewer"
       },
       "relief": {
         "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you put the map on it. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
@@ -7020,7 +7021,8 @@
         "toStorey": "Up to storey {{n}}",
         "howOver_stairs": "Drag the way it climbs to set a stair up to the floor above, which opens where the stair comes up",
         "howOver_bridge": "Drag from the edge of a floor to another floor or a cliff to lay a bridge between them",
-        "face_underfloor": "Raised floor"
+        "face_underfloor": "Raised floor",
+        "face_footing": "Footing of a stone floor"
       },
       "function": {
         "title": "Traps and movement",
@@ -7948,7 +7950,12 @@
         "model_prop_receptionDesk": "Reception counter",
         "model_prop_morgueDrawers": "Mortuary drawers",
         "model_prop_dripScreen": "Drip stand and screen",
-        "model_prop_waitingBench": "Waiting-room bench"
+        "model_prop_waitingBench": "Waiting-room bench",
+        "model_prop_sluiceGate": "Hand-wound sluice gate",
+        "model_prop_brickWeir": "Brick weir",
+        "model_prop_plankBridge": "Iron walkway plate",
+        "model_prop_rungShaft": "Shaft with iron rungs",
+        "model_prop_ironManhole": "Iron manhole cover"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -8198,7 +8205,8 @@
         "deed_moveGarden": "move the garden",
         "deed_roomApart": "keep off the wall beside",
         "deed_ship": "Build a ship",
-        "deed_tower": "Build a tower"
+        "deed_tower": "Build a tower",
+        "deed_sewer": "Dig a sewer"
       },
       "shown": {
         "title": "View",
@@ -8411,6 +8419,16 @@
         "fitted": "Furnish it as well",
         "tooSmall": "A tower takes {{least}} cells from its middle to its wall at least",
         "offBoard": "The tower would stand past the edge of the map. Draw it from a little further in"
+      },
+      "sewer": {
+        "how": "Drag to dig a sewer: water along the middle, a walkway on either side. Reach another sewer or a room and the two open into one another. Once dug, change each part as you would a room or a thing",
+        "about": "The walkways lie over the water, and pieces can climb down into it and back. A dead end gets a grated mouth for the water",
+        "width": "Width",
+        "width_narrow": "Narrow ({{cells}})",
+        "width_ordinary": "Medium ({{cells}})",
+        "width_wide": "Wide ({{cells}})",
+        "tooSmall": "A sewer is at least {{least}} cells long",
+        "waterLayer": "Sewer water"
       }
     },
     "mapImport": {

@@ -299,6 +299,7 @@ prop_bottleCooler 9479b2c219bf7605
 prop_bowsprit 7e462fc5771a7372
 prop_brassTray 8ce780812b53ff80
 prop_breadOven e44bedac191a2ce0
+prop_brickWeir 71f07578dbd3d65a
 prop_brokenColumn f176a2cc7b2baa91
 prop_bunkBed a1a88f63e651c994
 prop_buriedColumns 6dc666816694dfe6
@@ -420,6 +421,7 @@ prop_hospitalBed 261f8ca814d7645f
 prop_hydroponics 5ccd1e83b71b9812
 prop_ironBars 7dc0fdcd724d82e9
 prop_ironBed 6e646f200adab324
+prop_ironManhole 5b8cacbcdb9b0703
 prop_irori e4bfb17ebd0f5d8f
 prop_jerseyBarrier ff7c91707428abd7
 prop_joinersBench 08ddc831971a183c
@@ -490,6 +492,7 @@ prop_pipeElbow 4049605446395e5a
 prop_pipeEnd 5b1b01cb26fc79ed
 prop_pipeOrgan 54f9a321dd10c4f8
 prop_pipeValve 118ddc7472a9754e
+prop_plankBridge c00befc752ffa023
 prop_plant dd42a973a97d4b6a
 prop_plateDresser 2b52180adc00ee18
 prop_policeCar e4b53a201675c9b5
@@ -519,6 +522,7 @@ prop_rubble 8c90f620fb7f1f2d
 prop_rugMedallion 3d03b51ba3b5b4c9
 prop_rugStack c6fbfe2d9de1196e
 prop_runestone fd815dd27bbb82d0
+prop_rungShaft c3ac47594fd7f975
 prop_safe f95bd17ea55cd4c9
 prop_sailboat b8ecf45b65567bc5
 prop_sampleCase bf7978be6957dfd0
@@ -548,6 +552,7 @@ prop_slackTub 90d908e07ccd0787
 prop_sledge aeb9811338cd9bfd
 prop_slide d7579b1971c0c76d
 prop_slotMachine 68f2d947bad936ca
+prop_sluiceGate 0cdfb4f1cf2675c7
 prop_snowDrift 7374d672ba6b163a
 prop_snowLamp 05c1263baae9c740
 prop_snowman 51736ff9c6dfc89d

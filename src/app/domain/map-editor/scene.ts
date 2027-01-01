@@ -210,6 +210,8 @@ export interface FunctionLayer extends BaseLayer {
   role: MapFunctionRole;
   cells: Record<string, true>;
   spec: FunctionSpec;
+  /** Whether it holds the water of sewers, which the next stretch dug on from them is joined to. */
+  sewers?: true;
 }
 
 /**

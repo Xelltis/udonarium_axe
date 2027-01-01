@@ -15,9 +15,12 @@ export const NO_TREAD = -32768;
 /** What the upright faces of levelled ground are made of, in the order they are kept by. */
 export const GROUND_FACES = [
   ...(['rock', 'earth', 'masonry', 'rampart'] as const),
-  ...(['timber', 'concrete', 'ice', 'plating', 'underfloor'] as const),
+  ...(['timber', 'concrete', 'ice', 'plating', 'underfloor', 'footing'] as const),
 ] as const;
 export type GroundFace = (typeof GROUND_FACES)[number];
+
+/** What a floor laid over the ground stands on, by which ground a floor lies over is told from ground that is shaped: posts under one of boards or mats, and courses of stone under one of stone. */
+export const FLOOR_FACES: ReadonlySet<GroundFace> = new Set(['underfloor', 'footing']);
 
 /** What marks a tread worn on top by what its faces are made of, as a stair is, over the number of its face. */
 const DRESSED = 0x10;

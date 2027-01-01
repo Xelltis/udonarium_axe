@@ -3,6 +3,7 @@ import { cutTo, isWithin, lineWithin } from '@axe/domain/tabletop/convex-outline
 import { GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { type GroundSurface, steppedHeightAt, TOLD_CELLS } from '@axe/domain/tabletop/ground/ground-surface';
 import {
+  FLOOR_FACES,
   GROUND_TREADS_PER_CELL,
   type GroundFace,
   heightAcross,
@@ -108,6 +109,7 @@ const STEP_COURSES: Readonly<
   ice: { top: [0.1, 0.35], rise: [0.75, 1] },
   plating: { top: [0.06, 0.4], rise: [1.6, 1.94] },
   underfloor: { top: [1.95, 2], rise: [1.75, 2] },
+  footing: { top: [0.02, 0.48], rise: [1.02, 1.48] },
 };
 /** The stuffs whose pictures hang from the top of a drop, as the posts under a floor do, rather than standing up from the board. */
 const HUNG_FACES: ReadonlySet<GroundFace> = new Set(['underfloor']);
@@ -1008,7 +1010,7 @@ class HexPatches {
       for (let a = a0; a <= a1; a++) {
         const patch = this.at(a, b);
         if (isFlight(patch)) return null;
-        isFloored ||= patch.height !== null && patch.face === 'underfloor';
+        isFloored ||= patch.height !== null && FLOOR_FACES.has(patch.face);
       }
     }
     if (!isFloored) return null;

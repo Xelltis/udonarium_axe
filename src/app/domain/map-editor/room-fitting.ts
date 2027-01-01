@@ -299,7 +299,7 @@ function hungOverhead(
 }
 
 /** The lamps of a room, spread over it as far apart as they go: a fire out in the open where there is room round it, and the rest along the walls where nothing tall stands before them, as all of them are in a style with a lamp of its own. */
-function lampsOf(
+export function lampsOf(
   room: MapRoom,
   built: BuiltCells,
   taken: ReadonlySet<number>,

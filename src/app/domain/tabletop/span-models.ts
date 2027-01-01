@@ -12,6 +12,7 @@ const SPAN_NAME = /^span_/;
 /** The stuff a bridge leading from ground of a stuff is made of: a bridge of earth is one of rock, and one from a floor on posts of boards. */
 export function spanFaceOf(face: GroundFace): SpanFace {
   if (face === 'underfloor') return 'timber';
+  if (face === 'footing') return 'masonry';
   return face === 'earth' ? 'rock' : face;
 }
 

@@ -46,6 +46,20 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(heightAt(scene, cellsIn(scene, 9, 4, 9, 4)[0])).toBe(0);
     });
 
+    it('stand on stone where they are of stone, and on posts where they are of anything else', () => {
+      const scene = sceneWith();
+      const [mats, stone] = [cellsIn(scene, 2, 3, 5, 6), cellsIn(scene, 6, 3, 9, 6)];
+      lay(scene, mats, 1);
+      layRoomFloor(scene, stone, { ...FILL, textureId: 'sewer_bricks' }, 'floors', gridOfScene(scene), 1);
+      const { treads } = sceneGroundOf(scene);
+      const faceAt = (cell: number) => {
+        const { x, y } = cellCenterOf(gridOfScene(scene), cell);
+        return treads!.at(Math.floor((x / 50) * 4), Math.floor((y / 50) * 4))!.face;
+      };
+      expect(new Set(mats.map(faceAt))).toEqual(new Set(['underfloor']));
+      expect(new Set(stone.map(faceAt))).toEqual(new Set(['footing']));
+    });
+
     it('lie level over ground of several heights, over the highest of it, whatever it is shaped into later', () => {
       const scene = sceneWith();
       const grid = gridOfScene(scene);

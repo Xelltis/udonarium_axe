@@ -98,3 +98,10 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
     ],
   ],
 ];
+
+const STONE_FLOORS: ReadonlySet<string> = new Set(FLOOR_SHELVES.find(([shelf]) => shelf === 'stone')![1]);
+
+/** Whether a floor is one of stone, by what it is laid with. */
+export function isStoneFloor(textureId: string): boolean {
+  return STONE_FLOORS.has(textureId);
+}

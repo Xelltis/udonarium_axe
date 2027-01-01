@@ -21,6 +21,7 @@ const STAIR_TONES: Readonly<Record<GroundFace, readonly [number, number, number]
   ice: [170, 212, 230],
   plating: [122, 132, 142],
   underfloor: [128, 98, 68],
+  footing: [92, 82, 70],
 };
 
 /** How high ground is lightened, and how deep it is darkened, all it ever is, in cells. */

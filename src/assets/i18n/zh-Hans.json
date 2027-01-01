@@ -6984,7 +6984,8 @@
         "ground": "地面高度",
         "garden": "庭园",
         "ship": "船",
-        "tower": "塔"
+        "tower": "塔",
+        "sewer": "下水道"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，并用草、土、岩、沙涂色。不会进入导出的图片，“放到桌面”后会成为桌面的地面。涂色会以下笔的区块（16格见方）为单位写到桌面，其他区块保留桌面的涂色。"
@@ -7020,7 +7021,8 @@
         "toStorey": "直到{{n}}楼",
         "howOver_stairs": "朝拖动的方向放置通往上一层的楼梯，楼梯口的地板会自动打开",
         "howOver_bridge": "从地板边缘拖到对面的地板或悬崖，即可在两者之间架桥",
-        "face_underfloor": "架空地板"
+        "face_underfloor": "架空地板",
+        "face_footing": "石地板之下"
       },
       "function": {
         "title": "陷阱·通行",
@@ -7948,7 +7950,12 @@
         "model_prop_receptionDesk": "挂号窗口",
         "model_prop_morgueDrawers": "停尸柜",
         "model_prop_dripScreen": "输液架与屏风",
-        "model_prop_waitingBench": "候诊长椅"
+        "model_prop_waitingBench": "候诊长椅",
+        "model_prop_sluiceGate": "手摇水闸",
+        "model_prop_brickWeir": "砖砌水堰",
+        "model_prop_plankBridge": "铁制踏板桥",
+        "model_prop_rungShaft": "带爬梯的竖井",
+        "model_prop_ironManhole": "路面铁井盖"
       },
       "shelf": {
         "search": "搜索素材",
@@ -8198,7 +8205,8 @@
         "deed_moveGarden": "移动整个庭园",
         "deed_roomApart": "不贴靠相邻的墙",
         "deed_ship": "建造船",
-        "deed_tower": "建造塔"
+        "deed_tower": "建造塔",
+        "deed_sewer": "挖下水道"
       },
       "shown": {
         "title": "显示",
@@ -8411,6 +8419,16 @@
         "fitted": "也摆放家具",
         "tooSmall": "塔从中心到墙至少需要{{least}}格",
         "offBoard": "塔会超出地图。请从更靠内的位置开始拖"
+      },
+      "sewer": {
+        "how": "拖动即可一次挖出下水道：中间是水沟，两侧是可行走的通道。拖到已有的下水道或房间，水沟与通道便会相连。完成后可像房间和物品一样逐个修改",
+        "about": "通道高于水面，棋子可以下到水沟再上来。尽头会有排水的格栅口",
+        "width": "宽度",
+        "width_narrow": "窄（{{cells}}格）",
+        "width_ordinary": "普通（{{cells}}格）",
+        "width_wide": "宽（{{cells}}格）",
+        "tooSmall": "下水道至少要有{{least}}格长",
+        "waterLayer": "污水"
       }
     },
     "mapImport": {

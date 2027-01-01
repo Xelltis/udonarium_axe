@@ -149,6 +149,8 @@ function styleOfPlace(place: DungeonAtmosphere, wall: string): RoomStyle {
     hangsOwnDoors: place.ownDoors === true,
     aged: place.aged === true,
     plans: place.furnishings ?? [],
+    // Its floors lie over its water, which stands on the board and no lower.
+    ...(place.waterways ? { rise: place.waterways.walkway } : {}),
     ...(place.lighting ? { lighting: place.lighting } : {}),
     kinds: kindsOf(place, (id) => `${named}.${id}`),
   };

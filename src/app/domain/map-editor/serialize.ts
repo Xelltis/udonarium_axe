@@ -299,6 +299,7 @@ function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
         role: look.role,
         cells: sanitizeFunctionCells(raw['cells']),
         spec: look.spec,
+        ...(raw['sewers'] === true ? { sewers: true as const } : {}),
       };
     }
     case 'relief':

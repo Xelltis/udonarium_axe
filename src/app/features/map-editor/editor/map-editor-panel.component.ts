@@ -89,6 +89,8 @@ import { MapEditorRoomToolComponent } from '@axe/features/map-editor/editor/map-
 import { type BuildKeys, MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorScene3d } from '@axe/features/map-editor/editor/map-editor-scene-3d';
 import { MapEditorSelectedItemComponent } from '@axe/features/map-editor/editor/map-editor-selected-item.component';
+import { MapEditorSewerToolComponent } from '@axe/features/map-editor/editor/map-editor-sewer-tool.component';
+import { LEAST_SEWER, MapEditorSewers } from '@axe/features/map-editor/editor/map-editor-sewers';
 import { MapEditorShelfComponent } from '@axe/features/map-editor/editor/map-editor-shelf.component';
 import { MapEditorShipToolComponent } from '@axe/features/map-editor/editor/map-editor-ship-tool.component';
 import { MapEditorShips } from '@axe/features/map-editor/editor/map-editor-ships';
@@ -316,6 +318,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorGardens,
     MapEditorShips,
     MapEditorTowers,
+    MapEditorSewers,
     MapEditorLooks,
     MapEditorFilesService,
     MapEditorDraftsService,
@@ -345,6 +348,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorGardenToolComponent,
     MapEditorShipToolComponent,
     MapEditorTowerToolComponent,
+    MapEditorSewerToolComponent,
     MapEditorRoomBarComponent,
     MapEditorRoomCardComponent,
     MapEditorRoomToolComponent,
@@ -363,6 +367,7 @@ export class MapEditorPanelComponent {
   protected readonly gardens = inject(MapEditorGardens);
   protected readonly ships = inject(MapEditorShips);
   protected readonly towers = inject(MapEditorTowers);
+  protected readonly sewers = inject(MapEditorSewers);
   protected readonly looks = inject(MapEditorLooks);
   protected readonly steps = inject(MapEditorSteps);
   protected readonly storeys = inject(MapEditorStoreys);
@@ -503,6 +508,7 @@ export class MapEditorPanelComponent {
     { tool: 'garden', icon: 'park', key: 'N' },
     { tool: 'ship', icon: 'sailing', key: 'Y' },
     { tool: 'tower', icon: 'castle', key: 'O' },
+    { tool: 'sewer', icon: 'water', key: 'J' },
     { tool: 'cellPaint', icon: 'edit', key: 'B' },
     {
       tool: 'cellErase',
@@ -537,7 +543,7 @@ export class MapEditorPanelComponent {
       id: 'building',
       icon: 'meeting_room',
       labelKey: 'feature.mapEditor.tools.building',
-      tools: ['room', 'wall', 'garden', 'ship', 'tower'],
+      tools: ['room', 'wall', 'garden', 'ship', 'tower', 'sewer'],
     },
     {
       id: 'floor',
@@ -802,6 +808,7 @@ export class MapEditorPanelComponent {
         this.gardens.callOff();
         this.ships.callOff();
         this.towers.callOff();
+        this.sewers.callOff();
         this.looks.callOff();
         this.steps.callOff();
         this.takeUpRole(tool);
@@ -1068,6 +1075,7 @@ export class MapEditorPanelComponent {
     if (this.state.tool() === 'garden') return this.gardenMarks();
     if (this.state.tool() === 'ship') return this.shipMarks();
     if (this.state.tool() === 'tower') return { draft: this.towers.draft(), picked: null, over: null };
+    if (this.state.tool() === 'sewer') return { draft: this.sewers.draft(), picked: null, over: null };
     const [box, room, wall] = [rooms.draft(), rooms.room(), rooms.wall()];
     const draft = box && {
       ...cellsOfBox(box, rooms.grid(), rooms.style().wall),
@@ -1420,6 +1428,10 @@ export class MapEditorPanelComponent {
       this.handling.set(true);
       return this.towers.down(this.toSpot(event));
     }
+    if (this.state.tool() === 'sewer') {
+      this.handling.set(true);
+      return this.sewers.down(this.toSpot(event));
+    }
     if (this.state.tool() === 'look') {
       this.handling.set(true);
       return this.looks.down(this.toSpot(event), event.altKey);
@@ -1572,6 +1584,7 @@ export class MapEditorPanelComponent {
     }
     if (this.state.tool() === 'ship') return this.ships.move(this.toSpot(event));
     if (this.state.tool() === 'tower') return this.towers.move(this.toSpot(event));
+    if (this.state.tool() === 'sewer') return this.sewers.move(this.toSpot(event));
     if (this.state.tool() === 'look') {
       this.gesture.lastMove = pos;
       this.looks.move(this.toSpot(event));
@@ -1609,6 +1622,7 @@ export class MapEditorPanelComponent {
     if (this.state.tool() === 'garden') return this.endGarden();
     if (this.state.tool() === 'ship') return this.endShip();
     if (this.state.tool() === 'tower') return this.endTower();
+    if (this.state.tool() === 'sewer') return this.endSewer();
     if (this.state.tool() === 'look') return this.looks.up();
     if (this.state.tool() === 'steps') return this.steps.up();
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
@@ -1635,6 +1649,13 @@ export class MapEditorPanelComponent {
     const end = this.towers.up();
     if (end === 'tooSmall' || end === 'offBoard') {
       this.notice.show(this.t(`feature.mapEditor.tower.${end}`, { ...TOWER_REACH }));
+    }
+  }
+
+  /** Digs the stretch of sewer drawn, or says how long one is at least. */
+  private endSewer(): void {
+    if (this.sewers.up() === 'tooSmall') {
+      this.notice.show(this.t('feature.mapEditor.sewer.tooSmall', { least: LEAST_SEWER }));
     }
   }
 

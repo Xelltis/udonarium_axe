@@ -112,7 +112,7 @@ export class MapEditorSteps {
     if (this.shape() === 'bridge') return SPAN_FACES;
     if (this.state.storey() > 1) return STAIR_FACES;
     // A floor on posts is raised level: nothing is climbed on what is seen under it.
-    return this.isArea() ? GROUND_FACES : GROUND_FACES.filter((face) => face !== 'underfloor');
+    return GROUND_FACES.filter((face) => face !== 'footing' && (this.isArea() || face !== 'underfloor'));
   });
   readonly madeOf = computed<GroundFace>(() => {
     if (this.shape() === 'bridge') return spanFaceOf(this.face());

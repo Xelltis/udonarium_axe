@@ -74,7 +74,7 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ],
   [
     'street',
-    /^prop_(car|policeCar|taxi|bicycle|trafficLight|streetLamp|trashBags|dumpster|trafficCones|roadBarrier|jerseyBarrier|sandbags|oilDrums|generator)$/,
+    /^prop_(car|policeCar|taxi|bicycle|trafficLight|streetLamp|trashBags|dumpster|trafficCones|roadBarrier|jerseyBarrier|sandbags|oilDrums|generator|ironManhole)$/,
   ],
   [
     'office',
@@ -112,7 +112,7 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
     /^prop_(grandStair|mirrorMantel|chandelier|tallClock|longTable|highChair|landscapePicture|billiardTable|portico|fallenCeiling|floorHole|leafDrift|glassShards|toppledShelf|wallIvy|kitchenRange|parlourPalm|piledDesks|fallenTiles)$/,
   ],
   ['magic', /^prop_(ladderShelf|scrollRack|floatingCrystal|greatTelescope)$/],
-  ['cellar', /^prop_spiralStair$/],
+  ['cellar', /^prop_(spiralStair|sluiceGate|brickWeir|plankBridge|rungShaft)$/],
   ['home', /^prop_(sofa|television|refrigerator|kitchenCounter|washingMachine)$/],
   ['war', /^prop_(ballista|catapult|trainingDummy|archeryTarget|pillory|gallows|warTable)$/],
   ['ruin', /^prop_(runestone|trilithon|obelisk|marbleColumn|brokenColumn|fallenPillar)$/],
