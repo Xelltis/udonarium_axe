@@ -12,6 +12,7 @@ import {
 import { floorLaidOver, outlineOfSlab } from '@axe/domain/map-editor/storeys';
 import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import type { Side } from '@axe/domain/tabletop/cell-steps';
+import { isWithin } from '@axe/domain/tabletop/convex-outline';
 import { cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { roomBuilder } from '@axe/testing/room-builder';
@@ -63,11 +64,13 @@ describe.each(GRIDS)('a ship built on a grid of kind %s', (type) => {
     expect(guns).toHaveLength(cells);
     const steps = main.things.filter(({ step }) => step);
     for (const gun of guns)
-      for (const step of steps) expect(Math.hypot(gun.x - step.x, gun.y - step.y)).toBeGreaterThan(1);
+      // Half a step, and half as wide as a gun with its tackle is.
+      for (const step of steps) expect(Math.hypot(gun.x - step.x, gun.y - step.y)).toBeGreaterThan(0.25 + 0.55);
   });
 
   it('has stairs up to either of the high decks that end at them', () => {
     const [, main, high] = shipLaid(planOf(), wright).decks;
+    const laid = floorLaidOver(new Set(high.floors.keys()), [], [...high.things, ...main.things], grid);
     const flights = new Map<string, SceneThing[]>();
     for (const step of main.things.filter(({ step: is }) => is)) {
       flights.set(step.group!, [...(flights.get(step.group!) ?? []), step]);
@@ -84,6 +87,10 @@ describe.each(GRIDS)('a ship built on a grid of kind %s', (type) => {
       );
       expect(high.floors.has(past)).toBe(true);
       expect(builtOn(high.things, grid).has(past)).toBe(false);
+      // The deck comes as near to the head of it as the wall it goes up is thick.
+      const going = long / (steps.length - 1);
+      const head = { x: top.x + (way.x / long) * (going / 2 + 0.15), y: top.y + (way.y / long) * (going / 2 + 0.15) };
+      expect(laid.slabs.some((slab) => isWithin(outlineOfSlab(slab, grid), head))).toBe(true);
     }
   });
 

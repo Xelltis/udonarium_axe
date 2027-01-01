@@ -64,8 +64,8 @@ const ANCHOR_UNDER = 0.88;
 const GRATED_FROM = 5;
 /** How much room a gun takes to either side of its port, in cells. */
 const GUN_HALF = 0.55;
-/** How far a door, or the head of a stair, lies from the line of the wall it is at, in cells. */
-const PAST_WALL = 0.5;
+/** How far the head of a stair lies from the line of the wall it goes up, in cells: at the face of it, where the deck over that ends. */
+const PAST_WALL = 0.11;
 
 const INSIDE: TextureId = 'ship_planks';
 const OPEN_DECK: TextureId = 'deck_planks';
@@ -114,7 +114,7 @@ class Fitting {
   /** How far along the line of the wall across so many cells from the stern runs. */
   lineAt(along: number): number {
     const places = this.hull.acrossAt(along).map((cell) => this.hull.onShip(cell).u);
-    return places.reduce((sum, u) => sum + u, 0) / places.length;
+    return (Math.min(...places) + Math.max(...places)) / 2;
   }
 
   /**
