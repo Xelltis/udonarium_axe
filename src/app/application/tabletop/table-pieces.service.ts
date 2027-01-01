@@ -33,6 +33,7 @@ import {
   type PiecePictures,
 } from '@axe/application/tabletop/piece-drawings/piece-drawing';
 import { drawTextNote } from '@axe/application/tabletop/piece-drawings/text-note-drawing';
+import { PieceGlideService } from '@axe/application/tabletop/piece-glide.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceMotionsService, type PlayingPose } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePartPicturesService } from '@axe/application/tabletop/piece-part-pictures.service';
@@ -129,9 +130,10 @@ interface StandingPiece<T> {
   readonly parts: readonly T[];
   /**
    * Draws the piece again where this seat moves it, or, given null, where it stands on a board this
-   * seat moves, which takes it along.
+   * seat moves, which takes it along. One a hand moves is drawn walking; one shown on its way from cell to cell is
+   * not, going as its object does.
    */
-  readonly again: (moving: TransientPlacement | null) => readonly T[];
+  readonly again: (moving: TransientPlacement | null, isInHand: boolean) => readonly T[];
 }
 
 /**
@@ -208,6 +210,7 @@ export class TablePiecesService {
   private readonly topDownLook = inject(TopDownLookService);
   private readonly ground = inject(StandingGroundService);
   private readonly transient = inject(TransientPlacementService);
+  private readonly glides = inject(PieceGlideService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly theme = inject(ThemeService);
   private readonly objectStore = inject(ObjectStore);
@@ -1180,9 +1183,9 @@ export class TablePiecesService {
       return {
         surface,
         parts: drawing.draw(piece, place, false, look),
-        again: (moving) => {
+        again: (moving, isInHand) => {
           const moved = this.placeOf(piece, moving);
-          return moved ? drawing.draw(piece, moved, moving !== null, look) : [];
+          return moved ? drawing.draw(piece, moved, isInHand, look) : [];
         },
       };
     });
@@ -1202,22 +1205,26 @@ export class TablePiecesService {
 
   /**
    * The parts of a kind of piece as this seat draws them: where each stands, but each piece this seat
-   * is moving drawn again where it moves it, and each standing on a board it moves drawn again on the
-   * board where it is. Where it moves none of them, the parts as they stand.
+   * is moving drawn again where it moves it, each on its way from cell to cell where it has come to, and each
+   * standing on a board it moves drawn again on the board where it is. Where none of them moves, the parts as they
+   * stand.
    */
   private drawnNow<T>(standing: StandingParts<T>): readonly T[] {
     const placed = this.transient.placed();
+    const gliding = this.glides.placed();
     const again = new Set<string>();
     for (const owner of placed.keys()) {
       if (standing.pieces.has(owner)) again.add(owner);
       for (const riding of standing.riders.get(owner) ?? []) again.add(riding);
     }
+    for (const owner of gliding.keys()) if (standing.pieces.has(owner)) again.add(owner);
     if (again.size === 0) return standing.all;
     const drawn: T[] = [];
     for (const owner of standing.owners) {
       const piece = standing.pieces.get(owner);
       if (!piece) continue;
-      drawn.push(...(again.has(owner) ? piece.again(placed.get(owner) ?? null) : piece.parts));
+      const held = placed.get(owner) ?? null;
+      drawn.push(...(again.has(owner) ? piece.again(held ?? gliding.get(owner) ?? null, held !== null) : piece.parts));
     }
     return drawn;
   }
