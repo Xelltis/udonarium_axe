@@ -854,8 +854,63 @@ function spotsOf(grid: CellGrid, { at, span }: Footing): Spot[] {
 /** What stops a line drawn for something to go along it: what is not seen through, and what is shut fast. */
 const SHUT_TO_LINES = GROUND.opaque | GROUND.sealed;
 
-/** The lines already drawn on a board, by what stops them and the places they run between. */
-const LINES = new WeakMap<Uint16Array, Map<number, Map<number, boolean>>>();
+/** Whether lines drawn on a board are open, by the places they run between. */
+type Lines = Map<number, boolean>;
+
+/** The lines already drawn on a board, by what stops them. */
+const LINES = new WeakMap<Uint16Array, Map<number, Lines>>();
+
+/** The lines drawn on boards whose walls lie alike: those that stop a line, and those one who takes up several cells draws itself in between. */
+interface AlikeBoards {
+  readonly cols: number;
+  readonly kind: number;
+  readonly walls: Uint16Array;
+  readonly lines: Lines;
+}
+
+/** The boards that take part in {@link AlikeBoards}, by their cells (see {@link shareLines}). */
+const SHARING = new WeakSet<Uint16Array>();
+
+/** How many lots of boards with their walls alike have their lines kept, and how many lines are kept of each. */
+const ALIKE_KEPT = 12;
+const LINES_KEPT = 60000;
+
+/** The boards last drawn on, the last of them last. */
+const alike: AlikeBoards[] = [];
+
+/**
+ * Has the lines drawn on a board go for every other so shared whose walls lie alike, for one read off a table: it is read
+ * anew with every step taken there, and hardly ever has a wall or a door of it changed. Its cells are not to be written
+ * over from then on, but to be copied for whatever changes them.
+ */
+export function shareLines({ cells }: BattleGround): void {
+  SHARING.add(cells);
+}
+
+/** The lines already drawn that something of a kind stops, on this board or on one it shares them with. */
+function linesOn({ grid, cells, shells }: BattleGround, kind: number): Lines {
+  let kinds = LINES.get(cells);
+  if (!kinds) LINES.set(cells, (kinds = new Map()));
+  let lines = kinds.get(kind);
+  if (lines) return lines;
+  if (shells || !SHARING.has(cells)) lines = new Map();
+  else {
+    const told = kind | GROUND.solid | GROUND.door;
+    const isAlike = (one: AlikeBoards): boolean =>
+      one.kind === kind &&
+      one.cols === grid.cols &&
+      one.walls.length === cells.length &&
+      one.walls.every((walls, cell) => walls === (cells[cell] & told));
+    const nth = alike.findIndex(isAlike);
+    const [known = { cols: grid.cols, kind, walls: cells.map((marks) => marks & told), lines: new Map() }] =
+      nth < 0 ? [] : alike.splice(nth, 1);
+    alike.push(known);
+    if (alike.length > ALIKE_KEPT) alike.shift();
+    lines = known.lines;
+  }
+  kinds.set(kind, lines);
+  return lines;
+}
 
 /**
  * What goes along a line, where some walls let one thing through and not another: a ranged attack, of magic or
@@ -933,14 +988,12 @@ function isLineOpen(ground: BattleGround, from: Footing, to: Footing, kind: numb
 
 function lineOf(ground: BattleGround, from: Footing, to: Footing, kind: number): boolean {
   if (ground.shells && (from.up || to.up)) return drawLine(ground, from, to, kind);
-  let kinds = LINES.get(ground.cells);
-  if (!kinds) LINES.set(ground.cells, (kinds = new Map()));
-  let lines = kinds.get(kind);
-  if (!lines) kinds.set(kind, (lines = new Map()));
+  const lines = linesOn(ground, kind);
   const key = (from.at * 8 + from.span) * ground.cells.length * 8 + to.at * 8 + to.span;
   const known = lines.get(key);
   if (known !== undefined) return known;
   const clear = drawLine(ground, from, to, kind);
+  if (lines.size >= LINES_KEPT) lines.clear();
   lines.set(key, clear);
   return clear;
 }
