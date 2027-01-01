@@ -5,7 +5,9 @@ import { cellsOn, standingAtWindows } from '@axe/domain/map-editor/room-sills';
 import type { RoomKind, RoomStyle } from '@axe/domain/map-editor/room-styles';
 import { isApart, standOf, windowsLetIn } from '@axe/domain/map-editor/room-windows';
 import { aroundCell, type BuiltCells, builtOn, cellsUnderThing, type MapRoom } from '@axe/domain/map-editor/rooms';
+import { salesFloorLaid } from '@axe/domain/map-editor/sales-floor';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
+import { frontOfKind } from '@axe/domain/map-editor/shopfronts';
 import { bundledThing, modelledLook } from '@axe/domain/map-editor/thing-catalogue';
 import { untwisted, wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import { lightOfPreset } from '@axe/domain/map-editor/thing-light';
@@ -179,7 +181,7 @@ function lampsOf(
   for (let at = 0; at < count; at++) {
     const inOpen = at === 0 && !style.lamp && open.length > 0 && room.cells.size >= ROOMY_FROM && clear.length > 0;
     const kinds = inOpen || wall.length < 1 ? open : wall;
-    const from = (inOpen ? clear : beside).filter((cell) => !lit.includes(cell));
+    const from = (inOpen ? clear : beside.length > 0 ? beside : free).filter((cell) => !lit.includes(cell));
     const cell = lit.length > 0 ? furthest(from, lit, grid) : (from[Math.floor(random() * from.length)] ?? null);
     if (cell === null || kinds.length < 1) continue;
     lit.push(cell);
@@ -228,6 +230,8 @@ function lampAt(
     place.lift = Math.max(0, height - 1);
   }
   const drawn = LAMPS[kind];
+  // What glows by itself hangs under the ceiling with no wall beside it too.
+  if (!drawn && facing === null) place.lift = Math.max(0, height - 1);
   const preset = drawn ? SHELF_LIGHTS[drawn].preset : LightPreset.NEON;
   const [width, depth, tall] = drawn ? SHELF_LIGHTS[drawn].made : [0.3, 0.06, 0.06];
   const plain = modelledLook(
@@ -288,7 +292,7 @@ function movedApart(furniture: readonly SceneThing[], stood: readonly SceneThing
 /**
  * The things of a map with a room fitted out as one of its kinds: the furniture of a place of its style set out in it by
  * the same rules as in a generated one, and lamps. What was set out in it before goes; what was put there by hand stays,
- * and nothing is stood on it. A room of a kind that looks out has windows let into one of its walls. Null where the room
+ * and nothing is stood on it. A room of a kind that looks out has windows let into one of its walls, and one that sells to the street its front. Null where the room
  * holds nothing of the kind.
  */
 export function roomFitted(
@@ -302,14 +306,16 @@ export function roomFitted(
 ): SceneThing[] | null {
   const { grid } = fitter;
   const isHex = isHexGrid(grid.type);
-  const walled = windowsLetIn(things, room, style, kind, fitter);
+  const walled = frontOfKind(windowsLetIn(things, room, style, kind, fitter), room, style, kind.id, fitter);
   const before = new Set(thingsInRoom(walled, room, grid).filter(({ fitting, pinned }) => fitting && !pinned));
   const rest = walled.filter((thing) => !before.has(thing));
-  const sills = standingAtWindows(rest, room, style, kind, fitter);
+  const own = thingsInRoom(rest, room, grid).filter(({ look }) => look.height >= TAKES_FROM);
+  const sills = [
+    ...standingAtWindows(rest, room, style, kind, fitter),
+    ...salesFloorLaid(rest, room, style, kind, own, fitter),
+  ];
   const kept = new Set(
-    [...thingsInRoom(rest, room, grid), ...sills]
-      .filter(({ look }) => look.height >= TAKES_FROM)
-      .flatMap((thing) => (sills.includes(thing) ? cellsOn(thing, grid) : cellsUnderThing(thing, grid)))
+    [...own, ...sills].flatMap((thing) => (sills.includes(thing) ? cellsOn(thing, grid) : cellsUnderThing(thing, grid)))
   );
   const built = builtOn(rest, grid);
   const random = seededRandom(seed);

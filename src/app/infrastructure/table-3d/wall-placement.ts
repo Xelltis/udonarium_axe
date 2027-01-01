@@ -20,6 +20,8 @@ export interface KitPart {
    * looks, which every stretch of it wears.
    */
   readonly look?: WallLook | WallGap | '';
+  /** A second look it is drawn for as well, as the arch over the front of a shop is whether that is open or shut. */
+  readonly also?: WallLook;
   /** For an arch, how many cells of open floor it was made over. */
   readonly cells?: number;
   /**
@@ -43,6 +45,8 @@ export interface KitPart {
   readonly hand?: 'l' | 'r';
   /** For a hub drawn only where the wall does not run straight on, as the post at a corner is. */
   readonly at?: 'corner';
+  /** For one drawn only where what its cell wears goes on past the side it runs to, or only where that ends there, as the haunch of an arch does. */
+  readonly run?: 'on' | 'end';
   /** Whether it is drawn only in a wall that reaches further down than its kit was made to, as past the edge of a floor on posts. */
   readonly reaching?: boolean;
 }
@@ -71,13 +75,15 @@ export interface WallKit {
  */
 export function kitPartOf(object: Object3D): KitPart {
   for (let node: Object3D | null = object; node; node = node.parent) {
-    const said = node.userData as { part?: unknown; look?: unknown; cells?: unknown; of?: unknown; holds?: unknown };
+    const said = node.userData as Readonly<Record<'part' | 'look' | 'also' | 'cells' | 'of', unknown>>;
     const drawn = drawnWhereOf(node.userData);
     if (said.part === 'hub') return { hub: true, ...drawn };
     if (said.part === 'arm') return drawn;
     if (typeof said.look !== 'string') continue;
+    const also = wallLookOf(said.also);
     return {
       look: said.look as KitPart['look'],
+      ...(also ? { also } : {}),
       ...(Number.isInteger(said.cells) ? { cells: said.cells as number } : {}),
       ...(Array.isArray(said.of) ? { of: said.of as number[] } : {}),
       ...drawn,
@@ -89,13 +95,14 @@ export function kitPartOf(object: Object3D): KitPart {
 /** What a part says of how it stands and of where alone it is drawn. */
 function drawnWhereOf(said: Readonly<Record<string, unknown>>): Partial<KitPart> {
   const holds = holdsOf(said['holds']);
-  const { step, side, hand, at } = said;
+  const { step, side, hand, at, run } = said;
   return {
     ...(holds ? { holds } : {}),
     ...(typeof step === 'number' && step > 0 ? { step } : {}),
     ...(side === 'in' || side === 'inner' || side === 'out' ? { side } : {}),
     ...(hand === 'l' || hand === 'r' ? { hand } : {}),
     ...(at === 'corner' ? { at } : {}),
+    ...(run === 'on' || run === 'end' ? { run } : {}),
     ...(said['reaching'] === true ? { reaching: true } : {}),
   };
 }
@@ -167,7 +174,7 @@ export function isWallKit(scene: Object3D): boolean {
 
 /** Whether a kit has a part of its own for a look. */
 function hasLook(kit: WallKit, look: KitPart['look']): boolean {
-  return kit.parts?.some((part) => part.kit?.look === look) === true;
+  return kit.parts?.some(({ kit: part }) => part?.look === look || (!!look && part?.also === look)) === true;
 }
 
 /**
@@ -243,6 +250,7 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
         const onlyLow = spanned && arm.gap === 'arch';
         if ((spanned && !(onlyLow && sunk > 0)) || !wears(kit, part, arm, own, x, y)) continue;
         if (part?.side && !isOnSide(kit, part, arm)) continue;
+        if (part?.run && (part.run === 'on') !== (arm.isOn === true)) continue;
         const turn = arm.deg * RADIANS;
         const foot = arm.stands ? new Matrix4().makeTranslation(x, arm.stands.basePx, y) : middle.clone();
         foot.multiply(new Matrix4().makeRotationY(-turn));
@@ -297,7 +305,7 @@ function wears(
   if (part?.look === undefined) return true;
   const worn = own ?? arm.look;
   const look = worn && hasLook(kit, worn) ? worn : '';
-  if (part.look !== look) return false;
+  if (part.look !== look && (!look || part.also !== look)) return false;
   return !part.of || part.of.includes(stretchNumber(arm, x, y) % Math.max(1, kit.bays ?? 1));
 }
 

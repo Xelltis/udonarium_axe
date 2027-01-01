@@ -11,6 +11,7 @@ const SHADOW_FALL = 0.13;
 const PANE = '#a8d4f0';
 const IRON = '#23262b';
 const PORT = '#5c1c12';
+const COUNTER = '#8a5a33';
 
 /** The top of the stone of a kit, for walls to be filled with; null for one that is not to hand yet. */
 export type WallCap = (kit: string) => CanvasImageSource | null;
@@ -80,6 +81,15 @@ function dress(ctx: CanvasRenderingContext2D, { x, y, look, runs }: WallCell, ce
   } else if (look === 'port') {
     ctx.fillStyle = PORT;
     ctx.fillRect(-cellPx * 0.22, -unit * 0.32, cellPx * 0.44, unit * 0.64);
+  } else if (look === 'stall') {
+    ctx.fillStyle = COUNTER;
+    ctx.fillRect(-cellPx * 0.5, -unit * 0.5, cellPx, unit);
+    ctx.strokeStyle = EDGE;
+    ctx.lineWidth = Math.max(1, cellPx / 40);
+    ctx.strokeRect(-cellPx * 0.5, -unit * 0.5, cellPx, unit);
+  } else if (look === 'shut') {
+    ctx.fillStyle = COUNTER;
+    ctx.fillRect(-cellPx * 0.5, -unit * 0.22, cellPx, unit * 0.44);
   } else if (look === 'grate') {
     ctx.fillStyle = IRON;
     for (let bar = -2; bar <= 2; bar++) {

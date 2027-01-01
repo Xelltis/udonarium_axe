@@ -37,6 +37,7 @@ export const THING_SHELVES = [
   'tavern',
   'camp',
   'village',
+  'trade',
   'war',
   'ruin',
   'bridge',
@@ -90,6 +91,10 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ['south', /^prop_(bamboo(Bed|Table|Ladder)|clayStove|palmRoof|outriggerBoat|coconutPalm|shellsCoral|lighthouse)$/],
   ['snow', /^prop_(whiteStove|wallBench|woodRack|sledge|kamakura|snowLamp|snowman|snowDrift|porchSteps)$/],
   ['desert', /^prop_(divan|brassTray|rugStack|waterJars|clayOven|ropeWell|blackTent|shadeCloth|buriedColumns)$/],
+  [
+    'trade',
+    /^prop_(drawerWall|scaleCounter|paperCounter|openTubs|clothShelf|hangingMeat|plateDresser|bellowsForge|slackTub|joinersBench|pottersWheel|potteryKiln|potteryShelf|printingPress|typeCase|dryingSheets|glassFurnace|tailorsTable|goodsGondola|drinkCooler|chilledCase|checkout|checkoutBack|magazineRack|cashMachine)$/,
+  ],
   ['home', /^prop_(sofa|television|refrigerator|kitchenCounter|washingMachine)$/],
   ['war', /^prop_(ballista|catapult|trainingDummy|archeryTarget|pillory|gallows|warTable)$/],
   ['ruin', /^prop_(runestone|trilithon|obelisk|marbleColumn|brokenColumn|fallenPillar)$/],

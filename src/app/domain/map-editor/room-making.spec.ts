@@ -158,9 +158,12 @@ describe('building rooms', () => {
   });
 
   it('gives a wall without the parts for it a way through alone, and one of plain blocks a door of wood', () => {
-    expect(openingsOf('wall_crypt')).toEqual(OPENINGS.filter((opening) => !['panel', 'port'].includes(opening)));
+    expect(openingsOf('wall_crypt')).toEqual(
+      OPENINGS.filter((one) => !['panel', 'port', 'stall', 'shut'].includes(one))
+    );
     expect(openingsOf('ship_wall')).toEqual(['wall', 'window', 'port', 'door', 'gap']);
     expect(openingsOf('plaster_wall')).toEqual(['wall', 'window', 'panel', 'door', 'gap']);
+    expect(openingsOf('shop_wall')).toEqual(['wall', 'window', 'stall', 'shut', 'door', 'gap']);
     expect(openingsOf('timber_frame_wall')).toEqual(['wall', 'door', 'gap']);
     expect(openingsOf('')).toEqual(['wall', 'door', 'gap']);
     const house = roomBuilt([], BOX, roomStyleOf('timberHouse'), 2, builder);

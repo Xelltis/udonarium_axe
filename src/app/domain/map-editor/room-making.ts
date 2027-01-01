@@ -4,6 +4,7 @@ import {
   type DoorHung,
   doorKindOf,
   doorLook,
+  doorModelOf,
   doorOfKind,
   doorRehung,
   facingOf,
@@ -35,10 +36,12 @@ import { cellCenterOf, cellColRow, type CellGrid, cellIndexAt, cellIndexOf } fro
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
-import { type WallLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
+import { isFrontDoorOf, type WallLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
 
 /** What a cell of wall may be made: plain, seen through one way or another, a way through, or nothing at all. */
-export const OPENINGS = ['wall', 'window', 'port', 'panel', 'grate', 'ruin', 'door', 'arch', 'gap'] as const;
+export const OPENINGS = [
+  ...(['wall', 'window', 'stall', 'shut', 'port', 'panel', 'grate', 'ruin', 'door', 'arch', 'gap'] as const),
+] as const;
 
 export type Opening = (typeof OPENINGS)[number];
 
@@ -272,7 +275,10 @@ export function openedAt(
     return wallsOver([cell], look, builder)[0];
   };
   const made = make();
-  return [...rest, { ...made, lift: made.lift + foot, ...(held.thing.pinned ? { pinned: true as const } : {}) }];
+  const stood = { ...made, lift: made.lift + foot, ...(held.thing.pinned ? { pinned: true as const } : {}) };
+  const front = style?.frontDoor && doorModelOf(style.frontDoor.door);
+  const isOfFront = !!front && [held.thing, made].some((one) => isFrontDoorOf(front, wallLookOf(one.look.wallLook)));
+  return isOfFront ? doorsAsWallsHave([...rest, stood], new Set(beside), builder) : [...rest, stood];
 }
 
 /** Whether what is built on a cell stands between a room and what no walls close off, as the outer wall of a house does. */
@@ -280,18 +286,27 @@ export function isOuterWall(built: BuiltCells, cell: number, grid: CellGrid): bo
   return besideCell(grid, cell).some((near) => near < 0 || (!built.has(near) && !roomAt(built, grid, near)));
 }
 
+/** Whether what is built on a cell stands beside the front of a shop a door is made for. */
+function isBesideFront(built: BuiltCells, cell: number, door: DungeonPropId, grid: CellGrid): boolean {
+  const model = doorModelOf(door);
+  return besideCell(grid, cell).some((near) => isFrontDoorOf(model, wallLookOf(built.get(near)?.thing.look.wallLook)));
+}
+
 /**
- * How a style hangs its doors in the wall at a cell: those it is come into by in its outer walls, and where a floor on
- * posts is stepped up onto from a room of earth, and its own between its rooms.
+ * How a style hangs its doors in the wall at a cell: the one made for the front of a shop beside that, those it is come
+ * into by in its outer walls, and where a floor on posts is stepped up onto from a room of earth, and its own between its rooms.
  */
 function doorOfStyle(style: RoomStyle, built: BuiltCells, cell: number, { grid, isStepped }: Builder): DoorHung {
+  if (style.frontDoor && isBesideFront(built, cell, style.frontDoor.door, grid))
+    return { ...style, ...style.frontDoor };
   if (!style.outerDoor || !(isStepped?.(cell) || isOuterWall(built, cell, grid))) return style;
   return { ...style, ...style.outerDoor };
 }
 
 /**
  * The things of a map with the doors at some of its cells, where they are of a kind their walls hang by themselves,
- * hung as those walls have them there now: as another room came to lie past them, or was taken away.
+ * hung as those walls have them there now: as another room came to lie past them, or was taken away, or the wall beside
+ * them was opened as the front of a shop.
  */
 export function doorsAsWallsHave(
   things: readonly SceneThing[],
@@ -306,7 +321,9 @@ export function doorsAsWallsHave(
     const near = wallBeside(built, besideCell(builder.grid, cell));
     const style = styleOfWall(bundledNameOf(near?.model ?? ''));
     const kind = doorKindOf(held.thing.look);
-    if (!style?.outerDoor || !kind || ![style.door, style.outerDoor.door].includes(kind)) continue;
+    if (!style || !kind) continue;
+    const own = [style, style.outerDoor, style.frontDoor].flatMap((one) => (one ? [one.door] : []));
+    if (own.length < 2 || !own.includes(kind)) continue;
     const door = doorOfStyle(style, built, cell, builder);
     if (door.door !== kind) {
       hung.set(held.thing, doorRehung(held.thing, doorLookOf(door, held.thing.look.height, builder)));

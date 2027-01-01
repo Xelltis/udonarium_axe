@@ -754,6 +754,206 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     cells: { w: 1, d: 1 },
     whole: true,
   },
+  drawerWall: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.86,
+    fill: 0.47,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  scaleCounter: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.8,
+    fill: 0.7,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  paperCounter: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.8,
+    fill: 0.72,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  openTubs: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.66,
+    fill: 0.8,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  clothShelf: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.7,
+    fill: 0.4,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  hangingMeat: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.64,
+    fill: 0.6,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  plateDresser: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.64,
+    fill: 0.52,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  bellowsForge: {
+    skin: { side: 'brick', top: 'brick' },
+    height: 2.1,
+    fill: 0.9,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  slackTub: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.04,
+    fill: 0.73,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  joinersBench: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.86,
+    fill: 0.8,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  pottersWheel: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.8,
+    fill: 0.9,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  potteryKiln: {
+    skin: { side: 'brick', top: 'brick' },
+    height: 1.6,
+    fill: 0.8,
+    blocksSight: true,
+    cells: { w: 2, d: 2 },
+    whole: true,
+  },
+  potteryShelf: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.7,
+    fill: 0.42,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  printingPress: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.7,
+    fill: 0.8,
+    blocksSight: true,
+    cells: { w: 2, d: 2 },
+    whole: true,
+  },
+  typeCase: {
+    skin: { side: 'wood_plank', top: 'metal_grate' },
+    height: 1.06,
+    fill: 0.62,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  dryingSheets: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.74,
+    fill: 0.52,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  glassFurnace: {
+    skin: { side: 'brick', top: 'brick' },
+    height: 1.66,
+    fill: 0.8,
+    blocksSight: true,
+    cells: { w: 2, d: 2 },
+    whole: true,
+  },
+  tailorsTable: {
+    skin: { side: 'wood_plank', top: 'felt' },
+    height: 0.8,
+    fill: 0.88,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  goodsGondola: {
+    skin: { side: 'wall_metal', top: 'wall_metal' },
+    height: 1.04,
+    fill: 0.64,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  drinkCooler: {
+    skin: { side: 'wall_metal', top: 'wall_metal' },
+    height: 1.62,
+    fill: 0.65,
+    blocksSight: true,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  chilledCase: {
+    skin: { side: 'wall_metal', top: 'wall_metal' },
+    height: 1.46,
+    fill: 0.62,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  checkout: {
+    skin: { side: 'wall_metal', top: 'marble' },
+    height: 0.68,
+    fill: 0.66,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  checkoutBack: {
+    skin: { side: 'wall_metal', top: 'metal_grate' },
+    height: 1.38,
+    fill: 0.43,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  magazineRack: {
+    skin: { side: 'wall_metal', top: 'wall_metal' },
+    height: 0.92,
+    fill: 0.44,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  cashMachine: {
+    skin: { side: 'wall_metal', top: 'wall_metal' },
+    height: 1.12,
+    fill: 0.5,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
 };
 
 /** How long and how wide a shipping container stands on the floor, in cells. */
@@ -778,17 +978,21 @@ export const CONTAINER_WIDTH = 2;
  *   shelves, cabinets and benches are lined up along a wall, some with a sign hung over them.
  * - `centre`: one piece in the middle of the room, lying along its length, or the plan's piece to
  *   lie there instead where the room has no room for it.
+ * - `before`: one piece a step out from the front of another the room has been given, as an anvil stands before its
+ *   forge, or in the middle of the room where there is none, or no room before it.
  * - `rows`: rows of seats facing the far end of the room from its way in, an aisle down the middle,
  *   the way pews face an altar, with the plan's back piece against that far wall facing them, and its
  *   lead piece before that one, as a teacher's desk stands before a blackboard. With such a lead they are
  *   a class, which looks along the wall it is come into by rather than away from it (see {@link CLASS_LOOKS_TO}).
  */
 export type FurnishingArrangement =
-  'counter' | 'grid' | 'scatter' | 'stacks' | 'corners' | 'pipeRun' | 'wall' | 'centre' | 'rows' | 'fallen';
+  'counter' | 'grid' | 'scatter' | 'stacks' | 'corners' | 'pipeRun' | 'wall' | 'centre' | 'before' | 'rows' | 'fallen';
 
 export interface FurnishingPlan {
   piece: FurnishingId;
   arrangement: FurnishingArrangement;
+  /** For one that stands before another, which piece that is. */
+  of?: FurnishingId;
   /** The rooms it goes in, by the part they play. */
   roles: readonly DungeonRoomRoleValue[];
   /**
@@ -1315,6 +1519,20 @@ class Furnisher {
     const pieces = plan.pieces ?? [plan.piece];
     const piece = pieces[Math.floor(this.rng() * pieces.length) % pieces.length];
     if (!this.putInMiddle(piece, room) && plan.instead) this.putInMiddle(plan.instead, room);
+  }
+
+  /** One piece a step out from the front of another that stands in the room, facing as it does, with room between the two for whoever works there. */
+  before(plan: FurnishingPlan, room: DungeonRoom): void {
+    const within = ({ x, y }: DungeonPoint) => x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h;
+    for (const stood of this.placed.filter((one) => one.piece === plan.of && within(one))) {
+      const wall = SIDES.find((side) => backTo(side) === stood.facing);
+      if (!wall) continue;
+      const from = cellOutFrom(stood, wall);
+      const { dx, dy } = SIDE_STEPS[OPPOSITE_SIDE[wall]];
+      const at = { x: from.x + 2 * dx, y: from.y + 2 * dy };
+      if (this.free(at.x, at.y) && this.putRect(room, plan.piece, { ...at, w: 1, h: 1 }, stood.facing!)) return;
+    }
+    this.centre(plan, room);
   }
 
   /**

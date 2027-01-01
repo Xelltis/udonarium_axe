@@ -3,6 +3,7 @@ import type { RoomStyle } from '@axe/domain/map-editor/room-styles';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
 import { type MapSpot, wholeTurn } from '@axe/domain/map-editor/thing-hands';
+import type { DungeonPropId } from '@axe/domain/media/texture-catalog';
 import {
   DOOR_KIND_STYLES,
   DOOR_KINDS,
@@ -31,6 +32,11 @@ const { placement: _placement, altitude: _altitude, storey: _storey, ...PLAIN } 
 /** A kind of door as it hangs in any wall, drawn as itself. */
 export function doorOfKind(kind: DoorKind): DoorHung {
   return { wall: '', door: kind, doorStyle: DOOR_KIND_STYLES[kind], hangsOwnDoors: true };
+}
+
+/** The model a door is drawn as where it is drawn as itself, by name. */
+export function doorModelOf(door: DungeonPropId): string {
+  return DOOR_MODELS[door] ?? '';
 }
 
 /** The kind of door a look is drawn as; null for one drawn out of the parts of its walls, or as anything else. */

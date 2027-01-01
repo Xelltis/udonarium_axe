@@ -123,10 +123,12 @@ cactus_tall ccc52f260f0763d7
 cart 99fee1e59cdcc241
 church_steeple a35f7d502e573264
 clay_fence 6401e4455d872552
+conv_wall 0e425b1afde6f70b
 crop_corn ca521c63eee15732
 crop_rice 8559bdd1f0a4b674 59e81a5a0dbf5933
 crop_vegetable 210e16416ce5c127
 crop_wheat 5f8c42f157cafd09
+door_auto ff04cd888c14f8b8
 door_bamboo 185ac7f35dcc32d7
 door_bulkhead c3f7f44caf33c26d
 door_cabin c1657c6570293894
@@ -141,6 +143,7 @@ door_mudlow 8a40ee188dc25fc4
 door_pressure d866ea806efafb40
 door_saloon 03f9ac99dec33ea5
 door_segment e060f68a2483d637
+door_shop cb1b78eb824b43f8
 door_shutter a9f7d680398e7d07
 door_steel f7498b44a6de9e68
 door_stone 957d9db6838ef034
@@ -224,6 +227,7 @@ prop_bed c67e0d20a32e91ff
 prop_bedroll 0926f67cbfdbf443
 prop_beehives 8f9e338cea8df2ea
 prop_belfry 23d44bb8da3bf68c
+prop_bellowsForge e90945efd0ffcebe
 prop_bicycle 96a9b821e2e749bf
 prop_blackboard 47a87dbe20f9ae72
 prop_blackTent 710e6a0fba088c69
@@ -252,14 +256,19 @@ prop_capstan 04305510e5d187c1
 prop_car 1bd4c3a80c1be9f7
 prop_cargoPod d13cc5b00ec524a6
 prop_cartRuts 023f6d4b99787e57
+prop_cashMachine 5a74429cbef882d6
 prop_catapult c7cd7aad89e63b74
 prop_cauldron 3a7150043048d613
 prop_chairWood 8262dd7f3bd15af9
 prop_chartTable 8ce79374796040d8
+prop_checkout d59c38a51f82e55c
+prop_checkoutBack 598ec1d44d74bdb4
 prop_chestWood 2716a61ab2a8fbba
+prop_chilledCase cd56fa42ff2170b1
 prop_chozuya 8c81d403ac3938cc
 prop_clayOven 03a924e22d541b52
 prop_clayStove 04a18cf04b297896
+prop_clothShelf f49239b154e525d8
 prop_cobweb e5858759072ae661
 prop_coconutPalm b422b76bc3b73cc1
 prop_coffin 715048be01f7bb1c
@@ -283,6 +292,9 @@ prop_desk 3d5ab7d02146b931
 prop_dishAntenna 185539e873c1e67d
 prop_divan b46da2fdc30d1977
 prop_drainPipe b5e1b20895f6c64d
+prop_drawerWall f1d3d5544b8c7ee9
+prop_drinkCooler c0538b22939a6150
+prop_dryingSheets de7ae8da5ef9a11b
 prop_dumpster 170e68a0724e2b51
 prop_eggNest e70b35d9af8e8ebf
 prop_energyCover bbcd6c4225f42bf7
@@ -311,6 +323,8 @@ prop_gamingTable 091d679435445b6d
 prop_gargoyle 5c606e572ec06efb
 prop_generator 62124c0c0f009112
 prop_giantMushrooms 2e4da1254cfa4d30
+prop_glassFurnace 71f6a5e754dd1925
+prop_goodsGondola dd5887c06e642cb1
 prop_goodsShelf bea164927f2c33af
 prop_grandPiano d9352b599a036850
 prop_grating d5fd898de78c7561
@@ -322,6 +336,7 @@ prop_haiden 8553e7f01cea7407
 prop_hammock 1d5ca0dfe0f990cf
 prop_handWash 0de6140cf9e33402
 prop_hangingChains a09d4b1946619979
+prop_hangingMeat 80bde1204d091faa
 prop_harp 0cfb5a535f0ae728
 prop_hazardStripes 4bdc1f53b0d5a997
 prop_helm 81b90fd8a579997d
@@ -333,6 +348,7 @@ prop_hydroponics 5ccd1e83b71b9812
 prop_ironBars 7dc0fdcd724d82e9
 prop_irori e4bfb17ebd0f5d8f
 prop_jerseyBarrier ff7c91707428abd7
+prop_joinersBench 08ddc831971a183c
 prop_jukebox 859a002111d50d0a
 prop_kamado 6f078b4c3cfe8601
 prop_kamakura 97ca37a52fb9500f
@@ -347,6 +363,7 @@ prop_lighthouse ed765ac5da6b35c1
 prop_lockers 2abb6500f804b88b
 prop_loom dd32d62e6c602b29
 prop_lowTable b0ba8cc404d68db2
+prop_magazineRack af4445ed651b55fa
 prop_magicCircle d44337cf65ed9cec
 prop_manhole 5f6517481d52d714
 prop_marbleColumn ae1d65cd73dff45d
@@ -369,11 +386,13 @@ prop_officeChair 562374ec52190600
 prop_officeDesk b47ba1b6d5e984e5
 prop_oilDrums 2e1ada85e2269d8a
 prop_oilStain 093cb185982145d2
+prop_openTubs bd2d3ffe2e0269a5
 prop_operatingTable 5ebc06255631c346
 prop_oreVein 0c4471db4e27385e
 prop_orrery 5d44b5f48daa1bcd
 prop_outriggerBoat b1578ca76f906ee0
 prop_palmRoof 5b55aea71fffaa7d
+prop_paperCounter 6e4c63d121d0645c
 prop_parkingBay 2c51b24a4e18ec53
 prop_petals f6ea9663d3dc0f07
 prop_pew 4352b4a78778c466
@@ -387,11 +406,16 @@ prop_pipeEnd 5b1b01cb26fc79ed
 prop_pipeOrgan 54f9a321dd10c4f8
 prop_pipeValve 118ddc7472a9754e
 prop_plant dd42a973a97d4b6a
+prop_plateDresser 2b52180adc00ee18
 prop_policeCar e4b53a201675c9b5
 prop_porchSteps 500b979cadead88c
 prop_portal f544d574e7f87b8d
 prop_potionShelf 1fc410e83c0737cd
+prop_pottersWheel 561719b48b3a9cd0
+prop_potteryKiln bf34ab1cfd458e5b
+prop_potteryShelf 1f8bf397e0df6e25
 prop_powderKeg 8308350fba3297da
+prop_printingPress f90355dada19d225
 prop_puddle 61dd3b2be4dfb60c
 prop_reactorCore 6baed7d20ceace71
 prop_redCarpet 99227106537a379a
@@ -412,6 +436,7 @@ prop_safe f95bd17ea55cd4c9
 prop_sailboat b8ecf45b65567bc5
 prop_sandbags 1c1ee493fb79aba2
 prop_sarcophagus 082fd49a13cd7715
+prop_scaleCounter b8f78c684017d768
 prop_scarecrow 75bdeaac4dae63c7
 prop_scatteredPapers 813acd977aef3943
 prop_schoolDesk 71c23f7b1214435f
@@ -430,6 +455,7 @@ prop_shrouds 6f999b354b3b8c07
 prop_shuttle 151f8b760aef6e40
 prop_signpost 323b5d67eb8f06af
 prop_skeleton 086654b988bd58de
+prop_slackTub 90d908e07ccd0787
 prop_sledge aeb9811338cd9bfd
 prop_slide d7579b1971c0c76d
 prop_slotMachine 68f2d947bad936ca
@@ -460,6 +486,7 @@ prop_stump 94179bc404382bf5
 prop_swing 13b901a7d8cb2607
 prop_tableWood 9f24b294307386c9
 prop_taiko b9a5af63924ab866
+prop_tailorsTable efc9d39ad2eb46e1
 prop_talismans cef505cafe20e6a2
 prop_tansu ee54b7305cb5ce63
 prop_tavernCounter f29d4ca50ad2b7d0
@@ -485,6 +512,7 @@ prop_treasurePile f45dc148e6529a26
 prop_trilithon 8c6d20bec65b1e49
 prop_trough 100a17d10eaee387
 prop_tsukubai 01f0e671a9f81395
+prop_typeCase 52312014e518fb22
 prop_tyreMarks 43917feda7dd8fe5
 prop_vaultingBox 0279bef45c3d0635
 prop_vendingMachine 494ab8cc03207664
@@ -526,6 +554,7 @@ ship_rail_wall 40021ae83edfd43a
 ship_wall 8f64c0da28933964
 shoji_wall ddda752789f7a1ce
 shop_front 59f3c0878494ed76
+shop_wall e1af055ce9d9c78a
 sign_bakery fc2abaa9d160dc84
 sign_inn 6fc6cb23805b6a12
 sign_shop 9988dafc35ca18e4

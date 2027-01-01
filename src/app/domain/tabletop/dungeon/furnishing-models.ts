@@ -158,6 +158,33 @@ export const FURNISHING_MODEL_IDS = [
   'prop_bambooTable',
   'prop_clayStove',
   'door_bamboo',
+  'prop_drawerWall',
+  'prop_scaleCounter',
+  'prop_paperCounter',
+  'prop_openTubs',
+  'prop_clothShelf',
+  'prop_hangingMeat',
+  'prop_plateDresser',
+  'prop_bellowsForge',
+  'prop_slackTub',
+  'prop_joinersBench',
+  'prop_pottersWheel',
+  'prop_potteryKiln',
+  'prop_potteryShelf',
+  'prop_printingPress',
+  'prop_typeCase',
+  'prop_dryingSheets',
+  'prop_glassFurnace',
+  'prop_tailorsTable',
+  'door_shop',
+  'prop_goodsGondola',
+  'prop_drinkCooler',
+  'prop_chilledCase',
+  'prop_checkout',
+  'prop_checkoutBack',
+  'prop_magazineRack',
+  'prop_cashMachine',
+  'door_auto',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -227,6 +254,8 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_mudlow: 'door_mudlow',
   door_izba: 'door_izba',
   door_bamboo: 'door_bamboo',
+  door_shop: 'door_shop',
+  door_auto: 'door_auto',
 };
 
 /**
@@ -259,6 +288,8 @@ export const DOOR_KINDS = [
   'door_mudlow',
   'door_izba',
   'door_bamboo',
+  'door_shop',
+  'door_auto',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -271,6 +302,8 @@ export const DOORS_THICK: Readonly<Partial<Record<DoorKind, number>>> = {
   door_horseshoe: 0.44,
   door_mudlow: 0.4,
   door_izba: 0.32,
+  door_shop: 0.39,
+  door_auto: 0.29,
 };
 
 /** The doors hung in the walls of rooms. */
@@ -297,6 +330,8 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_mudlow: 'swing',
   door_izba: 'swing',
   door_bamboo: 'slide',
+  door_shop: 'swing',
+  door_auto: 'slide',
 };
 
 /**

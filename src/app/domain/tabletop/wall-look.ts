@@ -3,9 +3,12 @@
  * the part: an arch left open over a sill, one closed by an iron grate, one fallen in, a pier standing
  * alone, one that broke off and fell, and a wide arch carried over open floor from one pier to the next,
  * walked under. Panels are a wall between two rooms of a house with mats, that would slide aside, and a port is what a
- * gun is run out of in the side of a ship. A secret one is worn by a door, which is drawn as the wall it stands in until it is opened.
+ * gun is run out of in the side of a ship. A stall is the front of a shop open over a counter to the street, and one shut has its shutters up. A secret one is worn by a door, which is drawn as the wall it stands in until it is opened.
  */
-export const WALL_LOOKS = ['window', 'grate', 'ruin', 'pier', 'stump', 'arch', 'secret', 'panel', 'port'] as const;
+export const WALL_LOOKS = [
+  ...(['window', 'grate', 'ruin', 'pier', 'stump', 'arch', 'secret', 'panel', 'port'] as const),
+  ...(['stall', 'shut'] as const),
+] as const;
 
 export type WallLook = (typeof WALL_LOOKS)[number];
 
@@ -13,7 +16,15 @@ export type WallLook = (typeof WALL_LOOKS)[number];
 export type WallGap = 'door' | Extract<WallLook, 'arch'>;
 
 /** The looks that stand in the way as any wall does, but are seen and shot through. */
-export const WALL_LOOKS_SEEN_THROUGH: readonly WallLook[] = ['window', 'grate', 'ruin', 'stump', 'arch', 'port'];
+export const WALL_LOOKS_SEEN_THROUGH: readonly WallLook[] = [
+  'window',
+  'grate',
+  'ruin',
+  'stump',
+  'arch',
+  'port',
+  'stall',
+];
 
 /**
  * The walls drawn otherwise on the side that looks out of doors than on the one that looks into a room, by the names of
@@ -25,7 +36,43 @@ export const SIDED_WALLS: ReadonlySet<string> = new Set([
   'mud_wall',
   'izba_wall',
   'amakan_wall',
+  'shop_wall',
+  'conv_wall',
 ]);
+
+/** What the front of a shop under an arch wears from cell to cell, all of it under the one: open over its counter, or its shutters up. */
+const FRONT_LOOKS: readonly (WallLook | '')[] = ['stall', 'shut'];
+
+/** Whether a wall that wears a look is of the front of a shop under an arch. */
+export function isFrontLook(look: WallLook | '' | null | undefined): boolean {
+  return FRONT_LOOKS.includes(look ?? '');
+}
+
+/**
+ * The doors made to stand in the front of a shop, by the names of their models: what the wall beside each wears there,
+ * that goes on over it, and whether it stands under the end of an arch, its pier at the end away from the rest.
+ */
+const FRONT_DOORS: Readonly<
+  Record<string, { readonly looks: readonly (WallLook | '')[]; readonly isPiered: boolean }>
+> = {
+  door_shop: { looks: FRONT_LOOKS, isPiered: true },
+  door_auto: { looks: ['window'], isPiered: false },
+};
+
+/** Whether a door of a model is made for the front of a shop that wears a look beside it. */
+export function isFrontDoorOf(model: string, look: WallLook | '' | null | undefined): boolean {
+  return !!look && FRONT_DOORS[model]?.looks.includes(look) === true;
+}
+
+/** Whether a door of a model stands under the end of an arch, and is hung for the pier of that to be away from the rest of the front. */
+export function isPieredDoor(model: string): boolean {
+  return FRONT_DOORS[model]?.isPiered === true;
+}
+
+/** Whether what one cell of a wall wears goes on over the next, that wearing the same, or both of them being of the front of one shop. */
+export function goesOnOver(look: WallLook | '' | null | undefined, next: WallLook | '' | null | undefined): boolean {
+  return !!look && (look === next || (isFrontLook(look) && isFrontLook(next)));
+}
 
 /** The walls that run straight wherever they go, by the names of their models: on hexes too, where they turn square corners, and aslant over squares (see `wallLinesOf`). */
 export const STRAIGHT_WALLS: ReadonlySet<string> = SIDED_WALLS;

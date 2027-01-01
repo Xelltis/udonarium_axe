@@ -220,6 +220,28 @@ describe('wallJoinsOf()', () => {
       });
     });
 
+    it('tells where the front of a shop goes on over the next cell, open or shut, or over the door made for it', () => {
+      const cellOf = (col: number, model: string, look: 'stall' | 'shut' | null, gap: 'door' | null = null) => ({
+        ...wall(`${col}`, [at(col, 1)], model),
+        ...(look ? { look } : {}),
+        gap,
+      });
+      const onIn = (door: string) => {
+        const joins = wallJoinsOf(grid, [
+          cellOf(0, 'shop_wall', null),
+          cellOf(1, 'shop_wall', 'stall'),
+          cellOf(2, 'shop_wall', 'shut'),
+          cellOf(3, door, null, 'door'),
+          cellOf(4, 'shop_wall', null),
+        ]);
+        return [0, 1, 2, 4].map((col) =>
+          joins.get(`${col}`)![0].arms.flatMap(({ deg, isOn }) => (isOn ? [deg === 0 ? 'on' : 'back'] : []))
+        );
+      };
+      expect(onIn('door_shop')).toEqual([[], ['on'], ['on', 'back'], []]);
+      expect(onIn('door_wood')).toEqual([[], ['on'], ['back'], []]);
+    });
+
     it('tells it on hexes, by the corner of the cell either hand lies at', () => {
       const hexes = cellGridOf(9, 9, 50, GridType.HEX_VERTICAL);
       const { edge } = cellsOfBox({ col: 1, row: 1, width: 7, height: 7 }, hexes);

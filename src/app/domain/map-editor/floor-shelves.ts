@@ -29,7 +29,7 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
       ] as const),
       ...(['tomb_slabs', 'burial_cobbles', 'grave_slabs', 'black_slabs', 'basalt_floor', 'sewer_bricks'] as const),
       ...(['stone_paving_big', 'stone_paving_small', 'stone_paving_wet', 'stone_tile', 'moss_stone_floor'] as const),
-      ...(['shrine_paving', 'garden_gutter'] as const),
+      ...(['shrine_paving', 'garden_gutter', 'shop_flags'] as const),
       ...([
         'sandstone_floor',
         'terracotta_tiles',
@@ -45,7 +45,15 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
   [
     'indoor',
     [
-      ...(['home_planks', 'oak_parquet', 'great_hall', 'checker_tiles', 'office_carpet', 'ward_tiles'] as const),
+      ...([
+        'home_planks',
+        'oak_parquet',
+        'lozenge_parquet',
+        'great_hall',
+        'checker_tiles',
+        'office_carpet',
+        'ward_tiles',
+      ] as const),
       ...([
         'tatami',
         'veranda_boards',
@@ -54,6 +62,7 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
         'raw_planks',
         'split_bamboo',
         'earth_floor',
+        'sooty_floor',
         'gym_floor',
         'school_corridor',
       ] as const),
@@ -71,6 +80,7 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
         'asphalt',
         'sidewalk',
         'concrete_floor',
+        'white_shopfloor',
       ] as const),
       ...(['warehouse_floor', 'rooftop', 'tar_roof', 'metal_grate', 'neon_floor'] as const),
     ],

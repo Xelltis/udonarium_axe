@@ -2,7 +2,7 @@ import { bundledMapModelName } from '@axe/core/storage/bundled-models';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import { DUNGEON_KIT_IDS } from '@axe/domain/tabletop/dungeon/dungeon-models';
-import { WALL_LOOKS_SEEN_THROUGH, type WallLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
+import { isFrontLook, WALL_LOOKS_SEEN_THROUGH, type WallLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
 
 /** The looks a wall of a kit may be given by hand; a secret one is a door's, worn as the door is made. */
 export const WALL_DRESSES = ['', 'window', 'grate', 'ruin', 'pier', 'stump', 'arch'] as const satisfies readonly (
@@ -25,7 +25,15 @@ export function isKitWall({ look: { model } }: Pick<SceneThing, 'look'>): boolea
 export const VILLAGE_WALLS = [
   ...(['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'] as const),
   ...(['plaster_wall', 'shoji_wall', 'school_wall', 'ship_wall'] as const),
-  ...(['ship_rail_wall', 'ship_baluster_wall', 'mud_wall', 'izba_wall', 'amakan_wall'] as const),
+  ...([
+    'ship_rail_wall',
+    'ship_baluster_wall',
+    'mud_wall',
+    'izba_wall',
+    'amakan_wall',
+    'shop_wall',
+    'conv_wall',
+  ] as const),
 ] as const;
 
 /** The walls and the fences round a garden, made to join in the same way, which close no room off. */
@@ -50,6 +58,8 @@ const WINDOWED_WALLS: ReadonlySet<string> = new Set([
   'mud_wall',
   'izba_wall',
   'amakan_wall',
+  'shop_wall',
+  'conv_wall',
 ]);
 /** Those that may have a lattice let into them, as large as a door, for a side nobody passes by. */
 const LATTICED_WALLS: ReadonlySet<string> = new Set(['mud_wall']);
@@ -57,13 +67,17 @@ const LATTICED_WALLS: ReadonlySet<string> = new Set(['mud_wall']);
 const PANELLED_WALLS: ReadonlySet<string> = new Set(['plaster_wall']);
 /** Those that may have ports let into them for guns. */
 const PORTED_WALLS: ReadonlySet<string> = new Set(['ship_wall', 'ship_rail_wall']);
+/** Those that may be open to the street over a counter, as the front of a shop. */
+const STALLED_WALLS: ReadonlySet<string> = new Set(['shop_wall']);
 /** Those of them whose windows are of paper, which lets the light through and nobody's eyes. */
 const PAPERED_WALLS: ReadonlySet<string> = new Set(['plaster_wall']);
 
-/** Whether a wall of a model may be dressed so, its model holding the part: every way but panels and ports for the walls of a kit, and with windows, lattices, panels or ports for some of a village's. */
+/** Whether a wall of a model may be dressed so, its model holding the part: every way but panels, ports and the fronts of shops for the walls of a kit, and with windows, lattices, panels or ports for some of a village's. */
 export function mayWear(model: string, dress: WallLook | ''): boolean {
   if (dress === '') return true;
-  if ((DUNGEON_KIT_IDS as readonly string[]).includes(model)) return dress !== 'panel' && dress !== 'port';
+  if ((DUNGEON_KIT_IDS as readonly string[]).includes(model))
+    return dress !== 'panel' && dress !== 'port' && !isFrontLook(dress);
+  if (isFrontLook(dress)) return STALLED_WALLS.has(model);
   if (dress === 'port') return PORTED_WALLS.has(model);
   if (dress === 'grate') return LATTICED_WALLS.has(model);
   return (dress === 'window' && WINDOWED_WALLS.has(model)) || (dress === 'panel' && PANELLED_WALLS.has(model));

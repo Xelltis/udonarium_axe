@@ -86,7 +86,7 @@ function windowsAlong(
 }
 
 /** The things of a map with some cells of its walls dressed another way, each cut out of the wall it is of; the same things for no cells. */
-function dressedAs(
+export function dressedAs(
   things: readonly SceneThing[],
   cells: readonly number[],
   dress: WallLook | '',
@@ -119,7 +119,7 @@ export function windowsLetIn(
   kind: RoomKind,
   builder: Builder
 ): readonly SceneThing[] {
-  if (!style.windowed?.includes(kind.id)) return things;
+  if (!style.windowed?.includes(kind.id) || style.openings?.[kind.id]?.front) return things;
   const { grid } = builder;
   const built = builtOn(things, grid);
   const bySide = sidesOf(room, grid);

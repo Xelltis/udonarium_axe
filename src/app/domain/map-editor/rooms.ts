@@ -233,8 +233,8 @@ export function wallLinesIn(built: BuiltCells, grid: CellGrid): WallLines {
   return lines;
 }
 
-/** The way a wall runs through a cell, in degrees clockwise from east, from 0 up to 180. */
-export function wayThrough(built: BuiltCells, grid: CellGrid, cell: number): number {
+/** The ways a wall reaches out of a cell, in degrees clockwise from east, from 0 up to 180, each with how many sides it does so to. */
+function waysOutOf(built: BuiltCells, grid: CellGrid, cell: number): ReadonlyMap<number, number> {
   const lines = wallLinesIn(built, grid);
   const [middle, at] = [cellCenterOf(grid, cell), lines.middleOf(cell)];
   const ways = new Map<number, number>();
@@ -246,7 +246,18 @@ export function wayThrough(built: BuiltCells, grid: CellGrid, cell: number): num
     const way = ((deg % 180) + 180) % 180;
     ways.set(way, (ways.get(way) ?? 0) + 1);
   });
-  const [best] = [...ways].sort(([a, one], [b, other]) => other - one || a - b);
+  return ways;
+}
+
+/** Whether a wall runs straight on through a cell and no other meets it there, rather than turning a corner in it or ending there. */
+export function runsThrough(built: BuiltCells, grid: CellGrid, cell: number): boolean {
+  const ways = [...waysOutOf(built, grid, cell).values()];
+  return ways.length === 1 && ways[0] === 2;
+}
+
+/** The way a wall runs through a cell, in degrees clockwise from east, from 0 up to 180. */
+export function wayThrough(built: BuiltCells, grid: CellGrid, cell: number): number {
+  const [best] = [...waysOutOf(built, grid, cell)].sort(([a, one], [b, other]) => other - one || a - b);
   return best?.[0] ?? (isHexGrid(grid.type) && isFlatTopGrid(grid.type) ? 90 : 0);
 }
 

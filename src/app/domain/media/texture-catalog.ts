@@ -111,6 +111,10 @@ export const TEXTURE_IDS = [
   'raw_planks',
   'split_bamboo',
   'coral_sand',
+  'shop_flags',
+  'sooty_floor',
+  'lozenge_parquet',
+  'white_shopfloor',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -181,6 +185,10 @@ const WIDE_TILES: readonly TextureId[] = [
   'raw_planks',
   'split_bamboo',
   'coral_sand',
+  'shop_flags',
+  'sooty_floor',
+  'lozenge_parquet',
+  'white_shopfloor',
 ];
 
 /**
@@ -296,6 +304,10 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   raw_planks: '#97774f',
   split_bamboo: '#8d7548',
   coral_sand: '#d3c8b0',
+  shop_flags: '#6b614e',
+  sooty_floor: '#49413a',
+  lozenge_parquet: '#5c371e',
+  white_shopfloor: '#c6c8c5',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
@@ -479,6 +491,8 @@ export const DUNGEON_PROP_IDS = [
   'door_mudlow',
   'door_izba',
   'door_bamboo',
+  'door_shop',
+  'door_auto',
 ] as const;
 
 export type DungeonPropId = (typeof DUNGEON_PROP_IDS)[number];
@@ -509,4 +523,6 @@ export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   door_mudlow: '#916d4a',
   door_izba: '#6d4325',
   door_bamboo: '#715833',
+  door_shop: '#59412e',
+  door_auto: '#c3cdc7',
 };

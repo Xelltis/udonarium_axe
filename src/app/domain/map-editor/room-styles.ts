@@ -1,4 +1,5 @@
 import type { AtWindows } from '@axe/domain/map-editor/room-sills';
+import type { SalesFloor } from '@axe/domain/map-editor/sales-floor';
 import type { TextureId, WallTextureId } from '@axe/domain/media/texture-catalog';
 import type { DungeonPropId } from '@axe/domain/media/texture-catalog';
 import {
@@ -27,9 +28,14 @@ export interface RoomKind {
   readonly labelKey: string;
 }
 
-/** What is let into the walls of a room that looks out: which look, whether in every other cell, and whether along both the sides of it, as those of a ship are. */
+/**
+ * What is let into the walls of a room that looks out: which look, whether in every other cell, and whether along both the
+ * sides of it, as those of a ship are; or as what front of a shop, on the side of the street with its door in it: `arched`,
+ * counters under arches of stone, or `glazed`, panes of glass all along it.
+ */
 export interface Openings {
   readonly look: WallLook;
+  readonly front?: 'arched' | 'glazed';
   readonly isApart?: boolean;
   readonly isAlongBoth?: boolean;
 }
@@ -55,6 +61,8 @@ export interface RoomStyle {
   readonly doorstep?: string;
   /** The door it is come into by from out of doors, where that is another than hangs between its rooms. */
   readonly outerDoor?: Pick<RoomStyle, 'door' | 'doorStyle' | 'hangsOwnDoors'>;
+  /** The door that hangs beside the front of a shop let into its walls, under the end of its arch. */
+  readonly frontDoor?: Pick<RoomStyle, 'door' | 'doorStyle' | 'hangsOwnDoors'>;
   /** The kinds of its rooms that look out, by windows in the wall across from the one they are come into by. */
   readonly windowed?: readonly string[];
   /** What is let into those walls for a kind of its rooms, where not windows along the one that looks out. */
@@ -63,6 +71,8 @@ export interface RoomStyle {
   readonly ontoGarden?: Openings;
   /** What stands at the windows of a kind of its rooms. */
   readonly atWindows?: Readonly<Record<string, AtWindows>>;
+  /** How the floors of its kinds of room that are walked round and bought from are set out. */
+  readonly salesFloors?: Readonly<Record<string, SalesFloor>>;
   /** How tall its walls stand, in cells. */
   readonly height: number;
   readonly door: DungeonPropId;
@@ -80,10 +90,11 @@ export interface RoomStyle {
 
 const GENERATOR = 'feature.tabletop.dungeonGenerator';
 
-/** The kinds of room a place furnishes, each once, those it keeps for a part named by themselves. */
+/** The kinds of room a place furnishes, each once, those it keeps for a part named by themselves; those set out some other way among them. */
 function kindsOf(
   { furnishings = [], roomSets }: Pick<DungeonAtmosphere, 'furnishings' | 'roomSets'>,
-  labelKeyOf: (id: string) => string
+  labelKeyOf: (id: string) => string,
+  setOut: readonly string[] = []
 ): RoomKind[] {
   const kinds = new Map<string, RoomKind>();
   for (const role of DUNGEON_ROOM_ROLES) {
@@ -95,7 +106,8 @@ function kindsOf(
           (plan.set === undefined || (set !== undefined && [plan.set].flat().includes(set)))
       );
       const id = set ?? role;
-      if (goesIn && !kinds.has(id)) kinds.set(id, { id, role, ...(set ? { set } : {}), labelKey: labelKeyOf(id) });
+      if ((goesIn || setOut.includes(id)) && !kinds.has(id))
+        kinds.set(id, { id, role, ...(set ? { set } : {}), labelKey: labelKeyOf(id) });
     }
   }
   return [...kinds.values()];
@@ -274,6 +286,72 @@ const STILT_PLANS: readonly FurnishingPlan[] = [
   { piece: 'shelfGoods', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 16, most: 1, set: 'storeroom' },
 ];
 
+/**
+ * What is sold in a street and made there: a shop of pots and pans, one of food, one of herbs, one of cloth, and where a
+ * smith, a potter, a maker of glass, a printer and a joiner work, with a room to sleep in and one for their stock.
+ */
+const SHOP_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'scaleCounter', arrangement: 'centre', roles: [Hall], every: 0, set: 'store' },
+  { piece: 'plateDresser', arrangement: 'wall', farFirst: true, roles: [Hall], every: 14, most: 2, set: 'store' },
+  { piece: 'shelfGoods', arrangement: 'wall', farFirst: true, roles: [Hall], every: 16, most: 2, set: 'store' },
+  { piece: 'potteryShelf', arrangement: 'wall', roles: [Hall], every: 22, most: 1, set: 'store' },
+  { piece: 'barrel', arrangement: 'corners', roles: [Hall], every: 24, set: 'store', pieces: ['barrel', 'crate'] },
+  { piece: 'scaleCounter', arrangement: 'centre', roles: [Hall], every: 0, set: 'grocery' },
+  { piece: 'openTubs', arrangement: 'wall', farFirst: true, roles: [Hall], every: 10, most: 3, set: 'grocery' },
+  { piece: 'hangingMeat', arrangement: 'wall', farFirst: true, roles: [Hall], every: 24, most: 1, set: 'grocery' },
+  {
+    ...{ piece: 'flourSacks', arrangement: 'corners', roles: [Hall], every: 16, set: 'grocery' },
+    pieces: ['flourSacks', 'barrel', 'storageJars'],
+  },
+  { piece: 'paperCounter', arrangement: 'centre', roles: [Hall], every: 0, set: 'apothecary' },
+  { piece: 'drawerWall', arrangement: 'wall', farFirst: true, roles: [Hall], every: 10, most: 3, set: 'apothecary' },
+  { piece: 'potionShelf', arrangement: 'wall', roles: [Hall], every: 14, most: 2, set: 'apothecary' },
+  { piece: 'storageJars', arrangement: 'corners', roles: [Hall], every: 24, set: 'apothecary' },
+  { piece: 'tailorsTable', arrangement: 'centre', roles: [Hall], every: 0, set: 'clothier' },
+  { piece: 'clothShelf', arrangement: 'wall', farFirst: true, roles: [Hall], every: 10, most: 3, set: 'clothier' },
+  { piece: 'chestWood', arrangement: 'wall', roles: [Hall], every: 24, most: 1, set: 'clothier' },
+  { piece: 'bellowsForge', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 90, most: 1, set: 'smithy' },
+  { piece: 'anvil', arrangement: 'before', of: 'bellowsForge', roles: [Chamber], every: 0, set: 'smithy' },
+  { piece: 'slackTub', arrangement: 'wall', roles: [Chamber], every: 50, most: 1, set: 'smithy' },
+  { piece: 'weaponRack', arrangement: 'wall', roles: [Chamber], every: 40, most: 1, set: 'smithy' },
+  { piece: 'barrel', arrangement: 'corners', roles: [Chamber], every: 20, set: 'smithy' },
+  { piece: 'potteryKiln', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 90, most: 1, set: 'pottery' },
+  { piece: 'pottersWheel', arrangement: 'scatter', roles: [Chamber], every: 26, set: 'pottery' },
+  { piece: 'potteryShelf', arrangement: 'wall', roles: [Chamber], every: 13, most: 3, set: 'pottery' },
+  { piece: 'storageJars', arrangement: 'corners', roles: [Chamber], every: 18, set: 'pottery' },
+  { piece: 'glassFurnace', arrangement: 'centre', roles: [Chamber], every: 0, set: 'glasshouse' },
+  { piece: 'shelfGoods', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 26, most: 1, set: 'glasshouse' },
+  { piece: 'crate', arrangement: 'corners', roles: [Chamber], every: 18, set: 'glasshouse' },
+  { piece: 'printingPress', arrangement: 'centre', roles: [Chamber], every: 0, set: 'printshop' },
+  { piece: 'typeCase', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 12, most: 3, set: 'printshop' },
+  { piece: 'dryingSheets', arrangement: 'wall', roles: [Chamber], every: 26, most: 1, set: 'printshop' },
+  { piece: 'bookPile', arrangement: 'corners', roles: [Chamber], every: 20, set: 'printshop' },
+  { piece: 'joinersBench', arrangement: 'centre', roles: [Chamber], every: 0, set: 'joinery' },
+  { piece: 'shelfGoods', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 20, most: 2, set: 'joinery' },
+  { piece: 'chairWood', arrangement: 'scatter', roles: [Chamber], every: 20, set: 'joinery' },
+  { piece: 'woodRack', arrangement: 'wall', roles: [Chamber], every: 30, most: 1, set: 'joinery' },
+  { piece: 'crate', arrangement: 'corners', roles: [Chamber], every: 20, set: 'joinery' },
+  ...HOUSE_PLANS.filter(({ set }) => set === 'bedroom'),
+  {
+    ...{ piece: 'barrel', arrangement: 'corners', roles: [DeadEnd], every: 5, set: 'storeroom' },
+    pieces: ['barrel', 'crate', 'flourSacks', 'storageJars'],
+  },
+  { piece: 'shelfGoods', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 12, most: 2, set: 'storeroom' },
+];
+
+/** What the rooms of a shop that never closes behind its floor are furnished with: one for whoever works there, and one for its stock. */
+const CONVENIENCE_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'goodsShelf', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 12, most: 2, set: 'backRoom' },
+  { piece: 'desk', arrangement: 'wall', roles: [Chamber], every: 30, most: 1, set: 'backRoom' },
+  { piece: 'safe', arrangement: 'wall', roles: [Chamber], every: 40, most: 1, set: 'backRoom' },
+  { piece: 'crate', arrangement: 'corners', roles: [Chamber], every: 14, set: 'backRoom' },
+  { piece: 'goodsShelf', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 8, most: 3, set: 'storeroom' },
+  { piece: 'crate', arrangement: 'corners', roles: [DeadEnd], every: 5, set: 'storeroom' },
+];
+
+/** The front every kind of room that sells to the street has. */
+const SHOP_FRONT: Openings = { look: 'stall', front: 'arched' };
+
 /** The kinds of room a dwelling of today or of a village keeps for each part, and what they are furnished with. */
 type Dwelling = Pick<RoomStyle, 'id' | 'wall' | 'face' | 'floor'> &
   Partial<RoomStyle> &
@@ -290,7 +368,11 @@ function dwelling({ roomSets, plans = HOUSE_PLANS, ...told }: Dwelling): RoomSty
     aged: false,
     ...told,
     plans,
-    kinds: kindsOf({ furnishings: plans, roomSets }, (kind) => `feature.mapEditor.room.kind_${kind}`),
+    kinds: kindsOf(
+      { furnishings: plans, roomSets },
+      (kind) => `feature.mapEditor.room.kind_${kind}`,
+      Object.keys(told.salesFloors ?? {})
+    ),
   };
 }
 
@@ -369,6 +451,42 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
     ...{ door: 'door_bamboo', doorStyle: 'slide', plans: STILT_PLANS },
     lighting: { wall: ['lantern'], open: [] },
     roomSets: { hall: ['commonRoom'], chamber: ['bedroom'], deadEnd: ['storeroom'] },
+  }),
+  dwelling({
+    ...{ id: 'shopHouse', wall: 'shop_wall', face: 'wall_rubble', floor: 'shop_flags' },
+    kindFloors: {
+      ...{ clothier: 'lozenge_parquet', printshop: 'home_planks', joinery: 'home_planks', bedroom: 'home_planks' },
+      ...{ smithy: 'sooty_floor', pottery: 'sooty_floor', glasshouse: 'sooty_floor' },
+    },
+    windowed: ['bedroom'],
+    openings: {
+      ...{ store: SHOP_FRONT, grocery: SHOP_FRONT, apothecary: SHOP_FRONT, clothier: SHOP_FRONT },
+      ...{ smithy: SHOP_FRONT, pottery: SHOP_FRONT, glasshouse: SHOP_FRONT, printshop: SHOP_FRONT },
+      ...{ joinery: SHOP_FRONT, bedroom: { look: 'window', isApart: true } },
+    },
+    ...{ door: 'door_wood', doorStyle: 'swing', plans: SHOP_PLANS },
+    frontDoor: { door: 'door_shop', doorStyle: 'swing', hangsOwnDoors: true },
+    lighting: { wall: ['lantern'], open: [] },
+    roomSets: {
+      hall: ['store', 'grocery', 'apothecary', 'clothier'],
+      chamber: ['smithy', 'pottery', 'glasshouse', 'printshop', 'joinery', 'bedroom'],
+      deadEnd: ['storeroom'],
+    },
+  }),
+  dwelling({
+    ...{ id: 'convenienceStore', wall: 'conv_wall', face: 'wall_concrete', floor: 'white_shopfloor' },
+    partFloors: { [DeadEnd]: 'concrete_floor' },
+    openings: { salesFloor: { look: 'window', front: 'glazed' } },
+    salesFloors: {
+      salesFloor: {
+        ...{ back: 'drinkCooler', flank: 'chilledCase', windows: 'magazineRack', rows: 'goodsGondola' },
+        ...{ besideDoor: 'cashMachine', till: 'checkout', behindTill: 'checkoutBack' },
+      },
+    },
+    ...{ door: 'door_steel', doorStyle: 'swing', plans: CONVENIENCE_PLANS },
+    frontDoor: { door: 'door_auto', doorStyle: 'slide', hangsOwnDoors: true },
+    lighting: { wall: ['fluorescent'], open: [], colors: ['#f4f7ff'] },
+    roomSets: { hall: ['salesFloor'], chamber: ['backRoom'], deadEnd: ['storeroom'] },
   }),
 ];
 

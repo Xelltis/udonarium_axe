@@ -10,7 +10,15 @@ import {
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { wallLinesOf } from '@axe/domain/tabletop/wall-line';
-import { LEANING_WALLS, SIDED_WALLS, standsAlone, type WallGap, type WallLook } from '@axe/domain/tabletop/wall-look';
+import {
+  goesOnOver,
+  isFrontDoorOf,
+  LEANING_WALLS,
+  SIDED_WALLS,
+  standsAlone,
+  type WallGap,
+  type WallLook,
+} from '@axe/domain/tabletop/wall-look';
 
 /**
  * A block a wall may be joined to: the cells it stands on, the model it is drawn as, what it fills a gap
@@ -45,6 +53,11 @@ export interface WallArm {
    * alone that are drawn otherwise out of doors (see `SIDED_WALLS`).
    */
   readonly indoors?: readonly [left: boolean, right: boolean];
+  /**
+   * Whether what its cell wears goes on past the side it runs to, over the next cell of the wall or a door made for it
+   * (see `isFrontDoorOf`); told of the walls alone that keep what they wear to each cell.
+   */
+  readonly isOn?: boolean;
   /** Where it stands, for one that stands as the wall beside it does and not as its own (see {@link joinsStanding}). */
   readonly stands?: WallSpan;
 }
@@ -160,8 +173,12 @@ function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<st
         const lookOf = !filling && look && look !== own ? other?.owner : undefined;
         const past = cellCenterOf(grid, next);
         const side = { x: (middle.x + past.x) / 2, y: (middle.y + past.y) / 2 };
+        const isOn =
+          isSided &&
+          (goesOnOver(block.look, other?.look) || (!!filling && isFrontDoorOf(nameOf(filling.model), block.look)));
         arms.push({
           ...armTo(meet, side),
+          ...(isOn ? { isOn } : {}),
           ...(gap ? { gap } : {}),
           ...(look ? { look } : {}),
           ...(lookOf ? { lookOf } : {}),

@@ -1030,6 +1030,48 @@ describe('what fell from a broken pier', () => {
   });
 });
 
+describe('a piece that stands before another', () => {
+  const plans = [
+    { piece: 'bellowsForge', arrangement: 'wall', farFirst: true, roles: ['hall'], every: 90, most: 1 },
+    { piece: 'anvil', arrangement: 'before', of: 'bellowsForge', roles: ['hall'], every: 0 },
+  ] as const;
+
+  it('stands a step out from the front of it, a cell of floor between the two, facing as it does', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const [width, height] = [14, 13];
+      const cells = new Uint8Array(width * height).fill(DungeonCell.Rock);
+      const room = { x: 2, y: 2, w: 9, h: 8, index: 0, role: DungeonRoomRole.Hall };
+      for (let y = 2; y < 10; y++) for (let x = 2; x < 11; x++) cells[y * width + x] = DungeonCell.Room;
+      cells[10 * width + 6] = DungeonCell.Door;
+      const off = { x: 0, y: 0 };
+      const layout = {
+        width,
+        height,
+        cells,
+        rooms: [room],
+        doors: [],
+        doorLeaves: [],
+        links: [],
+        entrance: off,
+        exit: off,
+      };
+      const [forge, anvil] = furnishRooms(layout as unknown as DungeonLayout, plans, seededRandom(seed));
+      expect([forge.piece, anvil.piece, anvil.facing]).toEqual(['bellowsForge', 'anvil', forge.facing]);
+      const aside = Math.max(anvil.x - (forge.x + forge.w), forge.x - (anvil.x + 1));
+      const along = Math.max(anvil.y - (forge.y + forge.h), forge.y - (anvil.y + 1));
+      expect(Math.max(aside, along)).toBe(1);
+    }
+  });
+
+  it('stands in the middle of a room that has none to stand before', () => {
+    const layout = generateDungeon({ atmosphere: 'stoneDungeon', roomCount: 6, seed: 3 });
+    const alone = furnishRooms(layout, plans.slice(1), seededRandom(3));
+    const middle = furnishRooms(layout, [{ ...plans[1], arrangement: 'centre' }], seededRandom(3));
+    expect(alone.length).toBeGreaterThan(0);
+    expect(alone).toEqual(middle);
+  });
+});
+
 describe('a narrow room', () => {
   /** One room three cells wide in solid rock, its long sides open to a passage where told, its ends walled. */
   function narrow(height: number, opened: boolean): DungeonLayout {

@@ -1,4 +1,4 @@
-import { doorThickOf } from '@axe/domain/map-editor/doors';
+import { doorMirroredTo, doorThickOf } from '@axe/domain/map-editor/doors';
 import { isStepsTo } from '@axe/domain/map-editor/doorsteps';
 import { type GroundedScene, raisedCellsOf } from '@axe/domain/map-editor/raised-floor';
 import type { Builder } from '@axe/domain/map-editor/room-making';
@@ -8,13 +8,13 @@ import { styleOfWall } from '@axe/domain/map-editor/room-styles';
 import { isApart, standOf } from '@axe/domain/map-editor/room-windows';
 import { type Built, builtKindOf, roomAt, wallLinesIn, wayThrough } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { bundledNameOf, bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { type MapSpot, wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import { ON_GROUND, wallModelAt } from '@axe/domain/map-editor/wall-floors';
 import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
-import { wallLookOf } from '@axe/domain/tabletop/wall-look';
+import { isFrontDoorOf, isPieredDoor, wallLookOf } from '@axe/domain/tabletop/wall-look';
 
 /** How high the steps before a door are made to lead, in cells. */
 const STEPS_MADE = 0.5;
@@ -41,10 +41,38 @@ function isOpening(held: Built | undefined): boolean {
   return held !== undefined && (held.kind !== 'wall' || wallLookOf(held.thing.look.wallLook) !== '');
 }
 
+/** Where beside a door under the end of an arch the front of its shop goes on, by the cells of wall it does so over; none for any other door. */
+function frontBeside(cell: number, { built }: WallsStanding, grid: CellGrid): readonly number[] {
+  const held = built.get(cell);
+  const model = held?.kind === 'door' ? bundledNameOf(held.thing.look.model) : '';
+  if (!isPieredDoor(model)) return [];
+  return besideCell(grid, cell).filter((near) =>
+    isFrontDoorOf(model, wallLookOf(built.get(near)?.thing.look.wallLook))
+  );
+}
+
+/** The things of a map with the door of a shop hung for the arch it stands under the end of to go on over the front beside it, hinged at whichever end that takes. */
+function withDoorToFront(
+  things: readonly SceneThing[],
+  cell: number,
+  front: readonly number[],
+  { built }: WallsStanding,
+  grid: CellGrid
+): readonly SceneThing[] {
+  const { thing: door } = built.get(cell)!;
+  const pier = ((door.turn + Number(door.look.modelTurn || 0)) * Math.PI) / 180;
+  const [at, to] = [cellCenterOf(grid, cell), cellCenterOf(grid, front[0])];
+  const isRight = (to.x - at.x) * Math.cos(pier) + (to.y - at.y) * Math.sin(pier) < 0;
+  return isRight
+    ? things
+    : things.map((thing) => (thing === door ? doorMirroredTo(door, !door.look.doorMirrored) : thing));
+}
+
 /**
  * The things of a map with what goes with its doors put right, as they have come to hang since `was`: steps before one
  * that leads up to a higher floor, in a house that has such, and none left where there is no such door now; the furniture a
- * room was fitted out with out of the way of it; and a lamp that hung where an opening is now on the wall beside that.
+ * room was fitted out with out of the way of it; a lamp that hung where an opening is now on the wall beside that; and
+ * the door of a shop under the end of the arch of its front.
  */
 export function withDoorwaysKept(
   scene: GroundedScene,
@@ -67,6 +95,11 @@ export function withDoorwaysKept(
   const isWay = (held: Built | undefined) => held !== undefined && held.kind !== 'wall';
   for (const cell of doors.filter((one) => isWay(now.built.get(one)) && !isWay(was.built.get(one)))) {
     things = withWayClear(things, cell, now, grid);
+  }
+  for (const cell of doors) {
+    const front = frontBeside(cell, now, grid);
+    if (front.length !== 1 || frontBeside(cell, was, grid).join() === front.join()) continue;
+    things = withDoorToFront(things, cell, front, now, grid);
   }
   const raised = raisedCellsOf(scene.layers, grid);
   const come = doors.filter((cell) => isSteppedAt(cell, now) && !isSteppedAt(cell, was));
