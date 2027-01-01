@@ -21,14 +21,24 @@ import {
   type GardenPlan,
   isInGarden,
   isRoomForGarden,
+  type Thickness,
 } from '@axe/domain/map-editor/garden-making';
+import { BUILT_FACES } from '@axe/domain/map-editor/ground-shapes';
 import { boxBetween, builtOn, type CellBox } from '@axe/domain/map-editor/rooms';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { DUNGEON_PROP_ASSET_URLS } from '@axe/domain/media/texture-catalog';
 import { type Side } from '@axe/domain/tabletop/cell-steps';
-import { type CellGrid, cellGridOf, cellIndexAt, nearestCellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import {
+  cellCenterOf,
+  type CellGrid,
+  cellGridOf,
+  cellIndexAt,
+  nearestCellIndexAt,
+} from '@axe/domain/tabletop/fog/cell-grid';
+import { FLOOR_FACES, GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { placeableModelLabelKey } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
@@ -70,6 +80,8 @@ export class MapEditorGardens {
 
   /** The kind the next garden is laid out as. */
   readonly kind = signal<GardenKind>(GARDEN_KINDS[0]);
+  /** How thickly the next jungle grows. */
+  private readonly thickness = signal<Thickness>(2);
   /** The group of the garden picked; null for none. */
   private readonly picked = signal<string | null>(null);
   private hold: Hold | null = null;
@@ -113,7 +125,7 @@ export class MapEditorGardens {
     const grid = this.grid();
     const front = frontOf(box, kind, this.builtWithout(null), grid);
     if (!isRoomForGarden(box, kind, front)) return null;
-    return { kind, front, box, seed: 1 };
+    return { kind, front, box, seed: 1, ...(kind === 'jungle' ? { thickness: this.thickness() } : {}) };
   }
 
   private builtWithout(group: string | null) {
@@ -138,6 +150,15 @@ export class MapEditorGardens {
   takeKind(kind: GardenKind): void {
     this.kind.set(kind);
     this.unpick();
+  }
+
+  /** How thickly the jungle picked grows, or the next one would. */
+  readonly thicknessNow = computed(() => this.garden()?.thickness ?? this.thickness());
+
+  /** Has the next jungle grow so thickly, and the one picked, if it is one, the same from now on. */
+  takeThickness(thickness: Thickness): void {
+    this.thickness.set(thickness);
+    if (this.garden()?.kind === 'jungle') this.change((plan) => ({ ...plan, thickness }));
   }
 
   unpick(): void {
@@ -267,7 +288,7 @@ export class MapEditorGardens {
     const group = this.picked();
     if (!garden) return false;
     this.state.applyCommitted((scene) => {
-      liftGardenFloor(scene, this.groundOf(garden, group), this.grid());
+      liftGardenFloor(scene, this.groundOf(garden, group), this.grid(), group!);
       scene.things = (scene.things ?? []).filter((thing) => thing.group !== group);
     });
     this.unpick();
@@ -294,14 +315,28 @@ export class MapEditorGardens {
     const grid = this.grid();
     const scene = state.current;
     const before = instead === null ? null : gardenOf(instead);
-    const { things, floors } = gardenLaid(plan, this.builtWithout(instead), {
+    const ground = sceneGroundOf(scene);
+    const isBuiltUp = (cell: number): boolean => {
+      const { x, y } = cellCenterOf(grid, cell);
+      const [a, b] = [x, y].map((at) => Math.round((at / grid.sizePx) * GROUND_TREADS_PER_CELL));
+      // Any of its treads tells: a stair may end half way over a cell.
+      const around = Array.from({ length: GROUND_TREADS_PER_CELL }, (_, at) => at - GROUND_TREADS_PER_CELL / 2);
+      return around.some((down) =>
+        around.some((across) => {
+          const face = ground.treads?.at(a + across, b + down)?.face;
+          return face !== undefined && (BUILT_FACES.has(face) || FLOOR_FACES.has(face));
+        })
+      );
+    };
+    const { things, floors, path } = gardenLaid(plan, this.builtWithout(instead), {
       grid,
       newId,
       nameOf: ({ id }) => this.t(placeableModelLabelKey(id)),
       gate: this.gate(),
+      isBuiltUp,
     });
-    if (before) liftGardenFloor(scene, this.groundOf(before, instead), grid);
-    layGardenFloor(scene, floors, this.t('feature.mapEditor.garden.floorLayer'), grid);
+    if (before) liftGardenFloor(scene, this.groundOf(before, instead), grid, instead!);
+    layGardenFloor(scene, floors, this.t('feature.mapEditor.garden.floorLayer'), grid, path);
     scene.things = [...(scene.things ?? []).filter((thing) => instead === null || thing.group !== instead), ...things];
     this.picked.set(things[0]?.group ?? null);
     state.bump();

@@ -33,3 +33,28 @@
     </button>
   }
 </div>
+@if (gardens.kind() === 'jungle') {
+  <div
+    class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px]"
+    role="group"
+    [attr.aria-label]="'feature.mapEditor.garden.thickness' | transloco"
+  >
+    <span class="text-ui-muted shrink-0">{{ 'feature.mapEditor.garden.thickness' | transloco }}</span>
+    <div class="border-ui-border-panel rounded-ui-sm flex gap-0.5 border border-solid p-0.5">
+      @for (thickness of thicknesses; track thickness) {
+        <button
+          type="button"
+          class="hover:bg-ui-hover rounded-ui-sm m-0 h-7 cursor-pointer border-0 px-2 text-[12px]"
+          [class.bg-ui-accent-bg]="gardens.thicknessNow() === thickness"
+          [class.text-ui-accent]="gardens.thicknessNow() === thickness"
+          [class.bg-transparent]="gardens.thicknessNow() !== thickness"
+          [attr.aria-pressed]="gardens.thicknessNow() === thickness"
+          [attr.data-testid]="'map-editor-garden-thickness-' + thickness"
+          (click)="gardens.takeThickness(thickness)"
+        >
+          {{ 'feature.mapEditor.garden.thickness_' + thickness | transloco }}
+        </button>
+      }
+    </div>
+  </div>
+}

@@ -5,18 +5,21 @@ import {
   GARDEN_KINDS,
   type GardenKind,
   gardenLaid,
+  gardenMovedTo,
   gardenOf,
   type GardenPlan,
   isRoomForGarden,
   LEAST_GARDEN,
+  THICKNESSES,
 } from '@axe/domain/map-editor/garden-making';
 import { roomBuilt } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { builtKindOf, builtOn } from '@axe/domain/map-editor/rooms';
+import { aroundCell, builtKindOf, builtOn, roomAt } from '@axe/domain/map-editor/rooms';
+import type { SoftStroke } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import { type Side, SIDES } from '@axe/domain/tabletop/cell-steps';
-import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, cellColRow, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { roomBuilder } from '@axe/testing/room-builder';
 
@@ -135,6 +138,66 @@ describe.each(GRIDS)('a garden laid out, on a grid of kind %s', (gridType) => {
     }
   });
 
+  /** The cells of a jungle whose middles its path runs over. */
+  const pathOf = (path: SoftStroke | null, plan: GardenPlan) => {
+    const points = path!.points;
+    const isOn = (cell: number) => {
+      const { x, y } = cellCenterOf(grid, cell);
+      const [at, down] = [x / grid.sizePx, y / grid.sizePx];
+      return points.some(
+        (_, index) => index % 2 === 0 && Math.hypot(points[index] - at, points[index + 1] - down) < path!.radius + 0.02
+      );
+    };
+    return [...cellsOfGarden(plan, grid)].filter(isOn);
+  };
+
+  it('has a path through a jungle from side to side that nothing stands in the way of, however thickly it grows', () => {
+    for (const plan of plans('jungle')) {
+      for (const thickness of THICKNESSES) {
+        const { things, path } = lay({ ...plan, thickness });
+        const inTheWay = things.filter(({ look }) => look.blocksClimb);
+        const free = new Set(
+          pathOf(path, plan).filter((cell) => {
+            const { x, y } = cellCenterOf(grid, cell);
+            return inTheWay.every(({ x: at, y: down, width, depth }) => {
+              const half = Math.max(width, depth) / 2;
+              return Math.max(Math.abs(at - x / grid.sizePx), Math.abs(down - y / grid.sizePx)) > half;
+            });
+          })
+        );
+        const reached = new Set([...free].filter((cell) => isOnSide(plan, plan.front, cell)));
+        for (const cell of reached) for (const near of aroundCell(grid, cell)) if (free.has(near)) reached.add(near);
+        const across = { n: 's', s: 'n', e: 'w', w: 'e' }[plan.front] as Side;
+        expect([...reached].some((cell) => isOnSide(plan, across, cell))).toBe(true);
+      }
+    }
+  });
+  const isOnSide = ({ box }: GardenPlan, side: Side, cell: number) => {
+    const { col, row } = cellColRow(grid, cell);
+    return {
+      n: row === box.row,
+      s: row === box.row + box.height - 1,
+      w: col === box.col,
+      e: col === box.col + box.width - 1,
+    }[side];
+  };
+
+  it('grows the more the thicker a jungle is, and round a house rather than in it', () => {
+    const box = { col: 4, row: 4, width: 20, height: 18 };
+    const grown = THICKNESSES.map(
+      (thickness) => lay({ kind: 'jungle', front: 's', seed: 3, box, thickness }).things.length
+    );
+    expect(grown).toEqual([...grown].sort((a, b) => a - b));
+    expect(grown[2]).toBeGreaterThan(grown[0] * 2);
+    const house = roomBuilt([], { col: 9, row: 9, width: 8, height: 7 }, roomStyleOf('templeGallery'), 2, builder);
+    const built = builtOn(house, grid);
+    const { things, floors } = lay({ kind: 'jungle', front: 's', seed: 3, box, thickness: 3 }, built);
+    const within = roomAt(built, grid, cellIndexOf(grid, 12, 12))!.cells;
+    expect([...within].filter((cell) => floors.has(cell))).toEqual([]);
+    const under = things.map(({ x, y }) => cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx));
+    expect(under.filter((cell) => within.has(cell) || built.has(cell))).toEqual([]);
+  });
+
   it('is looked at from the house beside it, or leads up to it, and leaves the house as it is', () => {
     const house = roomBuilt([], { col: 8, row: 4, width: 10, height: 8 }, roomStyleOf('mattedHouse'), 2, builder);
     const built = builtOn(house, grid);
@@ -158,6 +221,10 @@ describe.each(GRIDS)('a garden laid out, on a grid of kind %s', (gridType) => {
     const { things } = lay(plan);
     expect(new Set(things.map(({ group }) => group)).size).toBe(1);
     expect(gardenOf(things[0].group)).toEqual(plan);
+    const jungle = { ...plan, kind: 'jungle', thickness: 3 } as const;
+    expect(gardenOf(lay(jungle).things[0].group)).toEqual(jungle);
+    const moved = gardenMovedTo(lay(jungle).things[0].group!, 2, 4);
+    expect(gardenOf(moved)).toEqual({ ...jungle, box: { ...plan.box, col: 5, row: 8 } });
     expect(['', 'k1', 'garden:lawn:s:1:0:0:9:9:x', 'garden:raked:s:1:0:0:nine:9:x', undefined].map(gardenOf)).toEqual(
       Array.from({ length: 5 }, () => null)
     );

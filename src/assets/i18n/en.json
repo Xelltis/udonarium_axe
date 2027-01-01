@@ -8464,7 +8464,13 @@
         "turnRound": "Turn to another side",
         "remove": "Remove the garden",
         "tooSmall": "{{kind}}: needs at least {{wide}}×{{deep}} cells",
-        "floorLayer": "Garden ground"
+        "floorLayer": "Garden ground",
+        "kind_jungle": "Jungle",
+        "about_jungle": "Tall trees, ferns and creepers, with one winding path through. It grows round buildings, not over them",
+        "thickness": "How thick",
+        "thickness_1": "Thin",
+        "thickness_2": "Medium",
+        "thickness_3": "Dense"
       },
       "ship": {
         "how": "Draw from stern to bow to build a ship. Once built, it is changed piece by piece as rooms and things are",

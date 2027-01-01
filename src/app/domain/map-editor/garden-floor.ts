@@ -6,7 +6,14 @@ import {
   isInGarden,
 } from '@axe/domain/map-editor/garden-making';
 import { aroundCell } from '@axe/domain/map-editor/rooms';
-import { cellKey, type CellLayer, createLayer, type FillStyle, type MapScene } from '@axe/domain/map-editor/scene';
+import {
+  cellKey,
+  type CellLayer,
+  createLayer,
+  type FillStyle,
+  type MapScene,
+  type SoftStroke,
+} from '@axe/domain/map-editor/scene';
 import { eraseCell, setCell } from '@axe/domain/map-editor/scene-ops';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -36,25 +43,44 @@ export function isGardenGround(scene: MapScene, cell: number, grid: CellGrid): b
   return cellKey(col, row) in (gardenLayerOf(scene)?.cells ?? {});
 }
 
-/** Lays the ground of a garden, cell by cell; answers the layer it is laid on. */
+/** Lays the ground of a garden, cell by cell, and the path trodden over it, where it has one; answers the layer it is laid on. */
 export function layGardenFloor(
   scene: MapScene,
   floors: ReadonlyMap<number, FillStyle>,
   name: string,
-  grid: CellGrid
+  grid: CellGrid,
+  path: SoftStroke | null = null
 ): CellLayer {
   const layer = gardenLayerFor(scene, name);
   for (const [cell, fill] of floors) {
     const { col, row } = cellColRow(grid, cell);
     setCell(layer, col, row, { ...fill });
   }
+  if (path) layer.strokes = [...(layer.strokes ?? []), path];
   return layer;
 }
 
-/** Takes the ground of a garden up from cells of a map, for what is under it to show again. */
-export function liftGardenFloor(scene: MapScene, cells: Iterable<number>, grid: CellGrid): void {
+/** The path trodden through a garden, by the group its things are of. */
+function pathThrough(layer: CellLayer, group: string): SoftStroke | undefined {
+  return layer.strokes?.find(({ id }) => id === group);
+}
+
+/** Takes the path of a garden off a layer, what was painted after it left as it lies. */
+function liftPath(layer: CellLayer, group: string): void {
+  const at = (layer.strokes ?? []).findIndex(({ id }) => id === group);
+  if (at < 0) return;
+  layer.strokes = layer.strokes!.filter((_, index) => index !== at);
+  if (!layer.after) return;
+  layer.after = Object.fromEntries(
+    Object.entries(layer.after).map(([key, count]) => [key, count > at ? count - 1 : count])
+  );
+}
+
+/** Takes the ground of a garden up from cells of a map, and the path through the one its things are grouped as, for what is under it to show again. */
+export function liftGardenFloor(scene: MapScene, cells: Iterable<number>, grid: CellGrid, group: string): void {
   const layer = gardenLayerOf(scene);
   if (!layer) return;
+  liftPath(layer, group);
   for (const cell of cells) {
     const { col, row } = cellColRow(grid, cell);
     eraseCell(layer, col, row);
@@ -106,7 +132,7 @@ export function haveGroundFollow(scene: MapScene, before: readonly SceneThing[],
     const [first] = own.filter(({ id }) => now.has(id));
     const others = [...was].filter(([other]) => other !== group).map(([, other]) => other);
     if (!first) {
-      liftGardenFloor(scene, groundOfGarden(plan, others, grid), grid);
+      liftGardenFloor(scene, groundOfGarden(plan, others, grid), grid, group);
       continue;
     }
     const stood = now.get(first.id)!;
@@ -122,11 +148,14 @@ export function haveGroundFollow(scene: MapScene, before: readonly SceneThing[],
       if (fill && to >= 0) kept.set(to, fill);
     }
     const moved = gardenMovedTo(group, cols, rows);
+    const path = layer && pathThrough(layer, group);
+    const by = [cols * apart.across, rows * apart.down];
+    const trodden = path && { ...path, id: moved, points: path.points.map((at, index) => at + by[index % 2]) };
     const off = { x: cols * apart.across - dx, y: rows * apart.down - dy };
     scene.things = (scene.things ?? []).map((thing) =>
       thing.group === group ? { ...thing, x: thing.x + off.x, y: thing.y + off.y, group: moved } : thing
     );
-    liftGardenFloor(scene, groundOfGarden(plan, others, grid), grid);
-    if (layer) layGardenFloor(scene, kept, layer.name, grid);
+    liftGardenFloor(scene, groundOfGarden(plan, others, grid), grid, group);
+    if (layer) layGardenFloor(scene, kept, layer.name, grid, trodden);
   }
 }

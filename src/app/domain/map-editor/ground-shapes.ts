@@ -219,7 +219,7 @@ function treadsUnder(flight: Flight, grid: CellGrid): TreadPlace[] {
 }
 
 /** What a slope is paved with where it is built of it; one of rock, earth or ice wears the ground it is made in. */
-const BUILT_FACES: ReadonlySet<GroundFace> = new Set(['masonry', 'rampart', 'timber', 'concrete', 'plating']);
+export const BUILT_FACES: ReadonlySet<GroundFace> = new Set(['masonry', 'rampart', 'timber', 'concrete', 'plating']);
 
 /** The chunks that change where ground lower than a flight is brought up to it, each tread as high as it is told to be. */
 function flightLaid(

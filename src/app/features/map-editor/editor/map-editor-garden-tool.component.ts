@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { GARDEN_KINDS, type GardenKind, LEAST_GARDEN } from '@axe/domain/map-editor/garden-making';
+import { GARDEN_KINDS, type GardenKind, LEAST_GARDEN, THICKNESSES } from '@axe/domain/map-editor/garden-making';
 import { placeableModelIconUrl } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorGardens } from '@axe/features/map-editor/editor/map-editor-gardens';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -9,6 +9,7 @@ export const GARDEN_PICTURES: Readonly<Record<GardenKind, string>> = {
   raked: 'prop_stonesThree',
   roji: 'prop_teaHouse',
   shrine: 'prop_haiden',
+  jungle: 'prop_buttressTree',
 };
 
 /** What the next garden is laid out as: its kind, by its picture, with what it is and how much ground it needs. */
@@ -21,6 +22,7 @@ export const GARDEN_PICTURES: Readonly<Record<GardenKind, string>> = {
 })
 export class MapEditorGardenToolComponent {
   protected readonly gardens = inject(MapEditorGardens);
+  protected readonly thicknesses = THICKNESSES;
 
   protected readonly kinds = GARDEN_KINDS.map((id) => ({
     id,

@@ -8464,7 +8464,13 @@
         "turnRound": "眺める向きを変える",
         "remove": "庭を消す",
         "tooSmall": "{{kind}}は{{wide}}×{{deep}}マスから作れます",
-        "floorLayer": "庭の地面"
+        "floorLayer": "庭の地面",
+        "kind_jungle": "密林",
+        "about_jungle": "高い木とシダと蔓が茂り、曲がった小道が1本通ります。建物の所は避けて茂ります",
+        "thickness": "茂みの濃さ",
+        "thickness_1": "まばら",
+        "thickness_2": "ふつう",
+        "thickness_3": "うっそう"
       },
       "ship": {
         "how": "船尾から船首へ引くと、船が1隻できます。できた後は、部屋や物と同じように1つずつ直せます",

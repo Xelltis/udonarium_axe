@@ -8464,7 +8464,13 @@
         "turnRound": "바라보는 방향 바꾸기",
         "remove": "정원 지우기",
         "tooSmall": "{{kind}}: {{wide}}×{{deep}}칸부터 만들 수 있습니다",
-        "floorLayer": "정원 바닥"
+        "floorLayer": "정원 바닥",
+        "kind_jungle": "밀림",
+        "about_jungle": "높은 나무와 고사리, 덩굴이 우거지고 굽은 오솔길이 하나 지납니다. 건물이 있는 곳은 피합니다",
+        "thickness": "우거진 정도",
+        "thickness_1": "성기게",
+        "thickness_2": "보통",
+        "thickness_3": "빽빽하게"
       },
       "ship": {
         "how": "선미에서 뱃머리로 끌면 배가 한 척 만들어집니다. 만든 뒤에는 방이나 물건처럼 하나씩 고칠 수 있습니다",

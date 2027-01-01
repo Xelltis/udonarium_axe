@@ -2,7 +2,7 @@ import { seededRandom } from '@axe/core/util/seeded-random';
 import { doorAcross } from '@axe/domain/map-editor/doors';
 import { wallsOver } from '@axe/domain/map-editor/room-making';
 import { aroundCell, type BuiltCells, type CellBox, cellsOfBox, roomAt } from '@axe/domain/map-editor/rooms';
-import type { FillStyle } from '@axe/domain/map-editor/scene';
+import type { FillStyle, SoftStroke } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
 import { type MapSpot, wholeTurn } from '@axe/domain/map-editor/thing-hands';
@@ -16,9 +16,9 @@ import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/plac
 /**
  * The gardens a stretch of ground may be laid out as: white gravel raked round stones, looked at from a veranda and
  * walked in by nobody; one of moss walked through to a tea house, the hands washed on the way; and the ground of a
- * shrine, a paved way straight from its gate to the hall.
+ * shrine, a paved way straight from its gate to the hall. And one nobody laid out: a jungle with a path through it.
  */
-export const GARDEN_KINDS = ['raked', 'roji', 'shrine'] as const;
+export const GARDEN_KINDS = ['raked', 'roji', 'shrine', 'jungle'] as const;
 export type GardenKind = (typeof GARDEN_KINDS)[number];
 
 /** A garden as it was asked for, which it is laid out by all over again: the same from the same. */
@@ -28,7 +28,13 @@ export interface GardenPlan {
   readonly front: Side;
   readonly seed: number;
   readonly box: CellBox;
+  /** How thickly it is grown, for a jungle; as most are where it is not told. */
+  readonly thickness?: Thickness;
 }
+
+/** How thickly a jungle grows: thinly, as most do, or so that little is seen through it. */
+export const THICKNESSES = [1, 2, 3] as const;
+export type Thickness = (typeof THICKNESSES)[number];
 
 /** What laying a garden out needs of whoever asks for it. */
 export interface Gardener {
@@ -37,12 +43,16 @@ export interface Gardener {
   readonly nameOf: (model: PlaceableModel) => string;
   /** The gate of a garden walked through, as it is taken in hand. */
   readonly gate: ThingInHand;
+  /** Whether a cell lies on ground built up of stone or boards, which a jungle grows round as it does round a house. */
+  readonly isBuiltUp?: (cell: number) => boolean;
 }
 
 /** A garden laid out: what stands in it, and what each of its cells is laid with. */
 export interface GardenLaid {
   readonly things: SceneThing[];
   readonly floors: ReadonlyMap<number, FillStyle>;
+  /** The path through it, where that is trodden rather than laid: painted over its cells and free of them. */
+  readonly path: SoftStroke | null;
 }
 
 /** The least a garden of a kind may be: how wide along the side it is looked at from, and how deep past it, in cells. */
@@ -50,6 +60,7 @@ export const LEAST_GARDEN: Readonly<Record<GardenKind, { readonly wide: number; 
   raked: { wide: 5, deep: 5 },
   roji: { wide: 7, deep: 7 },
   shrine: { wide: 9, deep: 11 },
+  jungle: { wide: 5, deep: 5 },
 };
 
 function isAcross(front: Side): boolean {
@@ -168,17 +179,18 @@ interface Stand {
 /** Sets out a garden, keeping what stands in it clear of all else there. */
 class Layout {
   readonly stands: Stand[] = [];
+  /** Where the cells lie that are taken by the houses there. */
+  readonly houses: readonly { readonly u: number; readonly v: number }[];
   private readonly round: { readonly u: number; readonly v: number; readonly a: number; readonly b: number }[] = [];
 
   constructor(
     readonly ground: Ground,
-    private readonly taken: ReadonlySet<number>,
-    private readonly cells: readonly number[],
+    taken: ReadonlySet<number>,
+    cells: readonly number[],
     readonly random: () => number
   ) {
-    for (const cell of cells) {
-      if (taken.has(cell)) this.round.push({ ...ground.of(cell), a: 0.45, b: 0.45 });
-    }
+    this.houses = cells.filter((cell) => taken.has(cell)).map((cell) => ground.of(cell));
+    for (const at of this.houses) this.round.push({ ...at, a: 0.45, b: 0.45 });
   }
 
   /** Keeps a stretch of the ground bare, round a point of it. */
@@ -443,6 +455,73 @@ function setShrine(layout: Layout): void {
   });
 }
 
+/** What grows in a jungle besides its trees, the first the most often. */
+const UNDERGROWTH = [
+  ...['prop_fernClump', 'prop_broadLeaves', 'bush_leafy', 'prop_fernClump', 'prop_tangledVines', 'prop_broadLeaves'],
+];
+const [JUNGLE_TREE, JUNGLE_LOG] = ['prop_buttressTree', 'prop_jungleLog'];
+/** How many cells of a jungle there are to a tree, by how thickly it grows, and to what grows under them. */
+const CELLS_TO_A_TREE: Readonly<Record<Thickness, number>> = { 1: 22, 2: 13, 3: 8 };
+const CELLS_TO_A_BUSH: Readonly<Record<Thickness, number>> = { 1: 9, 2: 5, 3: 3 };
+/** How far to either side of the middle of its path a jungle is kept from it, and how far out the path itself goes, in cells: wide enough for a piece to go along it, its edges worn. */
+const PATH_CLEAR = 0.85;
+/** How far what has to be walked round keeps from the middle of the path, for no cell that runs through to be covered by it, in cells. */
+const PIECE_HALF = 0.62;
+/** How far what has to be walked round keeps from the middle of a cell of a house or of what is built up: a cell is left to walk along it, past its doors. */
+const PAST_HOUSE = 1.45;
+const PATH_HALF = 0.7;
+const PATH_ROUGH = 0.55;
+
+/** The path through a jungle, from the side it is come into by to the one across, bending to one side and then the other. */
+function jungleWay({ ground: { wide, deep }, random }: Layout) {
+  const within = (share: number) => 1.2 + (wide - 2.4) * share;
+  const isLeft = random() < 0.5;
+  const aside = (share: number) => within(isLeft ? share : 1 - share);
+  return wayThrough([
+    { u: aside(0.3 + 0.2 * random()), v: -0.5 },
+    { u: aside(0.12 + 0.2 * random()), v: deep * 0.33 },
+    { u: aside(0.68 + 0.2 * random()), v: deep * 0.68 },
+    { u: aside(0.45 + 0.25 * random()), v: deep + 0.5 },
+  ]);
+}
+
+/**
+ * Sets out a jungle: a path that bends through it, wide enough to walk, tall trees on buttresses, a trunk fallen here and there,
+ * and ferns, creepers and leaves as long as an arm wherever there is ground left.
+ */
+function setJungle(layout: Layout, way: ReturnType<typeof wayThrough>, thickness: Thickness): void {
+  const { ground, random, houses } = layout;
+  const { wide, deep } = ground;
+  const path = Array.from({ length: Math.floor(way.long / 0.3) + 1 }, (_, at) => way.spotAt(at * 0.3));
+  for (const { u, v } of path) layout.keep(u, v, PATH_CLEAR);
+  /** Whether a piece goes past something in the way that takes so much ground to either side of its middle. */
+  const isPassed = (u: number, v: number, half: number) => {
+    const isApart = (least: number) => (at: { readonly u: number; readonly v: number }) =>
+      Math.max(Math.abs(at.u - u), Math.abs(at.v - v)) >= half + least;
+    return path.every(isApart(PIECE_HALF)) && houses.every(isApart(PAST_HOUSE));
+  };
+  const area = wide * deep;
+  const grow = (model: string, room: number, edge: number, turnStep: number): void => {
+    const made = placeableModelOf(model);
+    const half = made?.blocksMove ? made.size / 2 : 0;
+    let best: { readonly u: number; readonly v: number; readonly worth: number } | null = null;
+    for (let tries = 0; tries < 24; tries++) {
+      const [u, v] = [layout.between(edge, wide - edge), layout.between(edge, deep - edge)];
+      const free = layout.roomAt(u, v, room, room);
+      const worth = Math.min(free, 0.8) + 0.5 * random();
+      if (free >= 0 && (half === 0 || isPassed(u, v, half)) && (!best || worth > best.worth)) best = { u, v, worth };
+    }
+    if (!best) return;
+    layout.stands.push({ model, u: best.u, v: best.v, turn: Math.floor(random() * (360 / turnStep)) * turnStep });
+    layout.keep(best.u, best.v, room);
+  };
+  // The crown of a tree reaches over what is by it; only its foot is kept clear of that. Trees stand square, for the ground they take to be told.
+  for (let at = 0; at < Math.round(area / CELLS_TO_A_TREE[thickness]); at++) grow(JUNGLE_TREE, 0.75, 0.8, 90);
+  for (let at = 0; at < Math.round(area / 70); at++) grow(JUNGLE_LOG, 1, 1.1, 15);
+  for (let at = 0; at < Math.round(area / CELLS_TO_A_BUSH[thickness]); at++)
+    grow(UNDERGROWTH[at % UNDERGROWTH.length], 0.42, 0.5, 15);
+}
+
 function fillOf(textureId: TextureId, rotation = 0): FillStyle {
   return { type: 'texture', textureId, scale: 1, rotation };
 }
@@ -457,20 +536,28 @@ function isAlongFront(cell: number, { box, front }: GardenPlan, grid: CellGrid):
 }
 
 /** The walls a garden is closed in by, or none for the ground of a shrine, which trees stand round. */
-const ROUND: Readonly<Record<GardenKind, string | null>> = { raked: 'clay_fence', roji: 'bamboo_fence', shrine: null };
+const ROUND: Readonly<Record<GardenKind, string | null>> = {
+  raked: 'clay_fence',
+  roji: 'bamboo_fence',
+  shrine: null,
+  jungle: null,
+};
 
 /** Lays a garden out on a map, over everything but the houses there: the very same from the same plan. */
 export function gardenLaid(plan: GardenPlan, built: BuiltCells, gardener: Gardener): GardenLaid {
   const { kind, front, seed, box } = plan;
-  const { grid, newId, nameOf, gate: wicket } = gardener;
+  const { grid, newId, nameOf, gate: wicket, isBuiltUp } = gardener;
   const { edge, inside } = cellsOfBox(box, grid);
   const cells = [...edge, ...inside];
-  const taken = takenIn(box, built, grid);
+  const isGrown = kind === 'jungle' && isBuiltUp !== undefined;
+  const taken = new Set([...takenIn(box, built, grid), ...(isGrown ? cells.filter(isBuiltUp) : [])]);
   const ground = new Ground(cells, front, grid);
   const layout = new Layout(ground, taken, cells, seededRandom(seed));
   const isLeft = layout.random() < 0.5;
   const isByHouse = kind === 'roji' && housesAlong(box, built, grid)[ACROSS_FROM[front]] > 1;
-  if (kind === 'raked') setStones(layout);
+  const way = kind === 'jungle' ? jungleWay(layout) : null;
+  if (way) setJungle(layout, way, plan.thickness ?? 2);
+  else if (kind === 'raked') setStones(layout);
   else if (kind === 'roji') setRoji(layout, isLeft, isByHouse);
   else setShrine(layout);
 
@@ -480,7 +567,8 @@ export function gardenLaid(plan: GardenPlan, built: BuiltCells, gardener: Garden
   for (const cell of cells) {
     if (taken.has(cell)) continue;
     const at = ground.of(cell);
-    if (kind === 'roji') floors.set(cell, fillOf('moss_ground'));
+    if (way) floors.set(cell, fillOf('root_litter'));
+    else if (kind === 'roji') floors.set(cell, fillOf('moss_ground'));
     else if (kind === 'shrine') {
       const isWay = Math.abs(at.u - ground.wide / 2) < paved(ground) / 2;
       const isBefore = at.v < ground.deep - 0.9 - reachOf(HALL).b * 1.5;
@@ -518,14 +606,27 @@ export function gardenLaid(plan: GardenPlan, built: BuiltCells, gardener: Garden
     .filter((cell) => kind === 'roji' && !taken.has(cell))
     .map((cell) => doorAcross(cell, isAcross(front) ? 0 : 90, wicket.look, { grid, newId }));
   const group = groupOf(plan, newId);
-  return { things: [...walls, ...gates, ...stood].map((thing) => ({ ...thing, group })), floors };
+  const things = [...walls, ...gates, ...stood].map((thing) => ({ ...thing, group }));
+  return { things, floors, path: way && trodden(way, ground, group) };
+}
+
+/** The path of a jungle as it is painted, under the id of the garden it goes through, from one edge of that to the other. */
+function trodden(way: ReturnType<typeof wayThrough>, ground: Ground, id: string): SoftStroke {
+  const points = Array.from({ length: Math.ceil(way.long / 0.25) + 1 }, (_, at) => way.spotAt(at * 0.25))
+    .filter(({ v }) => v > 0.1 && v < ground.deep - 0.1)
+    .flatMap(({ u, v }) => {
+      const { x, y } = ground.at(u, v);
+      return [x, y];
+    });
+  return { id, fill: fillOf('jungle_soil'), radius: PATH_HALF, rough: PATH_ROUGH, points };
 }
 
 const GROUP = 'garden';
 
 /** What the things of a garden are grouped as: all it was laid out by, for it to be laid out anew however long after. */
-function groupOf({ kind, front, seed, box }: GardenPlan, newId: () => string): string {
-  return [GROUP, kind, front, seed, box.col, box.row, box.width, box.height, newId()].join(':');
+function groupOf({ kind, front, seed, box, thickness }: GardenPlan, newId: () => string): string {
+  const grown = thickness === undefined ? [] : [thickness];
+  return [GROUP, kind, front, seed, box.col, box.row, box.width, box.height, ...grown, newId()].join(':');
 }
 
 /** The plan of the garden a group of things is, or null for any other. */
@@ -534,7 +635,9 @@ export function gardenOf(group: string | undefined): GardenPlan | null {
   if (head !== GROUP || !GARDEN_KINDS.includes(kind as GardenKind) || !SIDES.includes(front as Side)) return null;
   const [seed, col, row, width, height] = told.map(Number);
   if (![seed, col, row, width, height].every(Number.isSafeInteger) || width < 1 || height < 1) return null;
-  return { kind: kind as GardenKind, front: front as Side, seed, box: { col, row, width, height } };
+  const thickness = told.length > 6 ? THICKNESSES.find((one) => one === Number(told[5])) : undefined;
+  const plan = { kind: kind as GardenKind, front: front as Side, seed, box: { col, row, width, height } };
+  return thickness ? { ...plan, thickness } : plan;
 }
 
 /** What the things of a garden are grouped as once it was moved by so many cells. */

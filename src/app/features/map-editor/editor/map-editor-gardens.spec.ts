@@ -68,6 +68,35 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])('MapEditorGardens on a g
     expect([things(), ground()]).toEqual([[], undefined]);
   });
 
+  it('grows a jungle as thickly as is asked for, the one picked as well, and tells how thickly that grows', () => {
+    gardens.takeKind('jungle');
+    gardens.takeThickness(1);
+    draw([2, 2], [18, 18]);
+    const thin = things().length;
+    gardens.takeThickness(3);
+    expect(things().length).toBeGreaterThan(thin);
+    expect([gardens.garden()!.thickness, gardens.thicknessNow()]).toEqual([3, 3]);
+    state.undo();
+    expect(things()).toHaveLength(thin);
+  });
+
+  it('has the path through a jungle go where that goes, and go with it as it is taken away', () => {
+    gardens.takeKind('jungle');
+    draw([2, 2], [14, 14]);
+    const strokes = () => ground()?.strokes ?? [];
+    const [path] = strokes();
+    expect(strokes()).toHaveLength(1);
+    gardens.nudge(4, 2);
+    expect(strokes()).toHaveLength(1);
+    const [now] = strokes();
+    expect(now.points[1]).toBeGreaterThan(path.points[1] + 1);
+    expect(now.points.length).toBe(path.points.length);
+    gardens.relay();
+    expect(strokes()).toHaveLength(1);
+    gardens.remove();
+    expect([strokes().length, things().length]).toEqual([0, 0]);
+  });
+
   it('lays the one picked out anew, turns it round and makes it one of another kind, each over the ground it had', () => {
     gardens.takeKind('roji');
     draw([4, 4], [16, 16]);

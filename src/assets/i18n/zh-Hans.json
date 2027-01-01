@@ -8464,7 +8464,13 @@
         "turnRound": "改变观赏方向",
         "remove": "删除庭园",
         "tooSmall": "{{kind}}需要至少{{wide}}×{{deep}}格",
-        "floorLayer": "庭园地面"
+        "floorLayer": "庭园地面",
+        "kind_jungle": "密林",
+        "about_jungle": "高树、蕨类与藤蔓丛生，一条弯曲的小径穿过其间，会避开建筑",
+        "thickness": "茂密程度",
+        "thickness_1": "稀疏",
+        "thickness_2": "普通",
+        "thickness_3": "茂密"
       },
       "ship": {
         "how": "从船尾拖到船首即可建造一艘船。建好后可以像房间和物件一样逐个修改",
