@@ -8,13 +8,15 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import type { MoveWarden } from '@axe/application/tabletop/move-warden.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { askGoingOn } from '@axe/domain/adventure/run-asks';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
 import { cellDraggedTo, mountPieceOf, standOnMount } from '@axe/domain/adventure/run-riding';
-import type { GameCharacter } from '@axe/domain/character/game-character';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { footingHeightAt } from '@axe/domain/tabletop/move/landing-height';
 
@@ -45,6 +47,7 @@ export interface HandCarry {
 @Injectable({ providedIn: 'root' })
 export class AdventureWardenService implements MoveWarden {
   private readonly boards = inject(AdventureBoardService);
+  private readonly store = inject(ObjectStore);
   private readonly lookout = inject(AdventureLookoutService);
   private readonly hand = inject(HandTurnService);
   private readonly held = inject(HeldPlacesService);
@@ -85,11 +88,12 @@ export class AdventureWardenService implements MoveWarden {
   /**
    * Holds the pieces of the adventure the hands in the room are carrying, this seat's own among them, to
    * where each stood as it was taken up, and lets every other go: nobody's seat looks from a piece in
-   * a hand until it is put down.
+   * a hand until it is put down. Nothing else of the adventure is read for it, as it is asked with every move of a
+   * hand in the room.
    */
   holdCarried(marks: ReadonlySet<string>): void {
-    const cast = this.board()?.cast ?? [];
-    this.held.holdOnly(cast.filter(({ mark }) => marks.has(mark)).map(({ piece }) => piece));
+    const named = piecesByKey(marks.size > 0 ? this.store.getObjects<GameCharacter>(GameCharacter) : []);
+    this.held.holdOnly([...marks].flatMap((mark) => named.get(mark) ?? []));
   }
 
   setDown(pieces: readonly GameCharacter[]): void {

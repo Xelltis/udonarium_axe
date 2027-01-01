@@ -1,7 +1,7 @@
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { readRunWorn } from '@axe/domain/adventure/run-records';
 import { listOf, parsed, recordOf, whole } from '@axe/domain/adventure/run-text';
-import { blockOf, isOpenable, readRunThings, type RunThing } from '@axe/domain/adventure/run-things';
+import { blocksByThing, isOpenable, readRunThings, type RunThing } from '@axe/domain/adventure/run-things';
 import { barsOf, cellsUnder, modelNameOf, spaceOfTerrain } from '@axe/domain/adventure/table-ground';
 import { fixtureIdOf } from '@axe/domain/rules5e/fixture-ids';
 import { looseMade, type ObjectAbout } from '@axe/domain/rules5e/loose-objects';
@@ -75,9 +75,10 @@ export function thingsByBlock(
   terrains: readonly Terrain[]
 ): ReadonlyMap<Terrain, RunThing> {
   const things = readRunThings(raw).filter((one) => isOpenable(one) && !one.done);
+  const standsAs = blocksByThing(terrains, sizePx);
   return new Map(
     things.flatMap((one) => {
-      const block = blockOf(terrains, one, sizePx);
+      const block = standsAs(one);
       return block ? [[block, one] as const] : [];
     })
   );

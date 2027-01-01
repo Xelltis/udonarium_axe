@@ -88,16 +88,32 @@ export function thingsOfLayout({
   return [...(hasStairs ? [stairs] : []), ...touched];
 }
 
-/** The block a thing stands as, the one nearest the floor about its middle, or null where it is gone. */
+/**
+ * What tells the block each thing stands as among those of a floor, the one nearest the floor about its middle, or null
+ * where it is gone. Where the blocks stand is read once for all the things asked about.
+ */
+export function blocksByThing(
+  blocks: readonly Terrain[],
+  cellPx: number
+): (thing: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>) => Terrain | null {
+  const stood = blocks.map((block) => {
+    const { x, y } = block.location;
+    return { block, x: x + (block.width * cellPx) / 2, y: y + (block.depth * cellPx) / 2 };
+  });
+  return ({ x, y, w, h }) => {
+    const [midX, midY] = [(x + w / 2) * cellPx, (y + h / 2) * cellPx];
+    const there = stood.filter((one) => Math.abs(one.x - midX) < cellPx / 4 && Math.abs(one.y - midY) < cellPx / 4);
+    return there.map(({ block }) => block).sort((a, b) => a.altitude - b.altitude)[0] ?? null;
+  };
+}
+
+/** The block one thing stands as (see {@link blocksByThing}). */
 export function blockOf(
   blocks: readonly Terrain[],
-  { x, y, w, h }: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>,
+  thing: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>,
   cellPx: number
 ): Terrain | null {
-  const isInMiddle = ({ location, width, depth }: Terrain): boolean =>
-    Math.abs(location.x + (width * cellPx) / 2 - (x + w / 2) * cellPx) < cellPx / 4 &&
-    Math.abs(location.y + (depth * cellPx) / 2 - (y + h / 2) * cellPx) < cellPx / 4;
-  return blocks.filter(isInMiddle).sort((a, b) => a.altitude - b.altitude)[0] ?? null;
+  return blocksByThing(blocks, cellPx)(thing);
 }
 
 /** Reads the things of a floor, one that names no kind this version knows left out. */

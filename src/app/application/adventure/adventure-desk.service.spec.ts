@@ -398,6 +398,30 @@ describe('AdventureDeskService', () => {
     expect(run.fight).not.toBe('');
   });
 
+  it('looks nothing over and has no time go by as a piece is carried about, until it is put down', async () => {
+    const run = await went();
+    const [hero] = heroesIn(run);
+    await settled();
+    const { now } = readRunTime(run.storyTime);
+    const read = vi.spyOn(TestBed.inject(AdventureBoardService), 'read');
+    const from = hero.location.x;
+
+    PeerCursor.myCursor.carrying = hero.sceneKey;
+    await settled();
+    read.mockClear();
+    for (const cells of [1, 0, 1]) {
+      hero.location = { ...hero.location, x: from + cells * 50 };
+      await settled();
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(readRunTime(run.storyTime).now).toBe(now);
+
+    PeerCursor.myCursor.carrying = '';
+    await settled();
+    expect(read).toHaveBeenCalled();
+    expect(readRunTime(run.storyTime).now).toBeGreaterThan(now);
+  });
+
   it('holds a piece a hand in the room carries to where it was taken up for the sight, until it is put down', async () => {
     const run = await went();
     const [hero] = heroesIn(run);
