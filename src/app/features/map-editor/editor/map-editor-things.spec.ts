@@ -8,13 +8,14 @@ import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('MapEditorThings', () => {
   let state: MapEditorState;
   let things: MapEditorThings;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [MapEditorState, MapEditorThings] });
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, MapEditorState, MapEditorThings] });
     state = TestBed.inject(MapEditorState);
     things = TestBed.inject(MapEditorThings);
     state.newScene(20, 15, 50, 'transparent');

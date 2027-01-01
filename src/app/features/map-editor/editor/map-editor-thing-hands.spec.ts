@@ -5,6 +5,7 @@ import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThingHands } from '@axe/features/map-editor/editor/map-editor-thing-hands';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 const PLAIN = { adding: false, free: false };
 const ADDING = { adding: true, free: false };
@@ -17,7 +18,7 @@ describe('MapEditorThingHands', () => {
   let hands: MapEditorThingHands;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [MapEditorState, MapEditorThings] });
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, MapEditorState, MapEditorThings] });
     state = TestBed.inject(MapEditorState);
     things = TestBed.inject(MapEditorThings);
     hands = new MapEditorThingHands(things);

@@ -278,7 +278,14 @@
       "terracotta_tiles": "테라코타 타일",
       "earth_floor": "흙바닥",
       "door_horseshoe": "말굽 아치 문",
-      "door_mudlow": "흙집의 낮은 문"
+      "door_mudlow": "흙집의 낮은 문",
+      "packed_snow": "다져진 눈",
+      "deep_snow": "깊은 눈",
+      "raw_planks": "거친 소나무 널",
+      "door_izba": "통나무집의 낮은 문",
+      "split_bamboo": "쪼갠 대나무 마루",
+      "coral_sand": "산호 모래사장",
+      "door_bamboo": "대나무 미닫이문"
     },
     "reorder": {
       "toTop": "맨 위로",
@@ -4495,7 +4502,14 @@
           "brassTray": "깔개와 놋쇠 쟁반",
           "rugStack": "쌓아 둔 깔개",
           "waterJars": "질그릇 물항아리",
-          "clayOven": "흙가마"
+          "clayOven": "흙가마",
+          "whiteStove": "하얀 벽돌 난로",
+          "wallBench": "붙박이 긴 의자",
+          "woodRack": "장작 선반",
+          "sledge": "썰매",
+          "bambooBed": "대나무 침상",
+          "bambooTable": "대나무 탁자와 걸상",
+          "clayStove": "흙 화로"
         },
         "summary": {
           "title": "던전 개요",
@@ -4603,7 +4617,9 @@
           "door_wicket": "대나무 쪽문",
           "door_cabin": "선실 문",
           "door_horseshoe": "말굽 아치 문",
-          "door_mudlow": "흙집의 낮은 문"
+          "door_mudlow": "흙집의 낮은 문",
+          "door_izba": "통나무집의 낮은 문",
+          "door_bamboo": "대나무 미닫이문"
         },
         "kind": {
           "battlefield": "전장",
@@ -7710,7 +7726,27 @@
         "model_prop_ropeWell": "두레박 우물",
         "model_prop_blackTent": "유목민의 검은 천막",
         "model_prop_shadeCloth": "차양 천",
-        "model_prop_buriedColumns": "모래에 묻힌 기둥"
+        "model_prop_buriedColumns": "모래에 묻힌 기둥",
+        "model_izba_wall": "통나무 집 벽",
+        "model_prop_whiteStove": "하얀 벽돌 난로",
+        "model_prop_wallBench": "붙박이 긴 의자",
+        "model_prop_woodRack": "장작 선반",
+        "model_prop_sledge": "썰매",
+        "model_prop_kamakura": "가마쿠라 눈집",
+        "model_prop_snowLamp": "작은 눈집 등불",
+        "model_prop_snowman": "눈사람",
+        "model_prop_snowDrift": "눈더미",
+        "model_prop_porchSteps": "나무 디딤단",
+        "model_amakan_wall": "엮은 대나무 벽",
+        "model_prop_bambooBed": "대나무 침상",
+        "model_prop_bambooTable": "대나무 탁자와 걸상",
+        "model_prop_clayStove": "흙 화로",
+        "model_prop_bambooLadder": "대나무 사다리",
+        "model_prop_palmRoof": "야자잎 지붕",
+        "model_prop_outriggerBoat": "아우트리거 배",
+        "model_prop_coconutPalm": "야자나무",
+        "model_prop_shellsCoral": "조개와 산호",
+        "model_prop_lighthouse": "등대"
       },
       "shelf": {
         "search": "소재 찾기",
@@ -7774,7 +7810,9 @@
         "of_wafu": "일본풍",
         "of_school": "학교·운동장",
         "of_sea": "배와 바다",
-        "of_desert": "사막"
+        "of_desert": "사막",
+        "of_snow": "눈 나라",
+        "of_south": "남국"
       },
       "floors": {
         "of_all": "전체",
@@ -8029,7 +8067,12 @@
         "kind_berth": "선원실",
         "kind_hold": "선창",
         "style_mudHouse": "흙벽돌 집",
-        "kind_salon": "응접실"
+        "kind_salon": "응접실",
+        "style_snowHouse": "눈 나라 통나무집",
+        "kind_living": "거실",
+        "kind_porch": "현관방",
+        "style_stiltHut": "고상 오두막",
+        "kind_commonRoom": "큰방"
       },
       "soft": {
         "title": "칠하는 방법",

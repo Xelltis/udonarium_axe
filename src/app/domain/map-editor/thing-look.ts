@@ -25,7 +25,7 @@ export function isKitWall({ look: { model } }: Pick<SceneThing, 'look'>): boolea
 export const VILLAGE_WALLS = [
   ...(['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'] as const),
   ...(['plaster_wall', 'shoji_wall', 'school_wall', 'ship_wall'] as const),
-  ...(['ship_rail_wall', 'ship_baluster_wall', 'mud_wall'] as const),
+  ...(['ship_rail_wall', 'ship_baluster_wall', 'mud_wall', 'izba_wall', 'amakan_wall'] as const),
 ] as const;
 
 /** The walls and the fences round a garden, made to join in the same way, which close no room off. */
@@ -43,7 +43,14 @@ export function isJoinedWall(thing: Pick<SceneThing, 'look'>): boolean {
 }
 
 /** The walls of a village that may have windows let into them, their model holding a part for one. */
-const WINDOWED_WALLS: ReadonlySet<string> = new Set(['plaster_wall', 'school_wall', 'ship_wall', 'mud_wall']);
+const WINDOWED_WALLS: ReadonlySet<string> = new Set([
+  'plaster_wall',
+  'school_wall',
+  'ship_wall',
+  'mud_wall',
+  'izba_wall',
+  'amakan_wall',
+]);
 /** Those that may have a lattice let into them, as large as a door, for a side nobody passes by. */
 const LATTICED_WALLS: ReadonlySet<string> = new Set(['mud_wall']);
 /** Those that may have sliding panels in place of plaster, as between two rooms. */

@@ -118,6 +118,11 @@ describe('the texture catalog', () => {
       'deck_planks',
       'terracotta_tiles',
       'earth_floor',
+      'packed_snow',
+      'deep_snow',
+      'raw_planks',
+      'split_bamboo',
+      'coral_sand',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

@@ -1,8 +1,10 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { cellUnder, doorRehung } from '@axe/domain/map-editor/doors';
+import { withDoorwaysKept } from '@axe/domain/map-editor/doorways';
 import { haveGroundFollow } from '@axe/domain/map-editor/garden-floor';
 import { doorCarried, doorHungIn, hungIn } from '@axe/domain/map-editor/room-making';
-import { restoodAfter } from '@axe/domain/map-editor/room-rise';
+import { restoodAfter, wallsStanding } from '@axe/domain/map-editor/room-rise';
 import { builtKindOf, builtOn } from '@axe/domain/map-editor/rooms';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
@@ -32,6 +34,7 @@ import {
   strewnInCell,
 } from '@axe/domain/map-editor/thing-strew';
 import { cellCenterOf, type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { type PlaceableModel, placeableModelLabelKey } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 
 /** How far copies are set down from what they were copied from, in cells, for both to be seen. */
@@ -82,6 +85,8 @@ const TAKES_FROM = 0.1;
 @Injectable()
 export class MapEditorThings {
   private readonly state = inject(MapEditorState);
+  private readonly t = inject(TRANSLATE_FN);
+  private readonly nameOfModel = ({ id }: PlaceableModel) => this.t(placeableModelLabelKey(id));
 
   /** What is held to be set down where the map is next pressed, or null for an empty hand. */
   readonly inHand = signal<ThingInHand | null>(null);
@@ -500,7 +505,11 @@ export class MapEditorThings {
 
   /** The things of the map with its walls and its doors standing on their feet, now that a door hangs in another of them than before. */
   private restood(before: readonly SceneThing[], after: readonly SceneThing[]): SceneThing[] {
-    return restoodAfter(this.state.current, before, after, { grid: this.grid(), newId });
+    const { current } = this.state;
+    const placing = { grid: this.grid(), newId, nameOf: this.nameOfModel };
+    const things = restoodAfter(current, before, after, placing);
+    const was = wallsStanding({ ...current, things: before }, placing.grid);
+    return [...withDoorwaysKept({ ...current, things }, was, placing)];
   }
 
   /** Turns the one thing picked to face a point, by whole steps unless the hand is free, until {@link letGo}. */

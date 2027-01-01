@@ -177,6 +177,17 @@ export const OUTFIT_MODELS: readonly OutfitRow[] = [
   ['prop_blackTent', 6.2, 4.769, 1.24, 6.2, false, false],
   ['prop_shadeCloth', 3.8, 3.8, 1.88, 3.8, false, false],
   ['prop_buriedColumns', 2.528, 1.998, 1.2, 2.5, true, false],
+  ['prop_kamakura', 2.652, 2.64, 1.8, 2.64, true, true],
+  ['prop_snowLamp', 0.56, 0.56, 0.47, 0.56, true, false],
+  ['prop_snowman', 1.36, 0.831, 1.24, 1.36, true, false],
+  ['prop_snowDrift', 2.8, 1.45, 0.511, 2.8, false, false],
+  ['prop_porchSteps', 1, 0.9, 1.16, 1, false, false],
+  ['prop_bambooLadder', 0.66, 0.92, 0.82, 0.92, false, false],
+  ['prop_palmRoof', 5.2, 4.4, 3.42, 5.2, false, false],
+  ['prop_outriggerBoat', 3.58, 1.769, 0.6, 3.58, true, false],
+  ['prop_coconutPalm', 4.332, 3.513, 5, 3.9, true, false],
+  ['prop_shellsCoral', 1.1, 0.9, 0.52, 1.1, false, false],
+  ['prop_lighthouse', 2.64, 2.92, 6.56, 2.84, true, true],
 ];
 
 const OUTFIT_IDS: ReadonlySet<string> = new Set(OUTFIT_MODELS.map(([id]) => id));

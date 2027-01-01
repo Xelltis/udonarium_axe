@@ -40,7 +40,7 @@ export function doorKindOf({ model }: Pick<ThingLook, 'model'>): DoorKind | null
 }
 
 /** How thick a door that looks so is, in cells. */
-function doorThickOf(look: Pick<ThingLook, 'model'>): number {
+export function doorThickOf(look: Pick<ThingLook, 'model'>): number {
   const kind = doorKindOf(look);
   return (kind && DOORS_THICK[kind]) ?? DOOR_THICK;
 }

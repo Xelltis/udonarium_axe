@@ -238,6 +238,13 @@ export const FURNISHING_IDS = [
   'rugStack',
   'waterJars',
   'clayOven',
+  'whiteStove',
+  'wallBench',
+  'woodRack',
+  'sledge',
+  'bambooBed',
+  'bambooTable',
+  'clayStove',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

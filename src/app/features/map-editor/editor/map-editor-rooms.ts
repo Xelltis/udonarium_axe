@@ -3,6 +3,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { clamp } from '@axe/core/util/clamp';
 import { doorTurnedRound } from '@axe/domain/map-editor/doors';
+import { withDoorwaysKept } from '@axe/domain/map-editor/doorways';
 import { isGardenGround } from '@axe/domain/map-editor/garden-floor';
 import { raisedCellsOf } from '@axe/domain/map-editor/raised-floor';
 import { type Fitter, roomBared, roomFitted } from '@axe/domain/map-editor/room-fitting';
@@ -87,6 +88,7 @@ import {
   cellIndexAt,
   nearestCellIndexAt,
 } from '@axe/domain/tabletop/fog/cell-grid';
+import { type PlaceableModel, placeableModelLabelKey } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 
 /** The least a room is across, its walls among it, in cells. */
@@ -265,6 +267,8 @@ export class MapEditorRooms {
     const wall = near.find((one) => one?.kind === 'wall') ?? near[0];
     return bundledNameOf(wall?.thing.look.model ?? '');
   }
+
+  private readonly nameOfModel = ({ id }: PlaceableModel) => this.t(placeableModelLabelKey(id));
 
   /** What builds: names in the reader's language, and pictures the room holds from now on. */
   readonly builder = computed<Fitter>(() => {
@@ -522,6 +526,7 @@ export class MapEditorRooms {
       scene.things = things;
       also();
       this.settle(before, settling.anew?.() ?? {}, settling.isPanelled);
+      scene.things = withDoorwaysKept(scene, before, { grid: this.grid(), newId, nameOf: this.nameOfModel });
     });
   }
 

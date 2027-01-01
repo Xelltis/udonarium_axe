@@ -232,6 +232,13 @@ const FURNISHING: readonly Row[] = [
   ['prop_rugStack', 1, 0.66, 0.66, 1, true, false],
   ['prop_waterJars', 1.34, 0.6, 0.965, 1.34, true, false],
   ['prop_clayOven', 1.26, 1.342, 0.86, 1.34, true, false],
+  ['prop_whiteStove', 1.98, 1.006, 1.57, 1.98, true, false],
+  ['prop_wallBench', 2, 0.44, 0.48, 2, true, false],
+  ['prop_woodRack', 1.9, 0.56, 1.2, 1.9, true, false],
+  ['prop_sledge', 2.321, 0.62, 0.844, 2.3, true, false],
+  ['prop_bambooBed', 1.98, 0.96, 0.52, 1.98, true, false],
+  ['prop_bambooTable', 1.78, 1.6, 0.74, 1.78, true, false],
+  ['prop_clayStove', 1.32, 0.92, 1.04, 1.32, true, false],
 ];
 
 /**
@@ -284,6 +291,8 @@ const SETTLEMENT: readonly Row[] = [
   ['ship_rail_wall', 1, 1, 1, 1, true, false],
   ['ship_baluster_wall', 1, 1, 1, 1, true, false],
   ['mud_wall', 1, 1, 1, 1, true, true],
+  ['izba_wall', 1, 1, 1, 1, true, true],
+  ['amakan_wall', 1, 1, 1, 1, true, true],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -415,6 +424,8 @@ const CAPPED: ReadonlySet<string> = new Set([
     'bamboo_fence',
     'ship_wall',
     'mud_wall',
+    'izba_wall',
+    'amakan_wall',
     'ship_rail_wall',
     'ship_baluster_wall',
   ],

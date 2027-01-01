@@ -51,6 +51,8 @@ export interface RoomStyle {
   readonly onGround?: readonly DungeonRoomRoleValue[];
   /** What a kind of its rooms is paved with, where not as the others of its part are. */
   readonly kindFloors?: Readonly<Record<string, TextureId>>;
+  /** The model of the steps that stand before a door of it that leads up to a floor on posts. */
+  readonly doorstep?: string;
   /** The door it is come into by from out of doors, where that is another than hangs between its rooms. */
   readonly outerDoor?: Pick<RoomStyle, 'door' | 'doorStyle' | 'hangsOwnDoors'>;
   /** The kinds of its rooms that look out, by windows in the wall across from the one they are come into by. */
@@ -235,6 +237,43 @@ const MUD_PLANS: readonly FurnishingPlan[] = [
   },
 ];
 
+/**
+ * What a house of logs in a country of snow is furnished with: a room to live in round its great stove, benches built in
+ * along its walls, one to sleep in, the cold porch it is come into by, and one where the winter's stores are kept.
+ */
+const SNOW_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'whiteStove', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'living' },
+  { piece: 'wallBench', arrangement: 'wall', roles: [Hall], every: 16, most: 3, set: 'living' },
+  { piece: 'tableWood', arrangement: 'scatter', roles: [Hall], every: 40, set: 'living' },
+  { piece: 'chairWood', arrangement: 'scatter', roles: [Hall], every: 24, set: 'living' },
+  { piece: 'cupboard', arrangement: 'wall', farFirst: true, roles: [Hall], every: 50, most: 1, set: 'living' },
+  { piece: 'bed', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 16, most: 2, set: 'bedroom' },
+  { piece: 'chestWood', arrangement: 'wall', roles: [Chamber], every: 26, most: 1, set: 'bedroom' },
+  { piece: 'wallBench', arrangement: 'wall', roles: [Chamber], every: 30, most: 1, set: 'bedroom' },
+  { piece: 'woodRack', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 12, most: 2, set: 'porch' },
+  { piece: 'sledge', arrangement: 'wall', roles: [DeadEnd], every: 20, most: 1, set: 'porch' },
+  { piece: 'shelfGoods', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 16, most: 1, set: 'storeroom' },
+  {
+    ...{ piece: 'barrel', arrangement: 'corners', roles: [DeadEnd], every: 5, set: 'storeroom' },
+    pieces: ['barrel', 'flourSacks', 'crate', 'storageJars'],
+  },
+];
+
+/** What a hut of bamboo on posts is furnished with: a room everyone eats and sits in, one to sleep in, and one for what is caught and grown. */
+const STILT_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'bambooTable', arrangement: 'centre', roles: [Hall], every: 0, set: 'commonRoom' },
+  { piece: 'clayStove', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'commonRoom' },
+  { piece: 'storageJars', arrangement: 'corners', roles: [Hall], every: 30, set: 'commonRoom' },
+  { piece: 'hammock', arrangement: 'wall', roles: [Hall], every: 50, most: 1, set: 'commonRoom' },
+  { piece: 'bambooBed', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 14, most: 3, set: 'bedroom' },
+  { piece: 'chestWood', arrangement: 'wall', roles: [Chamber], every: 26, most: 1, set: 'bedroom' },
+  {
+    ...{ piece: 'netsBarrels', arrangement: 'corners', roles: [DeadEnd], every: 7, set: 'storeroom' },
+    pieces: ['netsBarrels', 'storageJars', 'flourSacks', 'barrel'],
+  },
+  { piece: 'shelfGoods', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 16, most: 1, set: 'storeroom' },
+];
+
 /** The kinds of room a dwelling of today or of a village keeps for each part, and what they are furnished with. */
 type Dwelling = Pick<RoomStyle, 'id' | 'wall' | 'face' | 'floor'> &
   Partial<RoomStyle> &
@@ -311,6 +350,25 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
     outerDoor: { door: 'door_horseshoe', doorStyle: 'swing', hangsOwnDoors: true },
     lighting: { wall: ['sconce'], open: [] },
     roomSets: { hall: ['salon'], chamber: ['bedroom'], deadEnd: ['kitchen', 'storeroom'] },
+  }),
+  dwelling({
+    ...{ id: 'snowHouse', wall: 'izba_wall', face: 'wall_timber', floor: 'raw_planks' },
+    // Its rooms lie over a cellar as high as half a cell, and are stepped up into from the cold of the porch.
+    ...{ rise: 0.5, onGround: [DeadEnd], doorstep: 'prop_porchSteps' },
+    windowed: ['living', 'bedroom'],
+    openings: { living: { look: 'window', isApart: true }, bedroom: { look: 'window', isApart: true } },
+    ...{ door: 'door_izba', doorStyle: 'swing', plans: SNOW_PLANS },
+    lighting: { wall: ['lantern'], open: [] },
+    roomSets: { hall: ['living'], chamber: ['bedroom'], deadEnd: ['porch', 'storeroom'] },
+  }),
+  dwelling({
+    ...{ id: 'stiltHut', wall: 'amakan_wall', face: 'wall_timber', floor: 'split_bamboo' },
+    ...{ rise: 0.5, doorstep: 'prop_bambooLadder' },
+    windowed: ['commonRoom', 'bedroom'],
+    openings: { commonRoom: { look: 'window', isApart: true }, bedroom: { look: 'window', isApart: true } },
+    ...{ door: 'door_bamboo', doorStyle: 'slide', plans: STILT_PLANS },
+    lighting: { wall: ['lantern'], open: [] },
+    roomSets: { hall: ['commonRoom'], chamber: ['bedroom'], deadEnd: ['storeroom'] },
   }),
 ];
 

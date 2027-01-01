@@ -50,6 +50,8 @@ export const THING_SHELVES = [
   'school',
   'sea',
   'desert',
+  'snow',
+  'south',
 ] as const;
 
 export type ThingShelf = (typeof THING_SHELVES)[number];
@@ -85,6 +87,8 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
     'sea',
     /^prop_(cannon|hammock|sternBench|chartTable|netsBarrels|mast|shrouds|pinRail|grating|helm|capstan|belfry|bowsprit|anchor|boatChocks|flag)/,
   ],
+  ['south', /^prop_(bamboo(Bed|Table|Ladder)|clayStove|palmRoof|outriggerBoat|coconutPalm|shellsCoral|lighthouse)$/],
+  ['snow', /^prop_(whiteStove|wallBench|woodRack|sledge|kamakura|snowLamp|snowman|snowDrift|porchSteps)$/],
   ['desert', /^prop_(divan|brassTray|rugStack|waterJars|clayOven|ropeWell|blackTent|shadeCloth|buriedColumns)$/],
   ['home', /^prop_(sofa|television|refrigerator|kitchenCounter|washingMachine)$/],
   ['war', /^prop_(ballista|catapult|trainingDummy|archeryTarget|pillory|gallows|warTable)$/],

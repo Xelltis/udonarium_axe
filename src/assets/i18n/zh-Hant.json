@@ -278,7 +278,14 @@
       "terracotta_tiles": "陶土磚",
       "earth_floor": "泥土地面",
       "door_horseshoe": "馬蹄形拱門",
-      "door_mudlow": "土屋矮門"
+      "door_mudlow": "土屋矮門",
+      "packed_snow": "踩實的雪",
+      "deep_snow": "深雪",
+      "raw_planks": "粗松木板",
+      "door_izba": "木屋矮門",
+      "split_bamboo": "竹片地板",
+      "coral_sand": "珊瑚沙灘",
+      "door_bamboo": "竹推拉門"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -4495,7 +4502,14 @@
           "brassTray": "地毯與黃銅托盤",
           "rugStack": "疊放的地毯",
           "waterJars": "陶水罐",
-          "clayOven": "土窯爐"
+          "clayOven": "土窯爐",
+          "whiteStove": "白色磚砌爐",
+          "wallBench": "固定長凳",
+          "woodRack": "柴火架",
+          "sledge": "雪橇",
+          "bambooBed": "竹床",
+          "bambooTable": "竹桌凳",
+          "clayStove": "陶土灶"
         },
         "summary": {
           "title": "地下城概要",
@@ -4603,7 +4617,9 @@
           "door_wicket": "竹編柴扉",
           "door_cabin": "船艙門",
           "door_horseshoe": "馬蹄形拱門",
-          "door_mudlow": "土屋矮門"
+          "door_mudlow": "土屋矮門",
+          "door_izba": "木屋矮門",
+          "door_bamboo": "竹推拉門"
         },
         "kind": {
           "battlefield": "戰場",
@@ -7710,7 +7726,27 @@
         "model_prop_ropeWell": "轆轤井",
         "model_prop_blackTent": "遊牧黑帳篷",
         "model_prop_shadeCloth": "遮陽布",
-        "model_prop_buriedColumns": "沙埋石柱"
+        "model_prop_buriedColumns": "沙埋石柱",
+        "model_izba_wall": "雪國原木牆",
+        "model_prop_whiteStove": "白色磚砌爐",
+        "model_prop_wallBench": "固定長凳",
+        "model_prop_woodRack": "柴火架",
+        "model_prop_sledge": "雪橇",
+        "model_prop_kamakura": "雪屋",
+        "model_prop_snowLamp": "小雪燈",
+        "model_prop_snowman": "雪人",
+        "model_prop_snowDrift": "雪堆",
+        "model_prop_porchSteps": "木台階",
+        "model_amakan_wall": "竹編牆",
+        "model_prop_bambooBed": "竹床",
+        "model_prop_bambooTable": "竹桌凳",
+        "model_prop_clayStove": "陶土灶",
+        "model_prop_bambooLadder": "竹梯",
+        "model_prop_palmRoof": "棕櫚葉屋頂",
+        "model_prop_outriggerBoat": "舷外浮材小舟",
+        "model_prop_coconutPalm": "椰子樹",
+        "model_prop_shellsCoral": "貝殼與珊瑚",
+        "model_prop_lighthouse": "燈塔"
       },
       "shelf": {
         "search": "搜尋素材",
@@ -7774,7 +7810,9 @@
         "of_wafu": "和風",
         "of_school": "學校·操場",
         "of_sea": "船與海",
-        "of_desert": "沙漠"
+        "of_desert": "沙漠",
+        "of_snow": "雪國",
+        "of_south": "南國"
       },
       "floors": {
         "of_all": "全部",
@@ -8029,7 +8067,12 @@
         "kind_berth": "船員艙",
         "kind_hold": "貨艙",
         "style_mudHouse": "土坯房",
-        "kind_salon": "客廳"
+        "kind_salon": "客廳",
+        "style_snowHouse": "雪國木屋",
+        "kind_living": "起居室",
+        "kind_porch": "門廳",
+        "style_stiltHut": "高腳屋",
+        "kind_commonRoom": "大屋"
       },
       "soft": {
         "title": "塗繪方式",

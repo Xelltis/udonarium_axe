@@ -22,7 +22,8 @@ prop_fireplace prop_forge prop_goodsShelf prop_jukebox prop_ladder prop_lever pr
 prop_shelfGoods prop_shrine prop_slotMachine prop_throneSigil prop_treasureChest prop_vendingMachine
 prop_wardrobe prop_weaponRack prop_writingDesk prop_serverRacks prop_controlConsole prop_labBench prop_hydroponics
 prop_crewBunks prop_cryoPod prop_specimenTank prop_tansu prop_tokonoma prop_kamado prop_blackboard
-prop_shoeLockers prop_handWash prop_divan prop_clayOven prop_waterJars light_sconce`.split(/\s+/)
+prop_shoeLockers prop_handWash prop_divan prop_clayOven prop_waterJars prop_whiteStove
+prop_wallBench prop_woodRack prop_porchSteps prop_bambooBed prop_clayStove prop_bambooLadder light_sconce`.split(/\s+/)
 );
 
 /**
@@ -117,13 +118,31 @@ const WALKED_INTO: ReadonlySet<string> = new Set([
 
 /** The models that give light where they stand, and the kind of lamp each is lit as; the lamp is put out or changed as any other is. */
 const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
-  ...(['prop_andon', 'prop_stoneLantern', 'prop_candelabra'] as const).map((id) => [id, LightPreset.CANDLE] as const),
-  ...(['prop_streetLamp', 'lamp_post', 'prop_foodStall', 'prop_workLight', 'prop_sternLantern'] as const).map(
-    (id) => [id, LightPreset.LANTERN] as const
+  ...(['prop_andon', 'prop_stoneLantern', 'prop_candelabra', 'prop_snowLamp', 'prop_kamakura'] as const).map(
+    (id) => [id, LightPreset.CANDLE] as const
   ),
-  ...(['prop_irori', 'prop_kamado', 'prop_clayOven', 'prop_fireplace', 'prop_forge', 'hearth'] as const).map(
-    (id) => [id, LightPreset.BRAZIER] as const
-  ),
+  ...(
+    [
+      'prop_streetLamp',
+      'lamp_post',
+      'prop_foodStall',
+      'prop_workLight',
+      'prop_sternLantern',
+      'prop_lighthouse',
+    ] as const
+  ).map((id) => [id, LightPreset.LANTERN] as const),
+  ...(
+    [
+      'prop_irori',
+      'prop_kamado',
+      'prop_clayOven',
+      'prop_whiteStove',
+      'prop_clayStove',
+      'prop_fireplace',
+      'prop_forge',
+      'hearth',
+    ] as const
+  ).map((id) => [id, LightPreset.BRAZIER] as const),
 ]);
 
 /** A bundled model as a thing to set down, called by a name: at its own size and in its own proportions. */

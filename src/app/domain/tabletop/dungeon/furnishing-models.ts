@@ -149,6 +149,15 @@ export const FURNISHING_MODEL_IDS = [
   'prop_clayOven',
   'door_horseshoe',
   'door_mudlow',
+  'prop_whiteStove',
+  'prop_wallBench',
+  'prop_woodRack',
+  'prop_sledge',
+  'door_izba',
+  'prop_bambooBed',
+  'prop_bambooTable',
+  'prop_clayStove',
+  'door_bamboo',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -216,6 +225,8 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_cabin: 'door_cabin',
   door_horseshoe: 'door_horseshoe',
   door_mudlow: 'door_mudlow',
+  door_izba: 'door_izba',
+  door_bamboo: 'door_bamboo',
 };
 
 /**
@@ -246,6 +257,8 @@ export const DOOR_KINDS = [
   'door_cabin',
   'door_horseshoe',
   'door_mudlow',
+  'door_izba',
+  'door_bamboo',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -254,7 +267,11 @@ export type DoorKind = (typeof DOOR_KINDS)[number];
 export const GATES_TALL: Readonly<Partial<Record<DoorKind, number>>> = { door_wicket: 0.8 };
 
 /** The doors made for walls thicker than most, each as thick as it is made, in cells. */
-export const DOORS_THICK: Readonly<Partial<Record<DoorKind, number>>> = { door_horseshoe: 0.44, door_mudlow: 0.4 };
+export const DOORS_THICK: Readonly<Partial<Record<DoorKind, number>>> = {
+  door_horseshoe: 0.44,
+  door_mudlow: 0.4,
+  door_izba: 0.32,
+};
 
 /** The doors hung in the walls of rooms. */
 export const WALL_DOOR_KINDS: readonly DoorKind[] = DOOR_KINDS.filter((kind) => !(kind in GATES_TALL));
@@ -278,6 +295,8 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_cabin: 'swing',
   door_horseshoe: 'swing',
   door_mudlow: 'swing',
+  door_izba: 'swing',
+  door_bamboo: 'slide',
 };
 
 /**

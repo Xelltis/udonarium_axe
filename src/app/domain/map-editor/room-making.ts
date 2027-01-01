@@ -10,6 +10,7 @@ import {
   hungAcross,
   inPlaceOf,
 } from '@axe/domain/map-editor/doors';
+import { isStepsTo } from '@axe/domain/map-editor/doorsteps';
 import { type RoomStyle, styleOfWall } from '@axe/domain/map-editor/room-styles';
 import {
   type BuiltCells,
@@ -497,7 +498,10 @@ export function roomMoved(
   const shared = sharedBorder(room, built, grid);
   const own = new Set([...room.border].filter((cell) => !shared.has(cell)));
 
-  const contents = new Set(thingsInRoom(things, room, grid));
+  // The steps before a door of it stand out past its walls, and go along all the same.
+  const doors = [...own].filter((cell) => built.get(cell)!.kind === 'door').map((cell) => built.get(cell)!.thing);
+  const isItsStep = (thing: SceneThing) => doors.some((door) => isStepsTo(thing, door));
+  const contents = new Set([...thingsInRoom(things, room, grid), ...things.filter(isItsStep)]);
   const at = (cell: number) => cellCenterOf(grid, cell);
   const [from] = room.cells;
   const step = { x: (at(to(from)).x - at(from).x) / grid.sizePx, y: (at(to(from)).y - at(from).y) / grid.sizePx };

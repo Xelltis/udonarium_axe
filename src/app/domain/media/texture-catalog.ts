@@ -106,6 +106,11 @@ export const TEXTURE_IDS = [
   'deck_planks',
   'terracotta_tiles',
   'earth_floor',
+  'packed_snow',
+  'deep_snow',
+  'raw_planks',
+  'split_bamboo',
+  'coral_sand',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -171,6 +176,11 @@ const WIDE_TILES: readonly TextureId[] = [
   'deck_planks',
   'terracotta_tiles',
   'earth_floor',
+  'packed_snow',
+  'deep_snow',
+  'raw_planks',
+  'split_bamboo',
+  'coral_sand',
 ];
 
 /**
@@ -277,10 +287,15 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   black_pebbles: '#26272a',
   garden_gutter: '#434441',
   shrine_paving: '#787668',
-  ship_planks: '#4d3d2d',
-  deck_planks: '#87775f',
   terracotta_tiles: '#9d5b37',
   earth_floor: '#876240',
+  ship_planks: '#4d3d2d',
+  deck_planks: '#87775f',
+  packed_snow: '#ccd6e1',
+  deep_snow: '#d6e0ea',
+  raw_planks: '#97774f',
+  split_bamboo: '#8d7548',
+  coral_sand: '#d3c8b0',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
@@ -462,6 +477,8 @@ export const DUNGEON_PROP_IDS = [
   'stair_up',
   'door_horseshoe',
   'door_mudlow',
+  'door_izba',
+  'door_bamboo',
 ] as const;
 
 export type DungeonPropId = (typeof DUNGEON_PROP_IDS)[number];
@@ -490,4 +507,6 @@ export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   stair_up: '#4c4b49',
   door_horseshoe: '#82532f',
   door_mudlow: '#916d4a',
+  door_izba: '#6d4325',
+  door_bamboo: '#715833',
 };

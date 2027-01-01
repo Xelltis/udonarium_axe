@@ -110,6 +110,7 @@ aged_wardrobe a045f413a8df5453
 aged_wardrobe_open 9522318d33692d5f
 aged_weaponRack 2b311754ac40d692
 aged_writingDesk 73bc4a09fe73d620
+amakan_wall 6a0eeeeadd6125da
 bamboo_fence cc24c7cbce60b1f4
 banner df66e10493d43e05
 bench eb141564ea43cc1e
@@ -126,6 +127,7 @@ crop_corn ca521c63eee15732
 crop_rice 8559bdd1f0a4b674 59e81a5a0dbf5933
 crop_vegetable 210e16416ce5c127
 crop_wheat 5f8c42f157cafd09
+door_bamboo 185ac7f35dcc32d7
 door_bulkhead c3f7f44caf33c26d
 door_cabin c1657c6570293894
 door_classroom e939581d7cbbd110
@@ -133,6 +135,7 @@ door_fusuma cb038b4d5e888193
 door_horseshoe 3edd5385e7d1b15b
 door_iris 1230e5fe2a2fc6fa
 door_iron_grate a670a7f46be6ec01
+door_izba 0e7d7ba02cd65a5c
 door_lattice 69d855b13a18b284
 door_mudlow 8a40ee188dc25fc4
 door_pressure d866ea806efafb40
@@ -165,6 +168,7 @@ house_large 2804552c02b65210
 house_long a97e473cad65b441
 house_small 84e786bcceb881b0
 inn_house bfb7d3778418cec3
+izba_wall 548a67ea367df701
 junk_drums e9abc514db950fae
 junk_heap fe7916427ddd2dec
 lamp_post a3f70c30878f9940
@@ -206,7 +210,10 @@ prop_backBar af7962968da24c2e
 prop_ballCart 2d62653a055a9474
 prop_ballista 8be19ffd47caae13
 prop_bamboo 2f2a0c815796a95f
+prop_bambooBed e4597e5570d14b50
 prop_bambooFence bcc93945e7c37a79
+prop_bambooLadder 8c3a25128c6f22b8
+prop_bambooTable ca9be88bc0825c01
 prop_banquetTable 4ae3c44005f1bc33
 prop_barCounter 26adb5b834e2e6f4
 prop_barrel 79fae36752b1620e
@@ -252,7 +259,9 @@ prop_chartTable 8ce79374796040d8
 prop_chestWood 2716a61ab2a8fbba
 prop_chozuya 8c81d403ac3938cc
 prop_clayOven 03a924e22d541b52
+prop_clayStove 04a18cf04b297896
 prop_cobweb e5858759072ae661
+prop_coconutPalm b422b76bc3b73cc1
 prop_coffin 715048be01f7bb1c
 prop_containerBlue ec2ecaf27fde52c8
 prop_containerGreen 786872c816131ff0
@@ -326,6 +335,7 @@ prop_irori e4bfb17ebd0f5d8f
 prop_jerseyBarrier ff7c91707428abd7
 prop_jukebox 859a002111d50d0a
 prop_kamado 6f078b4c3cfe8601
+prop_kamakura 97ca37a52fb9500f
 prop_kitchenCounter e38b076d0afc52dd
 prop_labBench 6899dd3fbe182b01
 prop_ladder 9cd4ca4e197152b3
@@ -333,6 +343,7 @@ prop_landingPad a7f6827532696615
 prop_laundryLine 9b5a7bed4f04dc39
 prop_lectern a8272a3441fd6b3f
 prop_lever fad8a29ec5ea98e8
+prop_lighthouse ed765ac5da6b35c1
 prop_lockers 2abb6500f804b88b
 prop_loom dd32d62e6c602b29
 prop_lowTable b0ba8cc404d68db2
@@ -361,6 +372,8 @@ prop_oilStain 093cb185982145d2
 prop_operatingTable 5ebc06255631c346
 prop_oreVein 0c4471db4e27385e
 prop_orrery 5d44b5f48daa1bcd
+prop_outriggerBoat b1578ca76f906ee0
+prop_palmRoof 5b55aea71fffaa7d
 prop_parkingBay 2c51b24a4e18ec53
 prop_petals f6ea9663d3dc0f07
 prop_pew 4352b4a78778c466
@@ -375,6 +388,7 @@ prop_pipeOrgan 54f9a321dd10c4f8
 prop_pipeValve 118ddc7472a9754e
 prop_plant dd42a973a97d4b6a
 prop_policeCar e4b53a201675c9b5
+prop_porchSteps 500b979cadead88c
 prop_portal f544d574e7f87b8d
 prop_potionShelf 1fc410e83c0737cd
 prop_powderKeg 8308350fba3297da
@@ -407,6 +421,7 @@ prop_sentryGun 526290da43ccdccf
 prop_serverRacks 8940f2eb7656f470
 prop_shadeCloth c8a3441c6d895cb6
 prop_shelfGoods 03533105a1ac3943
+prop_shellsCoral d7bb7505b96822a9
 prop_shipTerminal c0c3d6d818a52581
 prop_shoeLockers 6546efb688ca8aba
 prop_shopCounter cdbe800bf26d54d7
@@ -415,8 +430,12 @@ prop_shrouds 6f999b354b3b8c07
 prop_shuttle 151f8b760aef6e40
 prop_signpost 323b5d67eb8f06af
 prop_skeleton 086654b988bd58de
+prop_sledge aeb9811338cd9bfd
 prop_slide d7579b1971c0c76d
 prop_slotMachine 68f2d947bad936ca
+prop_snowDrift 7374d672ba6b163a
+prop_snowLamp 05c1263baae9c740
+prop_snowman 51736ff9c6dfc89d
 prop_soccerGoal 2b1430e7c6f69ae2
 prop_sofa 87dafaa946203a58
 prop_speaker 40b33a83f693d86f
@@ -469,6 +488,7 @@ prop_tsukubai 01f0e671a9f81395
 prop_tyreMarks 43917feda7dd8fe5
 prop_vaultingBox 0279bef45c3d0635
 prop_vendingMachine 494ab8cc03207664
+prop_wallBench 7f49be6efe606d79
 prop_wardrobe bb8ab05e9ef8b71e
 prop_warTable 142f7521936ae0ca
 prop_washingMachine 72dbec44bd01dfc7
@@ -476,8 +496,10 @@ prop_waterBasin e627ee750f43e338
 prop_waterJars bbcbbd37b917246f
 prop_weaponRack cf1c1b01ebba415a
 prop_whiteboard d287f8bed0d354ae
+prop_whiteStove b769411388ed8fca
 prop_woodenGraves 7bfab6589166e860
 prop_woodpile ed5552ed2600bb95
+prop_woodRack 06e94b494a7a3339
 prop_workLight 8f84606e0f4b3325
 prop_writingDesk 82f66be91c7693ae
 prop_zataku 86aa5d3736b86a6d
@@ -500,8 +522,8 @@ roof_stair b7324b7f271544ec
 roof_tank 91f1ae4fd82e2cd1
 school_wall c61b382294129dcb
 ship_baluster_wall 4553d105499fc45a
-ship_rail_wall 1403279b3d70a758
-ship_wall ddf53bfaca53b1b2
+ship_rail_wall 40021ae83edfd43a
+ship_wall 8f64c0da28933964
 shoji_wall ddda752789f7a1ce
 shop_front 59f3c0878494ed76
 sign_bakery fc2abaa9d160dc84

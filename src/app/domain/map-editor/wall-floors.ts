@@ -77,7 +77,7 @@ function opensOutAt(cell: number, corner: number, built: BuiltCells, grid: CellG
 }
 
 /** The model of the walls a cell is of: its own, or for a door that of a wall it hangs in. */
-function wallModelAt(cell: number, built: BuiltCells, grid: CellGrid): string {
+export function wallModelAt(cell: number, built: BuiltCells, grid: CellGrid): string {
   const { kind, thing } = built.get(cell)!;
   if (kind === 'wall') return bundledNameOf(thing.look.model);
   const wall = cellsBySide(grid, cell).find((near) => built.get(near)?.kind === 'wall');
@@ -136,6 +136,9 @@ export function floorsUnderWalls(scene: RoomedScene, grid: CellGrid): Map<number
   return under;
 }
 
+/** The walls built up from the ground whatever floors lie to either side of them, as those of logs are. */
+const BUILT_UP_FROM_GROUND: ReadonlySet<string> = new Set(['izba_wall']);
+
 /** How what is built on a cell stands: how far over the ground its foot is, and the lowest and the highest of the floors under it. */
 export interface Footing {
   readonly foot: number;
@@ -148,8 +151,8 @@ export const ON_GROUND: Footing = { foot: 0, lowest: 0, highest: 0 };
 
 /**
  * How what is built on the cells of a map stands: an outer wall reaches down to the ground past the edge of the floor
- * within, one between two rooms stands on the edge of the higher floor, and so does any door, for whoever comes in by it
- * to be on that floor. Those with nothing raised beside them are left out.
+ * within, one between two rooms stands on the edge of the higher floor but for those built up from the ground, and so does
+ * any door, for whoever comes in by it to be on that floor. Those with nothing raised beside them are left out.
  */
 export function footingsOf(scene: RoomedScene, grid: CellGrid): Map<number, Footing> {
   const footings = new Map<number, Footing>();
@@ -160,7 +163,10 @@ export function footingsOf(scene: RoomedScene, grid: CellGrid): Map<number, Foot
     const [lowest, highest] = [Math.min(...rises), Math.max(...rises)];
     if (highest === 0) continue;
     const isDoor = built.get(cell)!.kind === 'door';
-    const reachesDown = !isDoor && floors.some(({ looksTo, rise }) => looksTo === 'outside' && rise === 0);
+    const isBuiltUp = BUILT_UP_FROM_GROUND.has(wallModelAt(cell, built, grid));
+    const reachesDown =
+      !isDoor &&
+      floors.some(({ looksTo, rise }) => rise === 0 && (isBuiltUp ? looksTo !== 'within' : looksTo === 'outside'));
     footings.set(cell, { foot: reachesDown ? lowest : highest, lowest, highest });
   }
   return footings;
