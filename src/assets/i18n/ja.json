@@ -4652,7 +4652,11 @@
           "lightMotionOwn": "雰囲気どおり",
           "fog": "戦場の霧をかけた状態にする",
           "traps": "罠",
-          "climb": "地形の上に登れるか"
+          "climb": "地形の上に登れるか",
+          "madeAs": "卓への出し方",
+          "madeSolid": "立体",
+          "madeFlat": "2Dの地図（軽い）",
+          "madeFlatHint": "壁や家具を床の絵に描き込み、地形は置きません。壁は絵なので、コマの移動も視界もさえぎりません。罠と隠し扉は描きません"
         },
         "actions": {
           "generate": "生成する",
@@ -7379,7 +7383,8 @@
         "clearGround": "卓の地面に、この地図にない起伏や塗りが残っています。平らに片づけてから出しますか。出したあとでも元に戻せます。",
         "clearTableAndGround": "卓には、この地図にない地形が{{count}}個と、地面の起伏や塗りがあります。片づけてから出しますか。出したあとでも元に戻せます。",
         "clearTableOk": "片づけて出す",
-        "clearTableKeep": "残して出す"
+        "clearTableKeep": "残して出す",
+        "exportThings": "置いた物も描く"
       },
       "status": {
         "cell": "列{{col}}・行{{row}}"

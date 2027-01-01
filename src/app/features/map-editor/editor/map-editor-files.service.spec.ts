@@ -3,8 +3,9 @@ import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-mod
 import { FunctionalPaintService } from '@axe/application/tabletop/functional-paint.service';
 import { bundledMapModels } from '@axe/core/storage/bundled-models';
 import { ImageFile } from '@axe/core/storage/image-file';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { createScene } from '@axe/domain/map-editor/scene';
-import { blockOfThing } from '@axe/domain/map-editor/scene-things';
+import { blockOfThing, type SceneThing, type ThingLook } from '@axe/domain/map-editor/scene-things';
 import { serializeScene } from '@axe/domain/map-editor/serialize';
 import { TableSnapshot } from '@axe/domain/map-editor/table-import';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
@@ -16,6 +17,7 @@ import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
+import type { exportSceneToBlob } from '@axe/infrastructure/map-editor/export-image';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('MapEditorFilesService', () => {
@@ -105,6 +107,28 @@ describe('MapEditorFilesService', () => {
     await expect(files.putOut(1)).resolves.toBe('done');
     await expect(files.putOut(1)).resolves.toBe('done');
     expect(baked).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws the storey in hand as whoever plays sees it, without what is out of sight and with a hidden door as a wall', async () => {
+    const painted = vi.fn<typeof exportSceneToBlob>().mockResolvedValue(new Blob(['picture'], { type: 'image/webp' }));
+    (files as unknown as { exportScene: typeof exportSceneToBlob }).exportScene = painted;
+    vi.spyOn(TestBed.inject(ImageStorage), 'addAsync').mockResolvedValue(ImageFile.createEmpty('painted'));
+    const made = (id: string, look: Partial<ThingLook> = {}): SceneThing => {
+      const thing = bundledThing(placeableModelOf('plaster_wall')!, id);
+      return { ...thing, id, x: 2, y: 2, look: { ...thing.look, ...look } };
+    };
+    state.addStorey((storey) => {
+      const secret = made('secret', { wallLook: 'secret', doorStyle: 'slide' });
+      storey.things = [made('seen'), made('unseen'), secret];
+    });
+
+    await files.bakeSeen(1, new Set(['unseen']));
+
+    const [scene, , options] = painted.mock.calls[0];
+    expect(options!.asSeen).toBe(true);
+    expect(scene.things!.map(({ id }) => id)).toEqual(['seen', 'secret']);
+    expect(scene.things![1].look).toMatchObject({ wallLook: '', doorStyle: 'none' });
+    expect(state.current.things).toHaveLength(3);
   });
 
   it('says so where there is no table to bring in or lay what was painted on', async () => {

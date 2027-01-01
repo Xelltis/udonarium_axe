@@ -9,6 +9,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { downloadBlob } from '@axe/core/util/download-blob';
+import { asPlayersSee } from '@axe/domain/map-editor/flat-map';
 import { paintedAsThings } from '@axe/domain/map-editor/painted-things';
 import { groundLevelled, sceneSpeaksForRelief } from '@axe/domain/map-editor/relief';
 import type { MapLayer, MapScene } from '@axe/domain/map-editor/scene';
@@ -112,15 +113,23 @@ export class MapEditorFilesService {
     return this.kept(this.state.whole, scale);
   }
 
+  /** Bakes the storey in hand as it looks from straight above, all that stands on it among it but for what is put out of sight. */
+  async bakeSeen(scale: number, hidden: ReadonlySet<string>): Promise<ImageFile> {
+    const scene = this.state.current;
+    const things = (scene.things ?? []).filter(({ id }) => !hidden.has(id));
+    return this.kept({ ...scene, things: asPlayersSee(things) }, scale, true);
+  }
+
   /** Bakes the floor of a storey over the ground, as {@link bake} does that of the ground. */
   private bakeFloor(storey: MapScene, scale: number): Promise<ImageFile> {
     return this.kept({ ...storey, background: SLAB_COLOUR }, scale);
   }
 
-  private async kept(scene: MapScene, scale: number): Promise<ImageFile> {
+  private async kept(scene: MapScene, scale: number, asSeen = false): Promise<ImageFile> {
     const blob = await this.exportScene(scene, STAMPS, {
       scale,
       drawGrid: false,
+      asSeen,
       resolveImageUrl: (id) => this.imageStorage.get(id)?.url ?? null,
     });
     const file = await this.imageStorage.addAsync(blob, { putBack: true });

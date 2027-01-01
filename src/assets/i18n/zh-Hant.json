@@ -4652,7 +4652,11 @@
           "lightMotionOwn": "按照氛圍",
           "fog": "設為籠罩戰爭迷霧的狀態",
           "traps": "陷阱",
-          "climb": "能否登上地形"
+          "climb": "能否登上地形",
+          "madeAs": "放到桌面的方式",
+          "madeSolid": "立體",
+          "madeFlat": "2D地圖（輕量）",
+          "madeFlatHint": "牆和家具畫進地面圖片，不放置地形。牆只是圖畫，不會阻擋移動和視線。不繪製陷阱和暗門"
         },
         "actions": {
           "generate": "生成",
@@ -7379,7 +7383,8 @@
         "clearGround": "桌面的地面上還留有此地圖沒有的起伏或塗繪。要整平後再放上嗎？放上之後也能復原。",
         "clearTableAndGround": "桌面上有{{count}}個此地圖沒有的地形，地面也留有起伏或塗繪。要清理後再放上嗎？放上之後也能復原。",
         "clearTableOk": "清理後放上",
-        "clearTableKeep": "保留並放上"
+        "clearTableKeep": "保留並放上",
+        "exportThings": "同時繪製擺放物"
       },
       "status": {
         "cell": "第{{col}}欄、第{{row}}列"

@@ -191,6 +191,25 @@ describe('MapEditorPanelComponent', () => {
     expect(imageStorage.addAsync).toHaveBeenCalledWith(blob, { putBack: true });
   });
 
+  it('draws what stands on the map into the picture saved of it, until it is told not to', async () => {
+    exportStub.mockResolvedValue(new Blob([new Uint8Array([1])], { type: 'image/webp' }));
+    imageStorage.addAsync.mockResolvedValue({ identifier: 'img-3' });
+    const panel = component as unknown as {
+      saveImage: () => Promise<void>;
+      setAsTable: () => Promise<void>;
+      exportsThings: { set: (draws: boolean) => void };
+    };
+    const drawn = () => exportStub.mock.lastCall![2]!.asSeen;
+
+    await panel.saveImage();
+    expect(drawn()).toBe(true);
+    await panel.setAsTable();
+    expect(drawn()).toBe(false);
+    panel.exportsThings.set(false);
+    await panel.saveImage();
+    expect(drawn()).toBe(false);
+  });
+
   it('starts with the select tool', () => {
     expect(component['state'].tool()).toBe('select');
   });

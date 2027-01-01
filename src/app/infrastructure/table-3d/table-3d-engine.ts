@@ -3,7 +3,7 @@ import type { DiceMaterial } from '@axe/domain/dice/dice-3d/dice-look';
 import { MAX_EFFECT_LIGHTS } from '@axe/domain/effect/effect-light';
 import type { EffectFrame, EffectGround } from '@axe/domain/effect/scene/effect-scene';
 import { cameraDepthOver, squareDepthOver } from '@axe/domain/tabletop/camera/camera-depth';
-import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { GROUND_PAINT_PICTURES, GROUND_PAINT_TILE_CELLS } from '@axe/domain/tabletop/ground/ground-face-pictures';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
@@ -148,12 +148,6 @@ const BOARD_ORDER = -2;
 
 /** What the faces of ground levelled nowhere come to. */
 const NO_FACES: readonly GroundFaceMesh[] = [];
-
-/** The pictures the kinds of ground are painted with, in the order of `GROUND_PAINT_LAYERS`. */
-const GROUND_PAINT_PICTURES = GROUND_PAINT_LAYERS.map((kind) => `assets/images/ground/${kind}.webp`);
-
-/** How many cells across a tile of a painted kind of ground runs, so its pattern is not seen to repeat cell by cell. */
-const GROUND_PAINT_TILE_CELLS = 2;
 
 /**
  * How many samples a picture laid on a face is read with along the way the face runs off from the

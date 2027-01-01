@@ -30,6 +30,43 @@
     </div>
   </div>
 
+  <div>
+    <label class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
+      {{ 'feature.tabletop.dungeonGenerator.props.madeAs' | transloco }}
+    </label>
+    <div class="grid grid-cols-2 gap-1.5" data-own-mobile-layout>
+      @for (flat of [false, true]; track flat) {
+        <button
+          class="rounded-ui-sm inline-flex cursor-pointer items-center justify-center gap-1 border border-solid px-1 py-1.5 text-center text-[0.82rem] transition-[background,color]"
+          type="button"
+          [class]="
+            isFlat() === flat
+              ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+              : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+          "
+          [attr.data-testid]="flat ? 'map-made-flat' : 'map-made-solid'"
+          [attr.aria-pressed]="isFlat() === flat"
+          (click)="isFlat.set(flat)"
+        >
+          @if (isFlat() === flat) {
+            <i class="material-icons text-[15px]! leading-none" aria-hidden="true">check</i>
+          }
+          {{
+            (flat
+              ? 'feature.tabletop.dungeonGenerator.props.madeFlat'
+              : 'feature.tabletop.dungeonGenerator.props.madeSolid'
+            ) | transloco
+          }}
+        </button>
+      }
+    </div>
+    @if (isFlat()) {
+      <p class="text-ui-muted mt-1 text-[0.7rem]/snug">
+        {{ 'feature.tabletop.dungeonGenerator.props.madeFlatHint' | transloco }}
+      </p>
+    }
+  </div>
+
   @if (battlefield()) {
     <battlefield-makeup [(makeup)]="makeup" [(townStyle)]="townStyle" />
   } @else {
@@ -279,35 +316,37 @@
         {{ 'feature.tabletop.dungeonGenerator.battlefield.props.costs' | transloco }}
       </label>
     }
-    <div>
-      <label class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
-        {{ 'feature.tabletop.dungeonGenerator.props.climb' | transloco }}
-      </label>
-      <div class="grid grid-cols-3 gap-1.5" data-own-mobile-layout>
-        @for (choice of climbs; track choice) {
-          <button
-            class="rounded-ui-sm inline-flex cursor-pointer items-center justify-center gap-1 border border-solid px-1 py-1.5 text-center text-[0.82rem] transition-[background,color]"
-            type="button"
-            [class]="
-              climb() === choice
-                ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
-                : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
-            "
-            [attr.data-testid]="'map-climb-' + choice"
-            [attr.aria-pressed]="climb() === choice"
-            (click)="climb.set(choice)"
-          >
-            @if (climb() === choice) {
-              <i class="material-icons text-[15px]! leading-none" aria-hidden="true">check</i>
-            }
-            {{ 'feature.tabletop.dungeonGenerator.climb.' + choice | transloco }}
-          </button>
-        }
+    @if (!isFlat()) {
+      <div>
+        <label class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
+          {{ 'feature.tabletop.dungeonGenerator.props.climb' | transloco }}
+        </label>
+        <div class="grid grid-cols-3 gap-1.5" data-own-mobile-layout>
+          @for (choice of climbs; track choice) {
+            <button
+              class="rounded-ui-sm inline-flex cursor-pointer items-center justify-center gap-1 border border-solid px-1 py-1.5 text-center text-[0.82rem] transition-[background,color]"
+              type="button"
+              [class]="
+                climb() === choice
+                  ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                  : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+              "
+              [attr.data-testid]="'map-climb-' + choice"
+              [attr.aria-pressed]="climb() === choice"
+              (click)="climb.set(choice)"
+            >
+              @if (climb() === choice) {
+                <i class="material-icons text-[15px]! leading-none" aria-hidden="true">check</i>
+              }
+              {{ 'feature.tabletop.dungeonGenerator.climb.' + choice | transloco }}
+            </button>
+          }
+        </div>
+        <p class="text-ui-muted mt-1 text-[0.7rem]/snug">
+          {{ 'feature.tabletop.dungeonGenerator.climbHint.' + climb() | transloco }}
+        </p>
       </div>
-      <p class="text-ui-muted mt-1 text-[0.7rem]/snug">
-        {{ 'feature.tabletop.dungeonGenerator.climbHint.' + climb() | transloco }}
-      </p>
-    </div>
+    }
     @if (turns()) {
       <div>
         <label class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
@@ -686,38 +725,40 @@
       </div>
     </div>
 
-    <div>
-      <label
-        class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase"
-        for="wall-height"
-      >
-        {{ 'feature.tabletop.dungeonGenerator.props.wallHeight' | transloco }}
-      </label>
-      <div class="flex items-center gap-2">
-        <input
-          class="min-w-0 flex-1"
-          id="wall-height"
-          name="wall-height"
-          type="range"
-          [min]="minWallHeight"
-          [max]="maxWallHeight"
-          step="0.5"
-          [ngModel]="wallHeight()"
-          (ngModelChange)="setWallHeight($event)"
-        />
-        <input
-          [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.wallHeight' | transloco"
-          class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
-          name="wall-height-number"
-          type="number"
-          [min]="minWallHeight"
-          [max]="maxWallHeight"
-          step="0.5"
-          [ngModel]="wallHeight()"
-          (ngModelChange)="setWallHeight($event)"
-        />
+    @if (!isFlat()) {
+      <div>
+        <label
+          class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase"
+          for="wall-height"
+        >
+          {{ 'feature.tabletop.dungeonGenerator.props.wallHeight' | transloco }}
+        </label>
+        <div class="flex items-center gap-2">
+          <input
+            class="min-w-0 flex-1"
+            id="wall-height"
+            name="wall-height"
+            type="range"
+            [min]="minWallHeight"
+            [max]="maxWallHeight"
+            step="0.5"
+            [ngModel]="wallHeight()"
+            (ngModelChange)="setWallHeight($event)"
+          />
+          <input
+            [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.wallHeight' | transloco"
+            class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
+            name="wall-height-number"
+            type="number"
+            [min]="minWallHeight"
+            [max]="maxWallHeight"
+            step="0.5"
+            [ngModel]="wallHeight()"
+            (ngModelChange)="setWallHeight($event)"
+          />
+        </div>
       </div>
-    </div>
+    }
   }
 
   <div>
@@ -837,10 +878,12 @@
         />
         {{ 'feature.tabletop.dungeonGenerator.props.placeStairs' | transloco }}
       </label>
-      <label class="flex cursor-pointer items-center gap-2">
-        <input type="checkbox" name="sheer-walls" [ngModel]="sheerWalls()" (ngModelChange)="sheerWalls.set($event)" />
-        {{ 'feature.tabletop.dungeonGenerator.props.sheerWalls' | transloco }}
-      </label>
+      @if (!isFlat()) {
+        <label class="flex cursor-pointer items-center gap-2">
+          <input type="checkbox" name="sheer-walls" [ngModel]="sheerWalls()" (ngModelChange)="sheerWalls.set($event)" />
+          {{ 'feature.tabletop.dungeonGenerator.props.sheerWalls' | transloco }}
+        </label>
+      }
       <label class="flex cursor-pointer items-center gap-2">
         <input
           type="checkbox"

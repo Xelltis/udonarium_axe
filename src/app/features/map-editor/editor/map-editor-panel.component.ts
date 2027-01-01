@@ -690,6 +690,8 @@ export class MapEditorPanelComponent {
   /** What takes the map just put out back off the table, for as long as the notice of it offers to. */
   protected readonly offersTakeBack = transientSignal<(() => void) | null>(null, 8000);
   protected readonly exportScale = signal(1);
+  /** Whether what stands on the map is drawn into the picture saved of it. */
+  protected readonly exportsThings = signal(true);
 
   protected readonly isGameMaster = computed(() => this.rolePermission.isGameMaster());
 
@@ -2087,7 +2089,8 @@ export class MapEditorPanelComponent {
     if (this.busy()) return;
     this.busy.set(true);
     try {
-      await this.files.bake(this.exportScale());
+      if (this.exportsThings()) await this.files.bakeSeen(this.exportScale(), this.things.hidden());
+      else await this.files.bake(this.exportScale());
       this.notice.show(this.t('feature.mapEditor.actions.savedImage'));
     } catch {
       this.errorNotice.show(this.t('feature.mapEditor.actions.exportError'));

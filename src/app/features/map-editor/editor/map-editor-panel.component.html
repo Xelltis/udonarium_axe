@@ -237,6 +237,15 @@
               <option [ngValue]="2">2x</option>
             </select>
           </label>
+          <label class="text-ui-muted flex cursor-pointer items-center justify-between gap-3 px-3 py-1 select-none">
+            {{ 'feature.mapEditor.actions.exportThings' | transloco }}
+            <input
+              type="checkbox"
+              data-testid="map-editor-export-things"
+              [ngModel]="exportsThings()"
+              (ngModelChange)="exportsThings.set($event)"
+            />
+          </label>
           <button role="menuitem" [disabled]="busy()" (click)="saveImage()">
             {{ 'feature.mapEditor.actions.saveImage' | transloco }}
           </button>

@@ -4652,7 +4652,11 @@
           "lightMotionOwn": "As the place has it",
           "fog": "Start with the fog of war drawn",
           "traps": "Traps",
-          "climb": "Climbing onto terrain"
+          "climb": "Climbing onto terrain",
+          "madeAs": "Made as",
+          "madeSolid": "Solid terrain",
+          "madeFlat": "Flat picture (light)",
+          "madeFlatHint": "Walls and furniture are drawn into the floor and no terrain is built. The walls are only a picture, so they stop neither movement nor sight. Traps and hidden doors are not drawn"
         },
         "actions": {
           "generate": "Generate",
@@ -7379,7 +7383,8 @@
         "clearGround": "The ground of the table still has rises or paint this map knows nothing of. Level it as you put the map out? You can still undo it afterwards.",
         "clearTableAndGround": "The table has {{count}} pieces of terrain this map knows nothing of, and its ground has rises or paint left on it. Clear it all away as you put the map out? You can still undo it afterwards.",
         "clearTableOk": "Clear and put out",
-        "clearTableKeep": "Keep and put out"
+        "clearTableKeep": "Keep and put out",
+        "exportThings": "Draw what stands on it"
       },
       "status": {
         "cell": "Col {{col}}, row {{row}}"

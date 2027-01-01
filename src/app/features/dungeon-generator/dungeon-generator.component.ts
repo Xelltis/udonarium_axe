@@ -206,6 +206,8 @@ export class DungeonGeneratorComponent {
   protected readonly sheerWalls = signal(false);
   protected readonly fogEnabled = signal(false);
   protected readonly lightMotions = GENERATED_LIGHT_MOTIONS;
+  /** Whether the map is made as a picture on the floor of a table, rather than built on it. */
+  protected readonly isFlat = signal(false);
   /**
    * How the lights stood on the map move, kept in this browser so that a master who finds the
    * flicker too much has to say so once rather than at every map.
@@ -412,6 +414,7 @@ export class DungeonGeneratorComponent {
     fieldSize: this.fieldSize(),
     fieldDensity: this.fieldDensity(),
     fieldRelief: this.fieldRelief(),
+    isFlat: this.isFlat(),
     fieldSeason: this.fieldSeason(),
     makeup: this.makeup(),
     townStyle: this.townStyle(),
@@ -437,10 +440,12 @@ export class DungeonGeneratorComponent {
   }));
 
   protected readonly blocks = computed(() => this.laidOut().blocks);
-  protected readonly terrainCount = computed(() => this.blocks().blocks.length);
+  /** The blocks that would be built as terrain: none of them where the map is made flat, all of it being drawn. */
+  private readonly standing = computed(() => (this.isFlat() ? [] : this.blocks().blocks));
+  protected readonly terrainCount = computed(() => this.standing().length);
   protected readonly lightCount = computed(() => this.blocks().lights.length);
   protected readonly paintCount = computed(() => this.blocks().paint.length);
-  protected readonly syncCount = computed(() => syncObjectCount(this.blocks().blocks));
+  protected readonly syncCount = computed(() => syncObjectCount(this.standing()));
   protected readonly tooMany = computed(() => this.terrainCount() > MAP_MAX_TERRAINS);
   protected readonly heavy = computed(() => this.terrainCount() > MAP_HEAVY_TERRAINS && !this.tooMany());
 

@@ -433,6 +433,24 @@ describe('DungeonGeneratorComponent', () => {
     expect(component.builtTable()!.imageIdentifier).toBe('');
   });
 
+  it('builds no terrain once it is told to make a flat picture, and counts none', async () => {
+    const exportStub = stubPainting(exportScene);
+    component.roomCount.set(3);
+    fixture.detectChanges();
+    expect(component.terrainCount()).toBeGreaterThan(0);
+
+    fixture.nativeElement.querySelector('[data-testid="map-made-flat"]').click();
+    fixture.detectChanges();
+
+    expect(component.terrainCount()).toBe(0);
+    expect(component.syncCount()).toBe(0);
+    await component.generate();
+
+    expect(component.builtTable()!.terrains).toHaveLength(0);
+    expect(component.builtTable()!.imageIdentifier).toBe(PAINTED);
+    expect(vi.mocked(exportStub).mock.calls[0][0].things!.length).toBeGreaterThan(0);
+  });
+
   it('raises the floor of a sewer it builds and digs its water down into it, and leaves a dry dungeon flat', async () => {
     stubPainting(exportScene);
     component.roomCount.set(3);

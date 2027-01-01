@@ -1,3 +1,4 @@
+import { cellOriginOffset } from '@axe/domain/map-editor/grid-cells';
 import { imageStampIdentifier, isImageStampId } from '@axe/domain/map-editor/image-stamp';
 import {
   ImageItem,
@@ -13,9 +14,12 @@ import { StampDef } from '@axe/domain/map-editor/stamp-types';
 import { imageTextureIdentifier, isImageTextureId, normalizeTextureId } from '@axe/domain/map-editor/textures';
 import { isTextureId, TEXTURE_ASSET_URLS, tileCellsOf } from '@axe/domain/media/texture-catalog';
 import { getRasterImage, warmRasterImages } from '@axe/infrastructure/map-editor/raster-image';
+import { groundSeenUrls, renderGroundSeen } from '@axe/infrastructure/map-editor/render-ground-seen';
 import { RenderHelpers, renderScene } from '@axe/infrastructure/map-editor/render-scene';
+import { renderThings } from '@axe/infrastructure/map-editor/render-things';
 import { getStampImage, warmStampImages } from '@axe/infrastructure/map-editor/stamp-image';
 import { createImageTexturePattern } from '@axe/infrastructure/map-editor/texture-pattern';
+import { readThingPictures, thingPictureUrls } from '@axe/infrastructure/map-editor/thing-pictures';
 
 const MAX_SIDE = 8192;
 
@@ -25,6 +29,8 @@ interface ExportOptions {
   mimeType?: string;
   quality?: number;
   resolveImageUrl?: (id: string) => string | null;
+  /** Whether it is drawn as it is seen from straight above, its ground, its water and all that stands on it over its floor; its floor alone where left out. */
+  asSeen?: boolean;
 }
 
 function collectStampItems(scene: MapScene): StampItem[] {
@@ -112,7 +118,7 @@ function createTarget(width: number, height: number): OffscreenTarget | null {
 /**
  * Draws the whole map into an image file for exporting.
  *
- * Every stamp, picture and texture is loaded first, so nothing is left out of the image. The image
+ * Every stamp, picture and texture, and what the things on it are drawn by where those are drawn as well, is loaded first, so nothing is left out of the image. The image
  * is scaled down where its longest side would pass 8192px. WebP is asked for unless told otherwise,
  * and PNG is made where the browser cannot make the type asked for.
  */
@@ -146,6 +152,9 @@ export async function exportSceneToBlob(scene: MapScene, defs: StampDef[], opts:
   } else if (builtinUrls.length > 0) {
     await warmRasterImages(builtinUrls);
   }
+  const things = opts.asSeen ? (scene.things ?? []) : [];
+  const urlOf = (id: string) => resolveImageUrl?.(id) ?? null;
+  if (opts.asSeen) await warmRasterImages([...groundSeenUrls(scene), ...thingPictureUrls(things, urlOf)]);
 
   const defById = new Map(defs.map((def) => [def.id, def]));
   const helpers: RenderHelpers = {
@@ -184,6 +193,13 @@ export async function exportSceneToBlob(scene: MapScene, defs: StampDef[], opts:
   target.ctx.save();
   target.ctx.scale(scale, scale);
   renderScene(target.ctx, scene, helpers, { drawGrid: opts.drawGrid });
+  if (opts.asSeen) {
+    renderGroundSeen(target.ctx, scene, getRasterImage);
+    // What stands on a map of hexes is told from the corner of the table, which is not that of the picture.
+    const { x, y } = cellOriginOffset(scene.gridType, scene.cellPx);
+    target.ctx.translate(x, y);
+    renderThings(target.ctx, things, scene.cellPx, readThingPictures(urlOf), scene.gridType);
+  }
   target.ctx.restore();
 
   const mimeType = opts.mimeType ?? 'image/webp';
