@@ -1,5 +1,5 @@
 import { colourNode } from '@axe/infrastructure/three-kit/colour-node';
-import { mix, reflectVector, roughness, smoothstep, specularColorBlended, uniform } from 'three/tsl';
+import { mix, reflectVector, renderGroup, roughness, smoothstep, specularColorBlended, uniform } from 'three/tsl';
 import { Vector3 } from 'three/webgpu';
 
 /**
@@ -20,8 +20,8 @@ const ALL_ROUND = 0.8;
  * rougher it is the more of all round alike it shows.
  */
 export class SkyMirror {
-  private readonly sky = uniform(new Vector3());
-  private readonly ground = uniform(new Vector3());
+  private readonly sky = uniform(new Vector3()).setGroup(renderGroup);
+  private readonly ground = uniform(new Vector3()).setGroup(renderGroup);
   /** What a surface gives off for mirroring the sky, to be added to whatever else it gives off. */
   readonly node = this.mirrored();
 

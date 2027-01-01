@@ -23,6 +23,7 @@ import {
   normalWorld,
   output,
   positionWorld,
+  renderGroup,
   smoothstep,
   sRGBTransferEOTF,
   sRGBTransferOETF,
@@ -93,14 +94,17 @@ export type DarknessTaking = 'lit' | 'source' | 'lamps' | 'unlit' | 'undimmed' |
  * over its drawing. The darkness is taken as light, in the light the scene is worked out in: how much
  * a point is lifted out of the dark, read in sRGB as the page draws it, is taken back to that light,
  * so a board lit by it is as dark as the page's, and a lamp the scene lights itself adds to it.
+ *
+ * What it is told is the same for everything drawn in a picture, and is sent to the card with the picture rather than with
+ * each thing drawn, which it otherwise is compared for, and sent, as often as there are things.
  */
 export class SceneVeil {
   private readonly fog = new BoardPicture();
   private readonly light = new BoardPicture();
   private readonly glow = new BoardPicture();
-  private readonly darkness = uniform(0);
+  private readonly darkness = uniform(0).setGroup(renderGroup);
   /** How far what the moon lights is drawn as by moonlight, from 0 by day to 1. */
-  private readonly moonlit = uniform(0);
+  private readonly moonlit = uniform(0).setGroup(renderGroup);
   /** The sky as what keeps its metal and its roughness mirrors it. */
   private readonly mirror = new SkyMirror();
   private readonly lamps: readonly ShadowLamp[];
@@ -380,8 +384,8 @@ class BoardPicture {
   private readonly picture: CanvasTexture = canvasPicture(this.clear);
   private laidCanvas: HTMLCanvasElement | null = null;
   private laidRevision = 0;
-  private readonly box = uniform(new Vector4(0, 0, 1, 1));
-  readonly strength = uniform(0);
+  private readonly box = uniform(new Vector4(0, 0, 1, 1)).setGroup(renderGroup);
+  readonly strength = uniform(0).setGroup(renderGroup);
   readonly sampled = texture(this.picture, this.boardUv());
 
   get revision(): number {
@@ -460,11 +464,11 @@ function fallOf(lamp: ShadowLamp) {
 }
 
 function vectorUniform() {
-  return uniform(new Vector3());
+  return uniform(new Vector3()).setGroup(renderGroup);
 }
 
 function numberUniform() {
-  return uniform(1);
+  return uniform(1).setGroup(renderGroup);
 }
 
 /** The strength of a slot with no lamp in it: no light of any colour. Read, never written to. */
