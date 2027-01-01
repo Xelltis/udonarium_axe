@@ -65,7 +65,7 @@ import { WallSinking } from '@axe/infrastructure/table-3d/wall-sinking';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
 import { HeldModelReader } from '@axe/infrastructure/three-kit/held-model-reader';
 import { cutGeometry, meshesOf, releaseCutShapes } from '@axe/infrastructure/three-kit/model-faces';
-import { releaseReadPictures } from '@axe/infrastructure/three-kit/read-pictures';
+import { bringDownReadPictures, releaseReadPictures } from '@axe/infrastructure/three-kit/read-pictures';
 import type { VrmRig } from '@axe/infrastructure/three-kit/vrm-rig';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
@@ -233,6 +233,7 @@ export class ModelLayer {
   private disposed = false;
   /** How much of what the models' materials were made of is drawn. */
   private detail: ModelDetail = 'full';
+  private picturePx = Infinity;
   /** Which reading of the models this is: one more each time all read are let go of, so one read for an earlier is told. */
   private reading = 0;
   /** How fast the models moved by the effects on their pieces' pictures want drawing: every frame, or now and then. */
@@ -306,13 +307,14 @@ export class ModelLayer {
   }
 
   /**
-   * Sets how much of what the models' materials were made of is drawn. Every model read is let go of
-   * and read afresh where that changes, as the pictures a model is not drawn with are let go of once
-   * it is read.
+   * Sets how much of what the models' materials were made of is drawn, and the longest side their pictures
+   * are drawn at. Every model read is let go of and read afresh where either changes, as the pictures a model
+   * is not drawn with are let go of once it is read, and one sent to the card stays as large as it was sent.
    */
-  setDetail(detail: ModelDetail): void {
-    if (detail === this.detail) return;
+  setDetail(detail: ModelDetail, picturePx = Infinity): void {
+    if (detail === this.detail && picturePx === this.picturePx) return;
     this.detail = detail;
+    this.picturePx = picturePx;
     this.letGoOfAll();
     this.lay();
   }
@@ -1010,7 +1012,7 @@ export class ModelLayer {
     this.loading.add(key);
     const reading = this.reading;
     const stale = () => this.disposed || reading !== this.reading;
-    this.parse(source, ownGlow, moonlit, look, this.detail, shown, putOut).then(
+    this.parse(source, ownGlow, moonlit, look, this.detail, this.picturePx, shown, putOut).then(
       (loaded) => {
         if (stale()) {
           if (loaded) letGoOfWhole(loaded);
@@ -1034,6 +1036,7 @@ export class ModelLayer {
     moonlit: boolean,
     look: ModelLook,
     detail: ModelDetail,
+    picturePx: number,
     shown: ModelShown | null,
     putOut: boolean
   ): Promise<LoadedModel | null> {
@@ -1051,6 +1054,7 @@ export class ModelLayer {
       for (const picture of one.pictures) undrawn.add(picture);
     }
     for (const picture of drawn) undrawn.delete(picture);
+    await bringDownReadPictures(drawn, picturePx);
     releaseReadPictures(drawn, undrawn);
     for (const picture of undrawn) picture.dispose();
     for (const material of worn) material.dispose();

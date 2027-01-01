@@ -30,6 +30,7 @@ import {
   MeshStandardNodeMaterial,
   Skeleton,
   SkinnedMesh,
+  Texture,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
@@ -300,6 +301,47 @@ describe('ModelLayer', () => {
     expect(reads).toHaveBeenCalledTimes(2);
     expect(materialOf()).toBeInstanceOf(MeshLambertNodeMaterial);
     layer.dispose();
+  });
+
+  it('reads a model afresh as its pictures are to be drawn at another size, and hands the card none longer than that', async () => {
+    const layer = new ModelLayer(
+      () => undefined,
+      () => undefined,
+      () => ({}) as WebGPURenderer
+    );
+    const internals = layer as unknown as {
+      reader: { read: (url: string) => Promise<unknown> };
+      loaded: Map<string, { gltf: { scene: Group } } | null>;
+    };
+    class Bitmap {
+      readonly close = vi.fn();
+      constructor(
+        readonly width: number,
+        readonly height = width
+      ) {}
+    }
+    vi.stubGlobal('ImageBitmap', Bitmap);
+    vi.stubGlobal('createImageBitmap', (_read: unknown, to: { resizeWidth: number }) =>
+      Promise.resolve(new Bitmap(to.resizeWidth))
+    );
+    const worn: Texture[] = [];
+    vi.spyOn(internals.reader, 'read').mockImplementation(() => {
+      const scene = new Group();
+      const map = new Texture(new Bitmap(2048) as unknown as HTMLImageElement);
+      worn.push(map);
+      scene.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial({ map })));
+      return Promise.resolve({ scene, animations: [] });
+    });
+    const standing = () => vi.waitFor(() => expect(internals.loaded.get(modelReadKeyOf(knight()))).toBeTruthy());
+
+    layer.set([knight()]);
+    await standing();
+    layer.setDetail('full', 1024);
+    await standing();
+
+    expect(worn.map(({ image }) => (image as { width: number }).width)).toEqual([2048, 1024]);
+    layer.dispose();
+    vi.unstubAllGlobals();
   });
 
   it('lets go of a model that comes after the detail changed, and stands the one read afresh', async () => {

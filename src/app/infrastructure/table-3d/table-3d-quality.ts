@@ -24,6 +24,11 @@ export interface Table3dQualityPlan {
    * bumps, or their colour and picture alone, lit evenly.
    */
   readonly modelDetail: 'full' | 'plain';
+  /**
+   * The longest side a picture a model wears is drawn at, in pixels: one larger is brought down to it as the model is
+   * read, its file left as it is. A figure's alone takes 16 MB of the graphics card at the size they are commonly made.
+   */
+  readonly modelPicturePx: number;
   /** Whether a model plays the motion it stands in, rather than holds its first pose. */
   readonly standingMotion: boolean;
   /**
@@ -51,6 +56,7 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     ambientOcclusion: false,
     bloom: true,
     modelDetail: 'full',
+    modelPicturePx: Infinity,
     standingMotion: true,
     floorPicturePx: 4096,
     pictureEffects: 'full',
@@ -62,6 +68,7 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     ambientOcclusion: false,
     bloom: true,
     modelDetail: 'full',
+    modelPicturePx: Infinity,
     standingMotion: true,
     floorPicturePx: 4096,
     pictureEffects: 'full',
@@ -73,6 +80,7 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     ambientOcclusion: false,
     bloom: false,
     modelDetail: 'plain',
+    modelPicturePx: 1024,
     standingMotion: false,
     floorPicturePx: 2048,
     pictureEffects: 'light',

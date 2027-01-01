@@ -1,4 +1,4 @@
-import { picturesOf, releaseReadPictures } from '@axe/infrastructure/three-kit/read-pictures';
+import { bringDownReadPictures, picturesOf, releaseReadPictures } from '@axe/infrastructure/three-kit/read-pictures';
 import { MeshStandardMaterial, Texture } from 'three';
 
 /** Pixels decoded from a file, as a bitmap is, which can be closed. */
@@ -18,6 +18,64 @@ describe('picturesOf', () => {
     const material = new MeshStandardMaterial({ map: colour, normalMap: bumps, emissiveMap: colour });
 
     expect(picturesOf(material)).toEqual([colour, bumps]);
+  });
+});
+
+describe('bringDownReadPictures', () => {
+  class Bitmap {
+    readonly close = vi.fn();
+    constructor(
+      readonly width: number,
+      readonly height: number
+    ) {}
+  }
+  const made = vi.fn((_from: unknown, to: { resizeWidth: number; resizeHeight: number }) =>
+    Promise.resolve(new Bitmap(to.resizeWidth, to.resizeHeight))
+  );
+  const pictureOf = (pixels: unknown) => new Texture(pixels as HTMLImageElement);
+
+  beforeEach(() => {
+    made.mockClear();
+    vi.stubGlobal('ImageBitmap', Bitmap);
+    vi.stubGlobal('createImageBitmap', made);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('brings a picture too long down keeping its shape, once for all that are drawn from it, and lets go of what was read', async () => {
+    const read = new Bitmap(2048, 1024);
+    const colour = pictureOf(read);
+    const copy = colour.clone();
+
+    await bringDownReadPictures([colour, copy], 1024);
+
+    expect(made).toHaveBeenCalledTimes(1);
+    expect(colour.image).toMatchObject({ width: 1024, height: 512 });
+    expect(copy.image).toBe(colour.image);
+    expect(read.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves one short enough as it is, and one that is no image read whole', async () => {
+    const [small, packed] = [new Bitmap(1024, 1024), { width: 4096, height: 4096 }];
+    const pictures = [pictureOf(small), pictureOf(packed)];
+
+    await bringDownReadPictures(pictures, 1024);
+
+    expect(made).not.toHaveBeenCalled();
+    expect(pictures.map(({ image }) => image)).toEqual([small, packed]);
+    expect(small.close).not.toHaveBeenCalled();
+  });
+
+  it('leaves one the browser cannot bring down, or hands back as large as it was', async () => {
+    const pictures = [new Bitmap(2048, 2048), new Bitmap(2048, 2048)].map(pictureOf);
+    const read = pictures.map(({ image }) => image as unknown as Bitmap);
+    const whole = new Bitmap(2048, 2048);
+    made.mockRejectedValueOnce(new Error('no')).mockResolvedValueOnce(whole);
+
+    await bringDownReadPictures(pictures, 1024);
+
+    expect(pictures.map(({ image }) => image)).toEqual(read);
+    for (const one of read) expect(one.close).not.toHaveBeenCalled();
+    expect(whole.close).toHaveBeenCalledTimes(1);
   });
 });
 

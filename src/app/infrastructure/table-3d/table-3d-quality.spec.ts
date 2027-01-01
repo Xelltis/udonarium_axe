@@ -30,6 +30,12 @@ describe('the qualities the table is drawn at', () => {
     expect(TABLE_3D_QUALITY.light).toMatchObject({ modelDetail: 'plain', standingMotion: false });
   });
 
+  it('draws the pictures of the models as they were made, but brought down for a screen that draws lightly', () => {
+    expect(TABLE_3D_QUALITY.high.modelPicturePx).toBe(Infinity);
+    expect(TABLE_3D_QUALITY.standard.modelPicturePx).toBe(Infinity);
+    expect(TABLE_3D_QUALITY.light.modelPicturePx).toBe(1024);
+  });
+
   it('draws a picture laid on the floor no longer than 4096 pixels a side, and 2048 for a screen that draws lightly, under what the card takes', () => {
     expect(TABLE_3D_QUALITY.high.floorPicturePx).toBe(4096);
     expect(TABLE_3D_QUALITY.standard.floorPicturePx).toBe(4096);

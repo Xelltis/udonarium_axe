@@ -377,7 +377,7 @@ class ThreeTableEngine implements Table3dEngine {
   setQuality(plan: Table3dQualityPlan): void {
     if (plan !== this.plan) this.changed = true;
     this.plan = plan;
-    this.models.setDetail(plan.modelDetail);
+    this.models.setDetail(plan.modelDetail, plan.modelPicturePx);
     this.models.setStanding(plan.standingMotion);
     this.spellWalls.setStanding(plan.standingMotion);
     this.floorPictures.setLongest(plan.floorPicturePx);

@@ -1,3 +1,4 @@
+import { isHtmlTag } from '@axe/core/util/dom-node';
 import type { Material, Texture } from 'three';
 
 /** Every picture a material wears: its colour, and its bumps, shine and glow where it has them. */
@@ -42,6 +43,38 @@ export function releaseReadPictures(drawn: Iterable<Texture>, undrawn: Iterable<
       };
     }
   }
+}
+
+/**
+ * Brings the pictures of a model read from a file down to a longest side where they are longer, before the card is sent
+ * any of them, and lets go of the pixels they were read into. Pictures drawn from the same pixels are brought down
+ * together. One that is no image read whole, as one compressed for the card, is left as it is, and so is one the browser
+ * cannot bring down.
+ */
+export async function bringDownReadPictures(pictures: Iterable<Texture>, longestPx: number): Promise<void> {
+  const sources = new Set([...pictures].map((picture) => picture.source));
+  await Promise.all(
+    [...sources].map(async (source) => {
+      const read: unknown = source.data;
+      if (!isImage(read) || Math.max(read.width, read.height) <= longestPx) return;
+      const scale = longestPx / Math.max(read.width, read.height);
+      const [width, height] = [read.width, read.height].map((side) => Math.max(1, Math.round(side * scale)));
+      const smaller = await createImageBitmap(read, {
+        resizeWidth: width,
+        resizeHeight: height,
+        resizeQuality: 'high',
+        premultiplyAlpha: 'none',
+        colorSpaceConversion: 'none',
+      }).catch(() => null);
+      if (smaller?.width !== width || smaller.height !== height) return smaller?.close();
+      source.data = smaller;
+      closeReadPixels(read);
+    })
+  );
+}
+
+function isImage(pixels: unknown): pixels is ImageBitmap | HTMLImageElement {
+  return (typeof ImageBitmap !== 'undefined' && pixels instanceof ImageBitmap) || isHtmlTag(pixels, 'img');
 }
 
 /** Closes pixels that can be closed, as a decoded bitmap's; a canvas or an image element is left as it is. */
