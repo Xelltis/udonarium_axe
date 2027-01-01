@@ -293,7 +293,9 @@
       "white_shopfloor": "편의점 흰 바닥",
       "door_auto": "유리 자동문",
       "star_mosaic": "별자리 모자이크",
-      "door_tower": "징 박힌 탑 문"
+      "door_tower": "징 박힌 탑 문",
+      "door_arcade": "나무틀 유리 미닫이문",
+      "door_cafe": "색유리 다방 문"
     },
     "reorder": {
       "toTop": "맨 위로",
@@ -4549,7 +4551,23 @@
           "ladderShelf": "사다리 딸린 높은 책장",
           "scrollRack": "두루마리 선반",
           "floatingCrystal": "떠 있는 수정",
-          "greatTelescope": "천문대 대망원경"
+          "greatTelescope": "천문대 대망원경",
+          "tatamiCounter": "다다미 계산대",
+          "awningGreen": "초록 차양",
+          "awningStripe": "줄무늬 차양",
+          "awningNavy": "남색 차양",
+          "vegetableCrates": "채소 나무상자 단",
+          "hangingBaskets": "매단 소쿠리와 저울",
+          "paperbackShelf": "문고본이 꽉 찬 책장",
+          "bookIsland": "책이 쌓인 평대",
+          "bookWagon": "헌책 수레",
+          "candyCases": "유리 뚜껑 과자 상자",
+          "hangingSweets": "매단 봉지 과자와 뽑기",
+          "bottleCooler": "병 음료 냉장통",
+          "sampleCase": "음식 모형 진열장",
+          "coffeeBooth": "다방 칸막이석",
+          "coffeeCounter": "다방 카운터와 둥근 의자",
+          "cupShelf": "찻잔과 사이폰 선반"
         },
         "summary": {
           "title": "던전 개요",
@@ -4662,7 +4680,9 @@
           "door_bamboo": "대나무 미닫이문",
           "door_shop": "위아래로 나뉜 가게 문",
           "door_auto": "유리 자동문",
-          "door_tower": "징 박힌 탑 문"
+          "door_tower": "징 박힌 탑 문",
+          "door_arcade": "나무틀 유리 미닫이문",
+          "door_cafe": "색유리 다방 문"
         },
         "kind": {
           "battlefield": "전장",
@@ -7824,7 +7844,25 @@
         "model_prop_ladderShelf": "사다리 딸린 높은 책장",
         "model_prop_scrollRack": "두루마리 선반",
         "model_prop_floatingCrystal": "떠 있는 수정",
-        "model_prop_greatTelescope": "천문대 대망원경"
+        "model_prop_greatTelescope": "천문대 대망원경",
+        "model_arcade_wall": "상점가 가게 벽",
+        "model_cafe_wall": "다방 벽",
+        "model_prop_tatamiCounter": "다다미 계산대",
+        "model_prop_awningGreen": "초록 차양",
+        "model_prop_awningStripe": "줄무늬 차양",
+        "model_prop_awningNavy": "남색 차양",
+        "model_prop_vegetableCrates": "채소 나무상자 단",
+        "model_prop_hangingBaskets": "매단 소쿠리와 저울",
+        "model_prop_paperbackShelf": "문고본이 꽉 찬 책장",
+        "model_prop_bookIsland": "책이 쌓인 평대",
+        "model_prop_bookWagon": "헌책 수레",
+        "model_prop_candyCases": "유리 뚜껑 과자 상자",
+        "model_prop_hangingSweets": "매단 봉지 과자와 뽑기",
+        "model_prop_bottleCooler": "병 음료 냉장통",
+        "model_prop_sampleCase": "음식 모형 진열장",
+        "model_prop_coffeeBooth": "다방 칸막이석",
+        "model_prop_coffeeCounter": "다방 카운터와 둥근 의자",
+        "model_prop_cupShelf": "찻잔과 사이폰 선반"
       },
       "shelf": {
         "search": "소재 찾기",
@@ -7891,7 +7929,9 @@
         "of_sea": "배와 바다",
         "of_desert": "사막",
         "of_snow": "눈 나라",
-        "of_south": "남국"
+        "of_south": "남국",
+        "of_houseWall": "집의 벽",
+        "of_shopping": "상점가·편의점"
       },
       "floors": {
         "of_all": "전체",
@@ -7916,7 +7956,8 @@
         "turnLeft": "왼쪽으로 돌리기",
         "turnRight": "오른쪽으로 돌리기",
         "pin": "움직이지 않게 고정",
-        "unpin": "고정 풀기"
+        "unpin": "고정 풀기",
+        "variants": "색과 모습"
       },
       "view": {
         "title": "보기",
@@ -8173,7 +8214,14 @@
         "kind_library": "서고",
         "kind_laboratory": "연금술 공방",
         "kind_observatory": "천문대",
-        "kind_guardroom": "위병소"
+        "kind_guardroom": "위병소",
+        "style_shoppingStreet": "상점가의 가게",
+        "style_coffeeHouse": "다방",
+        "kind_greengrocer": "채소 가게",
+        "kind_bookshop": "헌책방",
+        "kind_candyShop": "구멍가게",
+        "kind_coffeeRoom": "객석",
+        "kind_upstairs": "살림방"
       },
       "soft": {
         "title": "칠하는 방법",

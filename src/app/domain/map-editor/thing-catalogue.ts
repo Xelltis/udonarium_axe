@@ -4,6 +4,7 @@ import { lightOfPreset } from '@axe/domain/map-editor/thing-light';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { openingStyleOf } from '@axe/domain/tabletop/opening-models';
 import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
+import { floorShareOf } from '@axe/domain/tabletop/stood-within';
 import { DoorStyle, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { LightPreset } from '@axe/domain/tabletop/vision-types';
 import { hangsInWall } from '@axe/domain/tabletop/wall-look';
@@ -26,6 +27,8 @@ prop_shoeLockers prop_handWash prop_divan prop_clayOven prop_waterJars prop_whit
 prop_wallBench prop_woodRack prop_porchSteps prop_bambooBed prop_clayStove prop_bambooLadder prop_drawerWall
 prop_openTubs prop_clothShelf prop_plateDresser prop_bellowsForge prop_potteryShelf prop_typeCase prop_hangingMeat
 prop_drinkCooler prop_chilledCase prop_checkoutBack prop_magazineRack prop_cashMachine prop_ladderShelf prop_scrollRack
+prop_tatamiCounter prop_hangingBaskets prop_paperbackShelf prop_hangingSweets prop_sampleCase prop_coffeeBooth prop_cupShelf
+prop_vegetableCrates prop_candyCases prop_awningGreen prop_awningStripe prop_awningNavy
 light_sconce`.split(/\s+/)
 );
 
@@ -116,8 +119,21 @@ const WALKED_INTO: ReadonlySet<string> = new Set([
     'prop_flagPlain',
     'prop_blackTent',
     'prop_shadeCloth',
+    'prop_awningGreen',
+    'prop_awningStripe',
+    'prop_awningNavy',
   ],
 ]);
+
+/** Whether a thing may lie right before a door, for whoever comes through it to step onto: one that is a floor of its own. */
+export function isSteppedOnto({ look }: Pick<SceneThing, 'look'>): boolean {
+  return floorShareOf({ modelIdentifier: bundledNameOf(look.model) }) !== null;
+}
+
+/** The models that hang on a wall rather than stand on the floor, and how high over it, in cells, on a wall two cells tall. */
+const HANGS_AT: ReadonlyMap<string, number> = new Map(
+  (['prop_awningGreen', 'prop_awningStripe', 'prop_awningNavy'] as const).map((id) => [id, 1.28] as const)
+);
 
 /** The models that give light where they stand, and the kind of lamp each is lit as; the lamp is put out or changed as any other is. */
 const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
@@ -162,7 +178,7 @@ export function bundledThing(model: PlaceableModel, name: string): ThingInHand {
     width: model.made.wide * scale,
     depth: model.made.deep * scale,
     turn: 0,
-    lift: 0,
+    lift: HANGS_AT.get(model.id) ?? 0,
     look: {
       ...look,
       doorStyle: openingStyleOf(model.id),

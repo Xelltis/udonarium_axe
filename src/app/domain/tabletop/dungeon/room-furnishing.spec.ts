@@ -1060,6 +1060,20 @@ describe('a piece that stands before another', () => {
       const aside = Math.max(anvil.x - (forge.x + forge.w), forge.x - (anvil.x + 1));
       const along = Math.max(anvil.y - (forge.y + forge.h), forge.y - (anvil.y + 1));
       expect(Math.max(aside, along)).toBe(1);
+
+      const [shelf, counter] = furnishRooms(
+        layout as unknown as DungeonLayout,
+        [
+          { ...plans[0], piece: 'cupShelf' },
+          { ...plans[1], piece: 'coffeeCounter', of: 'cupShelf', out: 1 },
+        ],
+        seededRandom(seed)
+      );
+      expect([counter.piece, counter.facing, counter.w, counter.h]).toEqual([
+        ...['coffeeCounter', shelf.facing],
+        ...[shelf.w, shelf.h],
+      ]);
+      expect(Math.abs(counter.x - shelf.x) + Math.abs(counter.y - shelf.y)).toBe(1);
     }
   });
 

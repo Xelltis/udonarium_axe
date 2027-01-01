@@ -4,7 +4,7 @@ import { layRoomFloor } from '@axe/domain/map-editor/room-floor';
 import { openedAt, roomBuilt, roomMoved } from '@axe/domain/map-editor/room-making';
 import { stoodOnFeet, wallsStanding } from '@axe/domain/map-editor/room-rise';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { builtOn, cellsOfBox, roomAt } from '@axe/domain/map-editor/rooms';
+import { builtOn, cellsOfBox, roomAt, wallLinesIn } from '@axe/domain/map-editor/rooms';
 import { createScene, type MapScene } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf, bundledThing } from '@axe/domain/map-editor/thing-catalogue';
@@ -110,6 +110,26 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])(
       expect(Math.abs(now.x - door.x)).toBeLessThan(3);
       expect([now.y, now.turn]).toEqual([shelf.y, shelf.turn]);
       expect(shelfIn(own)).toMatchObject({ x: own.x, y: own.y });
+    });
+
+    it('have what stands right against the wall moved from before a door as well, in a room and out of doors', () => {
+      const scene = houseOf();
+      const made = bundledThing(placeableModelOf('prop_paperbackShelf')!, 'shelf');
+      const near = 0.15 + made.depth / 2;
+      expect(near).toBeLessThan(0.5);
+      const moved = [
+        { cell: at(7, 7), side: 1, turn: 0 },
+        { cell: at(7, 7), side: -1, turn: 180 },
+        { cell: at(7, 12), side: 1, turn: 0 },
+      ].map(({ cell, side, turn }) => {
+        const door = wallLinesIn(builtOn(scene.things!, grid), grid).middleOf(cell);
+        const [x, y] = [door.x / grid.sizePx, door.y / grid.sizePx + side * near];
+        const shelf: SceneThing = { ...made, id: 'shelf', x, y, turn, fitting: true };
+        const { things = [] } = opened({ ...scene, things: [...scene.things!, shelf] }, cell, 'door');
+        const now = things.find(({ id }) => id === 'shelf')!;
+        return [Math.abs(now.x - x) > 0.45 + made.width / 2 - 0.01, Math.abs(now.x - x) < 3, now.y === y];
+      });
+      expect(moved).toEqual(moved.map(() => [true, true, true]));
     });
   }
 );

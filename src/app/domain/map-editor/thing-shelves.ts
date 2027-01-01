@@ -21,6 +21,7 @@ import { LightPreset } from '@axe/domain/tabletop/vision-types';
 /** The shelves what a map is set out with is kept on, in the order they are offered. */
 export const THING_SHELVES = [
   'wall',
+  'houseWall',
   'door',
   'block',
   'light',
@@ -38,6 +39,7 @@ export const THING_SHELVES = [
   'camp',
   'village',
   'trade',
+  'shopping',
   'war',
   'ruin',
   'bridge',
@@ -62,7 +64,8 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ['bridge', /^(span|bridge|pier)_/],
   ['door', /^prop_floorHatch$/],
   ['light', /^prop_(andon|stoneLantern|sternLantern)$/],
-  ['wall', /_wall(_|$)|_fence$|_parapet$|^palisade_spikes$/],
+  ['houseWall', /_(wall|parapet)$/],
+  ['wall', /_wall(_|$)|_fence$|^palisade_spikes$/],
   [
     'laid',
     /^prop_(rugMedallion|modernRug|redCarpet|blueCarpet|furPelt|fallenLeaves|petals|strawLitter|mossPatch|cobweb|floorCracks|scorchMark|bloodSplatter|footprints|cartRuts|puddle|hazardStripes|landingPad|guideLights|floorVent|cableRun|coolantSpill|scatteredPapers|crosswalk|roadArrow|parkingBay|manhole|oilStain|tyreMarks|steppingStones|talismans|courtLines|hopscotch)$/,
@@ -93,7 +96,11 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ['desert', /^prop_(divan|brassTray|rugStack|waterJars|clayOven|ropeWell|blackTent|shadeCloth|buriedColumns)$/],
   [
     'trade',
-    /^prop_(drawerWall|scaleCounter|paperCounter|openTubs|clothShelf|hangingMeat|plateDresser|bellowsForge|slackTub|joinersBench|pottersWheel|potteryKiln|potteryShelf|printingPress|typeCase|dryingSheets|glassFurnace|tailorsTable|goodsGondola|drinkCooler|chilledCase|checkout|checkoutBack|magazineRack|cashMachine)$/,
+    /^prop_(drawerWall|scaleCounter|paperCounter|openTubs|clothShelf|hangingMeat|plateDresser|bellowsForge|slackTub|joinersBench|pottersWheel|potteryKiln|potteryShelf|printingPress|typeCase|dryingSheets|glassFurnace|tailorsTable)$/,
+  ],
+  [
+    'shopping',
+    /^prop_(goodsGondola|drinkCooler|chilledCase|checkout|checkoutBack|magazineRack|cashMachine|tatamiCounter|vegetableCrates|hangingBaskets|paperbackShelf|bookIsland|bookWagon|candyCases|hangingSweets|bottleCooler|sampleCase|coffeeBooth|coffeeCounter|cupShelf|awning(Green|Stripe|Navy))$/,
   ],
   ['magic', /^prop_(ladderShelf|scrollRack|floatingCrystal|greatTelescope)$/],
   ['cellar', /^prop_spiralStair$/],

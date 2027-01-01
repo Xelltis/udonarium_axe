@@ -14,15 +14,19 @@ import {
 import { isStepsTo } from '@axe/domain/map-editor/doorsteps';
 import { type RoomStyle, styleOfWall } from '@axe/domain/map-editor/room-styles';
 import {
+  aroundCell,
   type BuiltCells,
   builtKindOf,
   builtOn,
   type CellBox,
   cellsOfBox,
   cellsUnderThing,
+  groundUnder,
   type MapRoom,
+  nearestCell,
   roomAt,
   sharedBorder,
+  wallLinesIn,
   wayThrough,
 } from '@axe/domain/map-editor/rooms';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
@@ -465,12 +469,32 @@ export function roomRestyled(
   return [...withoutBuilt(things, new Set(cells), builder), ...walls, ...hung];
 }
 
-/** The things standing on the floor of a room, what it is built of aside. */
+/**
+ * The things standing on the floor of a room, what it is built of aside: those right against a wall it shares with another
+ * room as it lies on this side of it or on that, and what it was fitted out with to have on the street before its walls.
+ */
 export function thingsInRoom(things: readonly SceneThing[], room: MapRoom, grid: CellGrid): SceneThing[] {
+  let built: BuiltCells | null = null;
+  const wallsOf = () => (built ??= builtOn(things, grid));
+  /** Whether what stands out of doors on a cell or right beside it stands before the walls of the room, rather than before those of the one beside it. */
+  const isBefore = (thing: SceneThing, cell: number) => {
+    const walls = [cell, ...aroundCell(grid, cell)].filter((one) => wallsOf().has(one));
+    return room.border.has(nearestCell(thing, walls, grid, wallLinesIn(wallsOf(), grid).middleOf));
+  };
+  /** Whether what stands on a cell of the walls of the room stands in it, or out of doors before them, and not in the room past them. */
+  const isOnItsSide = (thing: SceneThing, cell: number) => {
+    const ground = groundUnder(thing, wallsOf(), grid);
+    if (ground < 0 || room.cells.has(ground)) return true;
+    return !roomAt(wallsOf(), grid, ground) && isBefore(thing, cell);
+  };
   return things.filter((thing) => {
     if (builtKindOf(thing)) return false;
     const [cell] = cellsUnderThing({ ...thing, width: 1, depth: 1, x: thing.x, y: thing.y, turn: 0 }, grid);
-    return cell !== undefined && (room.cells.has(cell) || room.border.has(cell));
+    if (cell === undefined) return false;
+    if (room.cells.has(cell)) return true;
+    if (room.border.has(cell)) return isOnItsSide(thing, cell);
+    const isNear = thing.fitting === true && aroundCell(grid, cell).some((near) => room.border.has(near));
+    return isNear && !roomAt(wallsOf(), grid, cell) && isBefore(thing, cell);
   });
 }
 

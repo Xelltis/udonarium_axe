@@ -40,6 +40,8 @@ export const SIDED_WALLS: ReadonlySet<string> = new Set([
   'conv_wall',
   'tower_wall',
   'tower_parapet',
+  'arcade_wall',
+  'cafe_wall',
 ]);
 
 /** What the front of a shop under an arch wears from cell to cell, all of it under the one: open over its counter, or its shutters up. */
@@ -59,6 +61,7 @@ const FRONT_DOORS: Readonly<
 > = {
   door_shop: { looks: FRONT_LOOKS, isPiered: true },
   door_auto: { looks: ['window'], isPiered: false },
+  door_arcade: { looks: FRONT_LOOKS, isPiered: false },
 };
 
 /** Whether a door of a model is made for the front of a shop that wears a look beside it. */
@@ -69,6 +72,14 @@ export function isFrontDoorOf(model: string, look: WallLook | '' | null | undefi
 /** Whether a door of a model stands under the end of an arch, and is hung for the pier of that to be away from the rest of the front. */
 export function isPieredDoor(model: string): boolean {
   return FRONT_DOORS[model]?.isPiered === true;
+}
+
+/** The doors drawn otherwise on the side that looks out of doors than on the one that looks into a room, by the names of their models. */
+const FACED_DOORS: ReadonlySet<string> = new Set(['door_arcade', 'door_cafe']);
+
+/** Whether a door of a model has an outer side, to be hung with that out of doors. */
+export function isFacedDoor(model: string): boolean {
+  return FACED_DOORS.has(model);
 }
 
 /** Whether what one cell of a wall wears goes on over the next, that wearing the same, or both of them being of the front of one shop. */

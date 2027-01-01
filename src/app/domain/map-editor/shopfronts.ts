@@ -84,13 +84,18 @@ function frontAlong(run: readonly number[], hasWay: boolean, { isPlain, isWay, i
 /** How far along a front of glass its door is hung, as a share of it: nearer to one end, for whoever takes the money to stand between the two. */
 const GLASS_DOOR_AT = 0.68;
 
-/** The front of a shop along a side of a room that is of glass all along, with a door in it unless the room is come into from the street already. */
-function glassAlong(run: readonly number[], hasWay: boolean, { isPlain }: SideRead): Front {
+/**
+ * The front of a shop along a side of a room that is of glass all along, or in every other cell from the door on, with a
+ * door in it unless the room is come into from the street already.
+ */
+function glassAlong(run: readonly number[], hasWay: boolean, isApart: boolean, { isPlain, isWay }: SideRead): Front {
   const plain = run.filter(isPlain);
   const to = (run.length - 1) * GLASS_DOOR_AT;
   const off = (cell: number) => Math.abs(run.indexOf(cell) - to);
   const door = hasWay || plain.length < 2 ? null : plain.reduce((best, cell) => (off(cell) < off(best) ? cell : best));
-  return { stalls: plain.filter((cell) => cell !== door), door };
+  const from = run.indexOf(door ?? run.find(isWay) ?? plain[0]);
+  const isGlass = (cell: number) => !isApart || (run.indexOf(cell) - from) % 2 === 0;
+  return { stalls: plain.filter((cell) => cell !== door && isGlass(cell)), door };
 }
 
 /** The cells of a side of a room in their order along it. */
@@ -107,7 +112,7 @@ function inOrder(cells: readonly number[], side: Side, grid: CellGrid): number[]
 export function frontLetIn(
   things: readonly SceneThing[],
   room: MapRoom,
-  { look, front = 'arched' }: Openings,
+  { look, front = 'arched', isApart = false }: Openings,
   builder: Builder
 ): readonly SceneThing[] {
   const { grid } = builder;
@@ -131,7 +136,8 @@ export function frontLetIn(
     .filter((run) => run.length >= LEAST_SIDE && !run.some((cell) => shared.has(cell)))
     .sort((a, b) => b.filter(read.isWay).length - a.filter(read.isWay).length);
   for (const run of sides) {
-    const { stalls, door } = front === 'glazed' ? glassAlong(run, hasWay, read) : frontAlong(run, hasWay, read);
+    const { stalls, door } =
+      front === 'glazed' ? glassAlong(run, hasWay, isApart, read) : frontAlong(run, hasWay, read);
     if (stalls.length < 1) continue;
     const opened = dressedAs(things, stalls, look, builder);
     return door === null

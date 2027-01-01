@@ -293,7 +293,9 @@
       "white_shopfloor": "White shop floor",
       "door_auto": "Automatic glass door",
       "star_mosaic": "Star chart mosaic",
-      "door_tower": "Studded tower door"
+      "door_tower": "Studded tower door",
+      "door_arcade": "Glazed shop doors",
+      "door_cafe": "Stained glass café door"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -4549,7 +4551,23 @@
           "ladderShelf": "Tall bookshelves with a ladder",
           "scrollRack": "Scroll rack",
           "floatingCrystal": "Floating crystal",
-          "greatTelescope": "Great telescope"
+          "greatTelescope": "Great telescope",
+          "tatamiCounter": "Shopkeeper's tatami step",
+          "awningGreen": "Green awning",
+          "awningStripe": "Striped awning",
+          "awningNavy": "Navy awning",
+          "vegetableCrates": "Tiers of vegetable crates",
+          "hangingBaskets": "Hanging baskets and scale",
+          "paperbackShelf": "Shelves crammed with paperbacks",
+          "bookIsland": "Table of piled books",
+          "bookWagon": "Bargain book wagon",
+          "candyCases": "Glass-lidded candy boxes",
+          "hangingSweets": "Hanging sweets and lucky draws",
+          "bottleCooler": "Bottle cooler",
+          "sampleCase": "Case of wax food",
+          "coffeeBooth": "Coffee house booth",
+          "coffeeCounter": "Coffee counter and stools",
+          "cupShelf": "Shelves of cups and siphons"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -4662,7 +4680,9 @@
           "door_bamboo": "Bamboo sliding door",
           "door_shop": "Split shop door",
           "door_auto": "Automatic glass door",
-          "door_tower": "Studded tower door"
+          "door_tower": "Studded tower door",
+          "door_arcade": "Glazed shop doors",
+          "door_cafe": "Stained glass café door"
         },
         "kind": {
           "battlefield": "Battlefield",
@@ -7824,7 +7844,25 @@
         "model_prop_ladderShelf": "Tall bookshelves with a ladder",
         "model_prop_scrollRack": "Scroll rack",
         "model_prop_floatingCrystal": "Floating crystal",
-        "model_prop_greatTelescope": "Great telescope"
+        "model_prop_greatTelescope": "Great telescope",
+        "model_arcade_wall": "Shopping street wall",
+        "model_cafe_wall": "Coffee house wall",
+        "model_prop_tatamiCounter": "Shopkeeper's tatami step",
+        "model_prop_awningGreen": "Green awning",
+        "model_prop_awningStripe": "Striped awning",
+        "model_prop_awningNavy": "Navy awning",
+        "model_prop_vegetableCrates": "Tiers of vegetable crates",
+        "model_prop_hangingBaskets": "Hanging baskets and scale",
+        "model_prop_paperbackShelf": "Shelves crammed with paperbacks",
+        "model_prop_bookIsland": "Table of piled books",
+        "model_prop_bookWagon": "Bargain book wagon",
+        "model_prop_candyCases": "Glass-lidded candy boxes",
+        "model_prop_hangingSweets": "Hanging sweets and lucky draws",
+        "model_prop_bottleCooler": "Bottle cooler",
+        "model_prop_sampleCase": "Case of wax food",
+        "model_prop_coffeeBooth": "Coffee house booth",
+        "model_prop_coffeeCounter": "Coffee counter and stools",
+        "model_prop_cupShelf": "Shelves of cups and siphons"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -7891,7 +7929,9 @@
         "of_sea": "Ships and sea",
         "of_desert": "Desert",
         "of_snow": "Snow country",
-        "of_south": "The south"
+        "of_south": "The south",
+        "of_houseWall": "House walls",
+        "of_shopping": "Shops of today"
       },
       "floors": {
         "of_all": "All",
@@ -7916,7 +7956,8 @@
         "turnLeft": "Turn left",
         "turnRight": "Turn right",
         "pin": "Hold in place",
-        "unpin": "Let it move"
+        "unpin": "Let it move",
+        "variants": "Colours and states"
       },
       "view": {
         "title": "View",
@@ -8173,7 +8214,14 @@
         "kind_library": "Library",
         "kind_laboratory": "Laboratory",
         "kind_observatory": "Observatory",
-        "kind_guardroom": "Guardroom"
+        "kind_guardroom": "Guardroom",
+        "style_shoppingStreet": "Shopping street",
+        "style_coffeeHouse": "Coffee house",
+        "kind_greengrocer": "Greengrocer",
+        "kind_bookshop": "Second-hand bookshop",
+        "kind_candyShop": "Penny candy shop",
+        "kind_coffeeRoom": "Coffee room",
+        "kind_upstairs": "Living room"
       },
       "soft": {
         "title": "How to paint",

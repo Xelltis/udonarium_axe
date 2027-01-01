@@ -275,6 +275,22 @@ export const FURNISHING_IDS = [
   'scrollRack',
   'floatingCrystal',
   'greatTelescope',
+  'tatamiCounter',
+  'awningGreen',
+  'awningStripe',
+  'awningNavy',
+  'vegetableCrates',
+  'hangingBaskets',
+  'paperbackShelf',
+  'bookIsland',
+  'bookWagon',
+  'candyCases',
+  'hangingSweets',
+  'bottleCooler',
+  'sampleCase',
+  'coffeeBooth',
+  'coffeeCounter',
+  'cupShelf',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

@@ -6,6 +6,9 @@
       [over]="place"
       [name]="single()?.look?.name || ('feature.mapEditor.things.count' | transloco: { count: things.picked().length })"
       [deeds]="deeds()"
+      [choices]="variants()"
+      choicesLabelKey="feature.mapEditor.things.variants"
+      [isUnder]="place.isUnder"
       [room]="room()"
     />
   }

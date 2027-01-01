@@ -1,7 +1,8 @@
 import { roomBared, roomFitted } from '@axe/domain/map-editor/room-fitting';
 import { openedAt, roomBuilt } from '@axe/domain/map-editor/room-making';
 import { ROOM_STYLES, roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { builtKindOf, builtOn, cellsUnderThing, roomAt } from '@axe/domain/map-editor/rooms';
+import { isApart, standOf } from '@axe/domain/map-editor/room-windows';
+import { builtKindOf, builtOn, cellsUnderThing, roomAt, wallLinesIn } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -11,7 +12,7 @@ import { roomBuilder } from '@axe/testing/room-builder';
 
 describe('the styles rooms are built in', () => {
   it('has every place built of a kit, seven houses, a school, a ship, two kinds of shop and a tower, each with rooms of several kinds, named each once', () => {
-    expect(ROOM_STYLES).toHaveLength(30);
+    expect(ROOM_STYLES).toHaveLength(32);
     expect(new Set(ROOM_STYLES.map(({ id }) => id)).size).toBe(ROOM_STYLES.length);
     for (const { id, kinds } of ROOM_STYLES) {
       expect([id, kinds.length >= 3]).toEqual([id, true]);
@@ -45,7 +46,9 @@ describe.each(CASES)('fitting out a room of $id on a grid of kind $gridType', ({
       expect(added.some(({ look }) => look.light.enabled)).toBe(true);
       const ids = new Set(added.map(({ id }) => id));
       expect(ids.size).toBe(added.length);
-      for (const thing of added.filter(({ lift }) => lift === 0)) {
+      const onStreet = (style.onStreet?.[kind.id]?.stands ?? []).map(({ piece }) => `prop_${piece}`);
+      const isOut = ({ look }: SceneThing) => onStreet.includes(look.model);
+      for (const thing of added.filter((one) => one.lift === 0 && !isOut(one))) {
         const under = cellsUnderThing({ ...thing, turn: 0 }, grid);
         // What is built in under a window stands within the cells of the wall, which is thinner than they are.
         expect(under.some((cell) => room.cells.has(cell) || room.border.has(cell))).toBe(true);
@@ -148,3 +151,42 @@ describe('fitting out a room', () => {
     expect(roomFitted(closet, small, style, hall, 2, 1, builder)).toBeNull();
   });
 });
+
+describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
+  'the lamps hung in a room, on a grid of kind %s',
+  (type) => {
+    it('hang on the face of its walls wherever those run, and not on what stands tall before them', () => {
+      const builder = roomBuilder(type, 30, 20);
+      const { grid } = builder;
+      const box = { col: 4, row: 3, width: 7, height: 10 };
+      for (const [styleId, kindId] of [
+        ['shoppingStreet', 'bookshop'],
+        ['shoppingStreet', 'greengrocer'],
+        ['coffeeHouse', 'coffeeRoom'],
+        ['snowHouse', 'living'],
+      ]) {
+        const style = roomStyleOf(styleId);
+        const built = roomBuilt([], box, style, 2, builder);
+        const room = roomAt(builtOn(built, grid), grid, cellIndexOf(grid, 6, 6))!;
+        const kind = style.kinds.find(({ id }) => id === kindId)!;
+        for (let seed = 1; seed <= 4; seed++) {
+          const things = roomFitted(built, room, style, kind, 2, seed, builder)!;
+          const lines = wallLinesIn(builtOn(things, grid), grid);
+          const walls = [...room.border].map((cell) => lines.middleOf(cell));
+          const [xs, ys] = [walls.map(({ x }) => x / grid.sizePx), walls.map(({ y }) => y / grid.sizePx)];
+          const sides = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+          const lamps = things.filter(
+            (thing) => thing.look.light.enabled && thing.lift >= 0.9 && thing.look.height < 0.6
+          );
+          expect(lamps.length).toBeGreaterThan(0);
+          for (const lamp of lamps) {
+            const off = [lamp.x, lamp.x, lamp.y, lamp.y].map((at, side) => Math.abs(at - sides[side]));
+            expect(Math.min(...off)).toBeCloseTo(0.32, 1);
+            const tall = things.filter((thing) => thing !== lamp && !builtKindOf(thing) && thing.look.height > 1.1);
+            expect(tall.every((thing) => isApart(standOf(thing), standOf(lamp)))).toBe(true);
+          }
+        }
+      }
+    });
+  }
+);

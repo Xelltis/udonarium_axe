@@ -269,6 +269,22 @@ const FURNISHING: readonly Row[] = [
   ['prop_scrollRack', 1.36, 0.425, 1.38, 1.36, true, false],
   ['prop_floatingCrystal', 0.86, 0.86, 1.6, 0.86, true, false],
   ['prop_greatTelescope', 1.6, 2.155, 2.524, 1.98, true, true],
+  ['prop_tatamiCounter', 1.92, 1.12, 0.86, 1.92, true, false],
+  ['prop_awningGreen', 1, 0.8, 0.27, 1, false, false],
+  ['prop_awningStripe', 1, 0.8, 0.27, 1, false, false],
+  ['prop_awningNavy', 1, 0.8, 0.27, 1, false, false],
+  ['prop_vegetableCrates', 1.3, 1.052, 0.78, 1.3, true, false],
+  ['prop_hangingBaskets', 1.3, 0.46, 1.69, 1.3, true, false],
+  ['prop_paperbackShelf', 1.3, 0.32, 1.92, 1.3, true, true],
+  ['prop_bookIsland', 1.303, 0.927, 0.84, 1.3, true, false],
+  ['prop_bookWagon', 1.1, 0.605, 0.8, 1.1, true, false],
+  ['prop_candyCases', 1.3, 1.02, 0.62, 1.3, true, false],
+  ['prop_hangingSweets', 1.3, 0.36, 1.76, 1.3, true, false],
+  ['prop_bottleCooler', 0.8, 0.53, 0.74, 0.8, true, false],
+  ['prop_sampleCase', 1.1, 0.44, 0.98, 1.1, true, false],
+  ['prop_coffeeBooth', 1.92, 0.992, 0.996, 1.92, true, false],
+  ['prop_coffeeCounter', 2, 0.88, 1.08, 2, true, false],
+  ['prop_cupShelf', 2, 0.36, 1.63, 2, true, true],
 ];
 
 /**
@@ -327,6 +343,8 @@ const SETTLEMENT: readonly Row[] = [
   ['conv_wall', 1, 1, 1, 1, true, true],
   ['tower_wall', 1, 1, 1, 1, true, true],
   ['tower_parapet', 1, 1, 1, 1, true, false],
+  ['arcade_wall', 1, 1, 1, 1, true, true],
+  ['cafe_wall', 1, 1, 1, 1, true, true],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -462,6 +480,8 @@ const CAPPED: ReadonlySet<string> = new Set([
     'amakan_wall',
     'shop_wall',
     'conv_wall',
+    'arcade_wall',
+    'cafe_wall',
     'tower_wall',
     'tower_parapet',
     'ship_rail_wall',

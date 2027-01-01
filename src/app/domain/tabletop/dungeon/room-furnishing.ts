@@ -994,6 +994,134 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     cells: { w: 2, d: 2 },
     whole: true,
   },
+  tatamiCounter: {
+    skin: { side: 'wood_plank', top: 'tatami' },
+    height: 0.86,
+    fill: 0.5,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  awningGreen: {
+    skin: { side: 'felt', top: 'felt' },
+    height: 0.27,
+    fill: 0.8,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  awningStripe: {
+    skin: { side: 'felt', top: 'felt' },
+    height: 0.27,
+    fill: 0.8,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  awningNavy: {
+    skin: { side: 'felt', top: 'felt' },
+    height: 0.27,
+    fill: 0.8,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  vegetableCrates: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.78,
+    fill: 0.9,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  hangingBaskets: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.69,
+    fill: 0.46,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  paperbackShelf: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.92,
+    fill: 0.32,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  bookIsland: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.84,
+    fill: 0.9,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  bookWagon: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.8,
+    fill: 0.6,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  candyCases: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.62,
+    fill: 0.9,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  hangingSweets: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.76,
+    fill: 0.36,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  bottleCooler: {
+    skin: { side: 'wall_metal', top: 'wall_metal' },
+    height: 0.74,
+    fill: 0.7,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  sampleCase: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.98,
+    fill: 0.5,
+    blocksSight: false,
+    cells: { w: 1, d: 1 },
+    whole: true,
+  },
+  coffeeBooth: {
+    skin: { side: 'wood_plank', top: 'felt' },
+    height: 1,
+    fill: 0.95,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  coffeeCounter: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.08,
+    fill: 0.88,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  cupShelf: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.63,
+    fill: 0.36,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
 };
 
 /** How long and how wide a shipping container stands on the floor, in cells. */
@@ -1018,7 +1146,7 @@ export const CONTAINER_WIDTH = 2;
  *   shelves, cabinets and benches are lined up along a wall, some with a sign hung over them.
  * - `centre`: one piece in the middle of the room, lying along its length, or the plan's piece to
  *   lie there instead where the room has no room for it.
- * - `before`: one piece a step out from the front of another the room has been given, as an anvil stands before its
+ * - `before`: one piece a step out from the front of each of another the room has been given, as an anvil stands before its
  *   forge, or in the middle of the room where there is none, or no room before it.
  * - `rows`: rows of seats facing the far end of the room from its way in, an aisle down the middle,
  *   the way pews face an altar, with the plan's back piece against that far wall facing them, and its
@@ -1033,6 +1161,8 @@ export interface FurnishingPlan {
   arrangement: FurnishingArrangement;
   /** For one that stands before another, which piece that is. */
   of?: FurnishingId;
+  /** How many cells out from that one it stands. Left out, two, a cell lying between them. */
+  out?: number;
   /** The rooms it goes in, by the part they play. */
   roles: readonly DungeonRoomRoleValue[];
   /**
@@ -1218,6 +1348,22 @@ class Furnisher {
   /** Whether a cell is floor of a room with nothing on it yet. */
   private free(x: number, y: number): boolean {
     return cellAt(this.layout, x, y) === DungeonCell.Room && !this.taken[y * this.layout.width + x];
+  }
+
+  /** Keeps the floor at either end of two pieces that stand one before the other free, for whoever works between them to come in by. */
+  private keepEndsClear(one: DungeonRect, other: DungeonRect, wall: Side): void {
+    const isAcross = wall === 'n' || wall === 's';
+    for (const { x, y, w, h } of [one, other]) {
+      const long = isAcross ? w : h;
+      for (const at of [-1, long]) {
+        const end = isAcross ? { x: x + at, y } : { x, y: y + at };
+        if (this.free(end.x, end.y)) this.taken[end.y * this.layout.width + end.x] = 1;
+      }
+    }
+  }
+
+  private isFree({ x, y, w, h }: DungeonRect): boolean {
+    return Array.from({ length: w * h }, (_, at) => this.free(x + (at % w), y + Math.floor(at / w))).every(Boolean);
   }
 
   private walkable(x: number, y: number): boolean {
@@ -1561,18 +1707,20 @@ class Furnisher {
     if (!this.putInMiddle(piece, room) && plan.instead) this.putInMiddle(plan.instead, room);
   }
 
-  /** One piece a step out from the front of another that stands in the room, facing as it does, with room between the two for whoever works there. */
+  /** One piece a step out from the front of each of another that stand in the room, facing as it does, with room between the two for whoever works there. */
   before(plan: FurnishingPlan, room: DungeonRoom): void {
     const within = ({ x, y }: DungeonPoint) => x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h;
+    let isStood = false;
     for (const stood of this.placed.filter((one) => one.piece === plan.of && within(one))) {
       const wall = SIDES.find((side) => backTo(side) === stood.facing);
       if (!wall) continue;
-      const from = cellOutFrom(stood, wall);
-      const { dx, dy } = SIDE_STEPS[OPPOSITE_SIDE[wall]];
-      const at = { x: from.x + 2 * dx, y: from.y + 2 * dy };
-      if (this.free(at.x, at.y) && this.putRect(room, plan.piece, { ...at, w: 1, h: 1 }, stood.facing!)) return;
+      const { w, d } = cellsTakenBy(plan.piece);
+      const rect = rectOutFrom(stood, wall, wall === 'n' || wall === 's' ? { w, h: d } : { w: d, h: w }, plan.out ?? 2);
+      if (!this.isFree(rect) || !this.putRect(room, plan.piece, rect, stood.facing!)) continue;
+      isStood = true;
+      if (plan.out === 1) this.keepEndsClear(stood, rect, wall);
     }
-    this.centre(plan, room);
+    if (!isStood) this.centre(plan, room);
   }
 
   /**
@@ -1805,6 +1953,19 @@ class Furnisher {
       return cell === DungeonCell.Door || cell === DungeonCell.Corridor;
     }).length;
   }
+}
+
+/** The rectangle of a size that lies so many cells out from a piece with its back to a wall, middle to middle along it. */
+function rectOutFrom(piece: DungeonRect, wall: Side, { w, h }: Pick<DungeonRect, 'w' | 'h'>, out: number): DungeonRect {
+  const { dx, dy } = SIDE_STEPS[OPPOSITE_SIDE[wall]];
+  const along = (from: number, long: number, wide: number) => from + Math.floor((long - wide) / 2);
+  const past = (from: number, long: number, wide: number, by: number) =>
+    by > 0 ? from + long - 1 + out : from - out - wide + 1;
+  return {
+    ...{ w, h },
+    x: dx === 0 ? along(piece.x, piece.w, w) : past(piece.x, piece.w, w, dx),
+    y: dy === 0 ? along(piece.y, piece.h, h) : past(piece.y, piece.h, h, dy),
+  };
 }
 
 /**

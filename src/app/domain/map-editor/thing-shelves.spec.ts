@@ -22,7 +22,7 @@ describe('the shelves of the map editor', () => {
     ['prop_barrel', 'storage'],
     ['prop_barTable', 'tavern'],
     ['prop_throneSigil', 'magic'],
-    ['stone_room_wall', 'wall'],
+    ['stone_room_wall', 'houseWall'],
     ['stone_wall_battlement', 'wall'],
     ['stone_tower_round', 'building'],
     ['market_stall_cloth', 'village'],
@@ -44,7 +44,7 @@ describe('the shelves of the map editor', () => {
     ['prop_bamboo', 'tree'],
     ['prop_torii', 'wafu'],
     ['prop_grandPiano', 'school'],
-    ['shoji_wall', 'wall'],
+    ['shoji_wall', 'houseWall'],
   ])('keeps %s on the shelf %s', (model, shelf) => {
     expect(shelfOfModel(model)).toBe(shelf);
   });

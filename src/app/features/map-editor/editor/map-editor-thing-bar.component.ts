@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
+import { alikeIn } from '@axe/domain/map-editor/thing-look';
+import { placeableModelIconUrl, placeableModelLabelKey } from '@axe/domain/tabletop/placeable-models';
 import {
+  type BarChoice,
   type BarDeed,
   MapEditorFloatBarComponent,
 } from '@axe/features/map-editor/editor/map-editor-float-bar.component';
@@ -14,6 +18,8 @@ const SIZE_BY = 1.18;
 /** How far over the things the bar floats, and the room it takes over them, in pixels. */
 const OVER_PX = 20;
 const BAR_PX = 40;
+/** How much more of it the row of variants to choose between takes. */
+const CHOICES_PX = 42;
 /** How far beyond a thing the knob that turns it stands, in pixels. */
 const KNOB_PX = 20;
 /** The same on a map seen aslant, in cells. */
@@ -111,6 +117,19 @@ export class MapEditorThingBarComponent {
     ];
   });
 
+  /** The colours or states what is picked comes in. */
+  protected readonly variants = computed<readonly BarChoice[]>(() => {
+    const { things } = this;
+    const worn = alikeIn(things.picked(), ({ look }) => bundledNameOf(look.model));
+    return things.variants().map((model) => ({
+      id: model.id,
+      picture: placeableModelIconUrl(model.id),
+      labelKey: placeableModelLabelKey(model.id),
+      on: model.id === worn,
+      run: () => things.vary(model),
+    }));
+  });
+
   /** What is picked as the bar names it: the thing's own name, or how many there are. */
   protected readonly single = computed(() => {
     const picked = this.things.picked();
@@ -121,21 +140,23 @@ export class MapEditorThingBarComponent {
   protected readonly over = computed(() => {
     const picked = this.things.picked();
     if (picked.length < 1) return null;
+    const tall = BAR_PX + (this.variants().length > 0 ? CHOICES_PX : 0);
     const seenAt = this.placeOf();
     if (seenAt) {
       const liftOf = this.liftOf();
       const tops = picked.map((thing) => seenAt(thing.x, thing.y, thing.lift + liftOf(thing) + thing.look.height));
       const across = tops.map(({ x }) => x);
-      const y = Math.min(...tops.map((top) => top.y)) - OVER_PX - BAR_PX;
-      return { x: (Math.min(...across) + Math.max(...across)) / 2, y: Math.max(4, y) };
+      const y = Math.min(...tops.map((top) => top.y)) - OVER_PX - tall;
+      return { x: (Math.min(...across) + Math.max(...across)) / 2, y: Math.max(4, y), isUnder: false };
     }
     const reach = picked.map(({ x, y, width, depth }) => ({ x, y, out: Math.hypot(width, depth) / 2 }));
     const across = reach.map(({ x }) => x);
     const middle = (Math.min(...across) + Math.max(...across)) / 2;
     const top = this.state.shownAt(middle, Math.min(...reach.map(({ y, out }) => y - out)));
     const bottom = this.state.shownAt(middle, Math.max(...reach.map(({ y, out }) => y + out)));
-    const over = top.y - OVER_PX - BAR_PX;
-    return { x: top.x, y: over >= -BAR_PX / 2 ? over : bottom.y + OVER_PX };
+    const over = top.y - OVER_PX - tall;
+    const isUnder = over < -BAR_PX / 2;
+    return { x: top.x, y: isUnder ? bottom.y + OVER_PX : over, isUnder };
   });
 
   /** Where the knob stands: out in front of the thing. */

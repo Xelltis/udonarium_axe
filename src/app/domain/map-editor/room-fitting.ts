@@ -4,12 +4,22 @@ import { type Builder, thingsInRoom, wallOfStyle } from '@axe/domain/map-editor/
 import { cellsOn, standingAtWindows } from '@axe/domain/map-editor/room-sills';
 import type { RoomKind, RoomStyle } from '@axe/domain/map-editor/room-styles';
 import { isApart, standOf, windowsLetIn } from '@axe/domain/map-editor/room-windows';
-import { aroundCell, type BuiltCells, builtOn, cellsUnderThing, type MapRoom } from '@axe/domain/map-editor/rooms';
+import {
+  aroundCell,
+  type BuiltCells,
+  builtOn,
+  cellsUnderThing,
+  type MapRoom,
+  runsThrough,
+  wallLinesIn,
+  wayThrough,
+} from '@axe/domain/map-editor/rooms';
 import { salesFloorLaid } from '@axe/domain/map-editor/sales-floor';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { frontOfKind } from '@axe/domain/map-editor/shopfronts';
+import { streetLaid } from '@axe/domain/map-editor/street-side';
 import { bundledThing, modelledLook } from '@axe/domain/map-editor/thing-catalogue';
-import { untwisted, wholeTurn } from '@axe/domain/map-editor/thing-hands';
+import { type MapSpot, untwisted, wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import { lightOfPreset } from '@axe/domain/map-editor/thing-light';
 import { isKitWall } from '@axe/domain/map-editor/thing-look';
 import { SHELF_LIGHTS } from '@axe/domain/map-editor/thing-shelves';
@@ -49,6 +59,8 @@ const ROOMY_FROM = 30;
 /** How far out from the middle of its cell a lamp hung on a wall is, in cells, on the stone of a joined wall and on a block. */
 const TO_JOINED_WALL = 0.68;
 const TO_BLOCK_WALL = 0.38;
+/** How far to either side and out from a wall a lamp hung on it reaches, in cells. */
+const LAMP_REACH = 0.34;
 
 /** The lamp each kind of light is stood as; one drawn as nothing glows by itself under the ceiling. */
 const LAMPS: Readonly<Record<MapLightKind, BundledLightModel | null>> = {
@@ -154,11 +166,44 @@ function furthest(cells: readonly number[], lit: readonly number[], grid: CellGr
   return best;
 }
 
-/** The lamps of a room, spread over it as far apart as they go: a fire out in the open where there is room round it, and the rest along the walls, as all of them are in a style with a lamp of its own. */
+/** Where on a wall a lamp hangs, and which way it looks from there, in degrees. */
+interface Hook extends MapSpot {
+  readonly facing: number;
+}
+
+/** Where a lamp hangs over a cell of floor on the wall on one beside it: square to the line of a wall that runs straight, and toward the middle of the cell on any other. */
+function hookOver(cell: number, stone: number, built: BuiltCells, grid: CellGrid): Hook {
+  const inCells = ({ x, y }: MapSpot) => ({ x: x / grid.sizePx, y: y / grid.sizePx });
+  const at = inCells(cellCenterOf(grid, cell));
+  const facingTo = (out: MapSpot) => (Math.atan2(out.y, out.x) * 180) / Math.PI;
+  const lines = wallLinesIn(built, grid);
+  if (lines.isStraight(stone)) {
+    const middle = inCells(lines.middleOf(stone));
+    const way = (wayThrough(built, grid, stone) * Math.PI) / 180;
+    const off = (at.y - middle.y) * Math.cos(way) - (at.x - middle.x) * Math.sin(way);
+    // One beside the end of a wall that runs off it is hung on that end.
+    if (Math.abs(off) > 0.3) {
+      const out = { x: -Math.sin(way) * Math.sign(off), y: Math.cos(way) * Math.sign(off) };
+      const far = 1 - TO_JOINED_WALL;
+      return { x: middle.x + out.x * far, y: middle.y + out.y * far, facing: facingTo(out) };
+    }
+  }
+  const to = inCells(cellCenterOf(grid, stone));
+  const { thing } = built.get(stone)!;
+  const back = thing.look.model || isKitWall(thing) ? TO_JOINED_WALL : TO_BLOCK_WALL;
+  const share = back / Math.hypot(to.x - at.x, to.y - at.y);
+  return {
+    ...{ x: at.x + (to.x - at.x) * share, y: at.y + (to.y - at.y) * share },
+    facing: facingTo({ x: at.x - to.x, y: at.y - to.y }),
+  };
+}
+
+/** The lamps of a room, spread over it as far apart as they go: a fire out in the open where there is room round it, and the rest along the walls where nothing tall stands before them, as all of them are in a style with a lamp of its own. */
 function lampsOf(
   room: MapRoom,
   built: BuiltCells,
   taken: ReadonlySet<number>,
+  stood: readonly SceneThing[],
   style: RoomStyle,
   height: number,
   random: () => number,
@@ -168,12 +213,25 @@ function lampsOf(
   const { wall, open } = style.lighting ?? FIRELIGHT;
   const colors = style.lighting?.colors ?? [];
   const free = [...room.cells].filter((cell) => !taken.has(cell));
+  const lines = wallLinesIn(built, grid);
   const stoneBeside = (cell: number) =>
     besideCell(grid, cell).find((beside) => {
       const held = built.get(beside);
-      return held?.kind === 'wall' && !wallLookOf(held.thing.look.wallLook);
+      if (held?.kind !== 'wall' || wallLookOf(held.thing.look.wallLook)) return false;
+      // A wall that runs straight has no face of its own where it turns a corner.
+      return !lines.isStraight(beside) || runsThrough(built, grid, beside);
     });
-  const beside = free.filter((cell) => stoneBeside(cell) !== undefined);
+  const tall = stood.filter(({ lift, look }) => lift + look.height > height - 1).map(standOf);
+  const isHookFree = (cell: number) => {
+    const hook = hookOver(cell, stoneBeside(cell)!, built, grid);
+    return tall.every((other) => isApart({ ...hook, a: LAMP_REACH / 2, b: LAMP_REACH / 2 }, other));
+  };
+  const walled = (cells: readonly number[]) => cells.filter((cell) => stoneBeside(cell) !== undefined);
+  // Over what stands low by the wall where there is no wall with nothing before it.
+  const beside =
+    [walled(free).filter(isHookFree), walled([...room.cells]).filter(isHookFree), walled(free)].find(
+      (cells) => cells.length > 0
+    ) ?? [];
   const clear = free.filter((cell) => aroundCell(grid, cell).every((near) => room.cells.has(near) && !taken.has(near)));
   const count = Math.min(MOST_LAMPS, Math.max(1, Math.round(room.cells.size / CELLS_TO_A_LAMP)));
   const lit: number[] = [];
@@ -192,9 +250,8 @@ function lampsOf(
     const kind = kinds[at % kinds.length];
     const stone = HUNG.has(kind) ? stoneBeside(cell) : undefined;
     const color = colors.length > 0 ? colors[at % colors.length] : null;
-    lamps.push(
-      lampAt(cell, kind, stone === undefined ? null : built.get(stone)!.thing, stone ?? null, height, color, fitter)
-    );
+    const hook = stone === undefined ? null : hookOver(cell, stone, built, grid);
+    lamps.push(lampAt(cell, kind, hook, height, color, fitter));
   }
   return lamps;
 }
@@ -209,29 +266,21 @@ function furnitureLampAt(cell: number, piece: FurnishingId, fitter: Fitter): Sce
 function lampAt(
   cell: number,
   kind: MapLightKind,
-  wall: SceneThing | null,
-  stone: number | null,
+  hook: Hook | null,
   height: number,
   color: string | null,
   fitter: Fitter
 ): SceneThing {
   const { grid } = fitter;
   const at = cellCenterOf(grid, cell);
-  const place = { x: at.x / grid.sizePx, y: at.y / grid.sizePx, turn: 0, lift: 0 };
-  let facing: number | null = null;
-  if (stone !== null && wall) {
-    const to = cellCenterOf(grid, stone);
-    const far = Math.hypot(to.x - at.x, to.y - at.y);
-    const back = wall.look.model || isKitWall(wall) ? TO_JOINED_WALL : TO_BLOCK_WALL;
-    place.x += ((to.x - at.x) / far) * back;
-    place.y += ((to.y - at.y) / far) * back;
-    facing = (Math.atan2(at.y - to.y, at.x - to.x) * 180) / Math.PI;
-    place.turn = wholeTurn(Math.round(facing - 90));
-    place.lift = Math.max(0, height - 1);
-  }
+  const facing = hook?.facing ?? null;
   const drawn = LAMPS[kind];
-  // What glows by itself hangs under the ceiling with no wall beside it too.
-  if (!drawn && facing === null) place.lift = Math.max(0, height - 1);
+  const place = {
+    ...(hook ? { x: hook.x, y: hook.y } : { x: at.x / grid.sizePx, y: at.y / grid.sizePx }),
+    turn: facing === null ? 0 : wholeTurn(Math.round(facing - 90)),
+    // What glows by itself hangs under the ceiling with no wall beside it too.
+    lift: hook || !drawn ? Math.max(0, height - 1) : 0,
+  };
   const preset = drawn ? SHELF_LIGHTS[drawn].preset : LightPreset.NEON;
   const [width, depth, tall] = drawn ? SHELF_LIGHTS[drawn].made : [0.3, 0.06, 0.06];
   const plain = modelledLook(
@@ -332,7 +381,8 @@ export function roomFitted(
   for (const { x, y, w, h } of placed) {
     for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) taken.add((y + dy) * grid.cols + x + dx);
   }
-  return [...rest, ...sills, ...furniture, ...lampsOf(room, built, taken, style, height, random, fitter)];
+  const lamps = lampsOf(room, built, taken, [...own, ...sills, ...furniture], style, height, random, fitter);
+  return [...rest, ...sills, ...furniture, ...lamps, ...streetLaid(rest, room, style, kind, height, random, fitter)];
 }
 
 /** The things of a map with what a room was fitted out with taken out of it, and what was put there by hand left. */

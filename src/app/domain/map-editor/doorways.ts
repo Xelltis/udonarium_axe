@@ -1,4 +1,4 @@
-import { doorMirroredTo, doorThickOf } from '@axe/domain/map-editor/doors';
+import { doorMirroredTo, doorThickOf, doorTurnedRound } from '@axe/domain/map-editor/doors';
 import { isStepsTo } from '@axe/domain/map-editor/doorsteps';
 import { type GroundedScene, raisedCellsOf } from '@axe/domain/map-editor/raised-floor';
 import type { Builder } from '@axe/domain/map-editor/room-making';
@@ -6,15 +6,23 @@ import { type WallsStanding, wallsStanding } from '@axe/domain/map-editor/room-r
 import { cellsOn } from '@axe/domain/map-editor/room-sills';
 import { styleOfWall } from '@axe/domain/map-editor/room-styles';
 import { isApart, standOf } from '@axe/domain/map-editor/room-windows';
-import { type Built, builtKindOf, roomAt, wallLinesIn, wayThrough } from '@axe/domain/map-editor/rooms';
+import {
+  aroundCell,
+  type Built,
+  builtKindOf,
+  groundUnder,
+  roomAt,
+  wallLinesIn,
+  wayThrough,
+} from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { bundledNameOf, bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { bundledNameOf, bundledThing, isSteppedOnto } from '@axe/domain/map-editor/thing-catalogue';
 import { type MapSpot, wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import { ON_GROUND, wallModelAt } from '@axe/domain/map-editor/wall-floors';
 import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
-import { isFrontDoorOf, isPieredDoor, wallLookOf } from '@axe/domain/tabletop/wall-look';
+import { isFacedDoor, isFrontDoorOf, isPieredDoor, wallLookOf } from '@axe/domain/tabletop/wall-look';
 
 /** How high the steps before a door are made to lead, in cells. */
 const STEPS_MADE = 0.5;
@@ -68,11 +76,39 @@ function withDoorToFront(
     : things.map((thing) => (thing === door ? doorMirroredTo(door, !door.look.doorMirrored) : thing));
 }
 
+/** Which way out of doors lies from a cell a door with an outer side hangs in, as a step in cells; null where it hangs between two rooms, or in none. */
+function waysOut(cell: number, { built }: WallsStanding, grid: CellGrid): MapSpot | null {
+  const held = built.get(cell);
+  if (held?.kind !== 'door' || !isFacedDoor(bundledNameOf(held.thing.look.model))) return null;
+  const open = aroundCell(grid, cell).filter((near) => !built.has(near));
+  const sides = [false, true].map((isRoom) => open.filter((near) => (roomAt(built, grid, near) !== null) === isRoom));
+  if (sides.some((cells) => cells.length < 1)) return null;
+  const [out, room] = sides.map((cells) => {
+    const middles = cells.map((near) => cellCenterOf(grid, near));
+    const mean = (of: readonly number[]) => of.reduce((sum, one) => sum + one, 0) / of.length / grid.sizePx;
+    return { x: mean(middles.map(({ x }) => x)), y: mean(middles.map(({ y }) => y)) };
+  });
+  return { x: out.x - room.x, y: out.y - room.y };
+}
+
+/** The things of a map with a door that has an outer side turned round where it has that in the room. */
+function withDoorFacingOut(
+  things: readonly SceneThing[],
+  cell: number,
+  out: MapSpot,
+  { built }: WallsStanding
+): readonly SceneThing[] {
+  const { thing: door } = built.get(cell)!;
+  const faces = ((door.turn + Number(door.look.modelTurn || 0)) * Math.PI) / 180;
+  if (out.y * Math.cos(faces) - out.x * Math.sin(faces) >= 0) return things;
+  return things.map((thing) => (thing === door ? doorTurnedRound(door) : thing));
+}
+
 /**
  * The things of a map with what goes with its doors put right, as they have come to hang since `was`: steps before one
  * that leads up to a higher floor, in a house that has such, and none left where there is no such door now; the furniture a
- * room was fitted out with out of the way of it; a lamp that hung where an opening is now on the wall beside that; and
- * the door of a shop under the end of the arch of its front.
+ * room was fitted out with out of the way of it; a lamp that hung where an opening is now on the wall beside that; the
+ * door of a shop under the end of the arch of its front; and one with an outer side with that out of doors.
  */
 export function withDoorwaysKept(
   scene: GroundedScene,
@@ -100,6 +136,11 @@ export function withDoorwaysKept(
     const front = frontBeside(cell, now, grid);
     if (front.length !== 1 || frontBeside(cell, was, grid).join() === front.join()) continue;
     things = withDoorToFront(things, cell, front, now, grid);
+  }
+  for (const cell of doors) {
+    const out = waysOut(cell, now, grid);
+    const had = out && waysOut(cell, was, grid);
+    if (out && !(had && had.x * out.x + had.y * out.y > 0)) things = withDoorFacingOut(things, cell, out, now);
   }
   const raised = raisedCellsOf(scene.layers, grid);
   const come = doors.filter((cell) => isSteppedAt(cell, now) && !isSteppedAt(cell, was));
@@ -141,9 +182,15 @@ function withWayClear(
   { built }: WallsStanding,
   grid: CellGrid
 ): readonly SceneThing[] {
-  const { x, y } = wallLinesIn(built, grid).middleOf(cell);
+  const lines = wallLinesIn(built, grid);
+  const { x, y } = lines.middleOf(cell);
   const turn = (wayThrough(built, grid, cell) * Math.PI) / 180;
   const along = { x: Math.cos(turn), y: Math.sin(turn) };
+  /** Whether a cell is of the wall the door hangs in, which what stands against it reaches into. */
+  const isOfWall = (one: number) => {
+    const at = lines.middleOf(one);
+    return Math.abs((at.y - y) * along.x - (at.x - x) * along.y) < grid.sizePx / 2;
+  };
   const way = {
     ...{ x: x / grid.sizePx, y: y / grid.sizePx },
     a: Math.abs(along.x) * WAY_HALF + Math.abs(along.y) * WAY_LONG,
@@ -152,19 +199,25 @@ function withWayClear(
   const isStanding = (thing: SceneThing) =>
     !builtKindOf(thing) && thing.look.height >= IN_THE_WAY_FROM && thing.lift < HANGS_FROM;
   const isInTheWay = (thing: SceneThing) =>
-    thing.fitting === true && !thing.pinned && isStanding(thing) && !isApart(standOf(thing), way);
+    thing.fitting === true &&
+    !thing.pinned &&
+    isStanding(thing) &&
+    !isSteppedOnto(thing) &&
+    !isApart(standOf(thing), way);
   const steps = Array.from({ length: MOVED_AT_MOST * 4 }, (_, at) => (at + 1) / 4).flatMap((by) => [by, -by]);
   let kept = things;
   for (const thing of things.filter(isInTheWay)) {
-    const room = roomAt(built, grid, cellIndexAt(grid, thing.x * grid.sizePx, thing.y * grid.sizePx));
-    if (!room) continue;
+    const ground = groundUnder(thing, built, grid);
+    const room = ground < 0 ? null : roomAt(built, grid, ground);
+    const isClear = (one: number) => {
+      if (room?.cells.has(one)) return true;
+      if (built.has(one)) return isOfWall(one) && (!room || besideCell(grid, one).some((near) => room.cells.has(near)));
+      return !room && one >= 0 && !roomAt(built, grid, one);
+    };
     const others = [way, ...kept.filter((other) => other !== thing && isStanding(other)).map(standOf)];
     const moved = steps
       .map((by): SceneThing => ({ ...thing, x: thing.x + along.x * by, y: thing.y + along.y * by }))
-      .find((one) => {
-        const isIn = cellsOn(one, grid).every((under) => room.cells.has(under));
-        return isIn && others.every((other) => isApart(standOf(one), other));
-      });
+      .find((one) => cellsOn(one, grid).every(isClear) && others.every((other) => isApart(standOf(one), other)));
     kept = kept.flatMap((one) => (one === thing ? (moved ?? []) : [one]));
   }
   return kept;

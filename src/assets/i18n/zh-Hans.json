@@ -293,7 +293,9 @@
       "white_shopfloor": "便利店白地砖",
       "door_auto": "玻璃自动门",
       "star_mosaic": "星图马赛克",
-      "door_tower": "铆钉塔门"
+      "door_tower": "铆钉塔门",
+      "door_arcade": "木框玻璃推拉门",
+      "door_cafe": "彩色玻璃咖啡馆门"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -4549,7 +4551,23 @@
           "ladderShelf": "带梯高书架",
           "scrollRack": "卷轴架",
           "floatingCrystal": "悬浮水晶",
-          "greatTelescope": "天文台大望远镜"
+          "greatTelescope": "天文台大望远镜",
+          "tatamiCounter": "榻榻米账台",
+          "awningGreen": "绿色布篷",
+          "awningStripe": "红白条纹布篷",
+          "awningNavy": "藏青布篷",
+          "vegetableCrates": "阶梯蔬菜箱",
+          "hangingBaskets": "吊篮与秤",
+          "paperbackShelf": "塞满文库本的书架",
+          "bookIsland": "堆书平台",
+          "bookWagon": "旧书推车",
+          "candyCases": "玻璃盖糖果箱",
+          "hangingSweets": "吊挂零食与抽签架",
+          "bottleCooler": "瓶装饮料冰柜",
+          "sampleCase": "食品模型柜",
+          "coffeeBooth": "咖啡馆卡座",
+          "coffeeCounter": "咖啡吧台与圆凳",
+          "cupShelf": "杯具与虹吸壶架"
         },
         "summary": {
           "title": "地下城概要",
@@ -4662,7 +4680,9 @@
           "door_bamboo": "竹推拉门",
           "door_shop": "上下两截店门",
           "door_auto": "玻璃自动门",
-          "door_tower": "铆钉塔门"
+          "door_tower": "铆钉塔门",
+          "door_arcade": "木框玻璃推拉门",
+          "door_cafe": "彩色玻璃咖啡馆门"
         },
         "kind": {
           "battlefield": "战场",
@@ -7824,7 +7844,25 @@
         "model_prop_ladderShelf": "带梯高书架",
         "model_prop_scrollRack": "卷轴架",
         "model_prop_floatingCrystal": "悬浮水晶",
-        "model_prop_greatTelescope": "天文台大望远镜"
+        "model_prop_greatTelescope": "天文台大望远镜",
+        "model_arcade_wall": "商店街店铺墙",
+        "model_cafe_wall": "咖啡馆墙",
+        "model_prop_tatamiCounter": "榻榻米账台",
+        "model_prop_awningGreen": "绿色布篷",
+        "model_prop_awningStripe": "红白条纹布篷",
+        "model_prop_awningNavy": "藏青布篷",
+        "model_prop_vegetableCrates": "阶梯蔬菜箱",
+        "model_prop_hangingBaskets": "吊篮与秤",
+        "model_prop_paperbackShelf": "塞满文库本的书架",
+        "model_prop_bookIsland": "堆书平台",
+        "model_prop_bookWagon": "旧书推车",
+        "model_prop_candyCases": "玻璃盖糖果箱",
+        "model_prop_hangingSweets": "吊挂零食与抽签架",
+        "model_prop_bottleCooler": "瓶装饮料冰柜",
+        "model_prop_sampleCase": "食品模型柜",
+        "model_prop_coffeeBooth": "咖啡馆卡座",
+        "model_prop_coffeeCounter": "咖啡吧台与圆凳",
+        "model_prop_cupShelf": "杯具与虹吸壶架"
       },
       "shelf": {
         "search": "搜索素材",
@@ -7891,7 +7929,9 @@
         "of_sea": "船与海",
         "of_desert": "沙漠",
         "of_snow": "雪国",
-        "of_south": "南国"
+        "of_south": "南国",
+        "of_houseWall": "房屋墙壁",
+        "of_shopping": "商店街与便利店"
       },
       "floors": {
         "of_all": "全部",
@@ -7916,7 +7956,8 @@
         "turnLeft": "向左转",
         "turnRight": "向右转",
         "pin": "固定不动",
-        "unpin": "解除固定"
+        "unpin": "解除固定",
+        "variants": "颜色与状态"
       },
       "view": {
         "title": "视图",
@@ -8173,7 +8214,14 @@
         "kind_library": "书库",
         "kind_laboratory": "炼金工坊",
         "kind_observatory": "天文台",
-        "kind_guardroom": "卫兵室"
+        "kind_guardroom": "卫兵室",
+        "style_shoppingStreet": "商店街店铺",
+        "style_coffeeHouse": "老咖啡馆",
+        "kind_greengrocer": "蔬果店",
+        "kind_bookshop": "旧书店",
+        "kind_candyShop": "杂货糖果铺",
+        "kind_coffeeRoom": "客席",
+        "kind_upstairs": "起居间"
       },
       "soft": {
         "title": "涂绘方式",

@@ -97,6 +97,31 @@ export function cornersPast(border: ReadonlySet<number>, built: BuiltCells, grid
   );
 }
 
+/** The one of some cells whose middle, or whatever point of each is told, is the nearest to a thing; -1 for none of them. */
+export function nearestCell(
+  { x, y }: Pick<SceneThing, 'x' | 'y'>,
+  cells: readonly number[],
+  grid: CellGrid,
+  middleOf = (cell: number) => cellCenterOf(grid, cell)
+): number {
+  const far = (cell: number) => {
+    const at = middleOf(cell);
+    return Math.hypot(at.x - x * grid.sizePx, at.y - y * grid.sizePx);
+  };
+  return cells.length < 1 ? -1 : cells.reduce((best, one) => (far(one) < far(best) ? one : best));
+}
+
+/** The cell of open floor or ground a thing stands on: the one its middle is over, or for one right against a wall, the one before that on the side it lies. */
+export function groundUnder(thing: SceneThing, built: BuiltCells, grid: CellGrid): number {
+  const cell = cellIndexAt(grid, thing.x * grid.sizePx, thing.y * grid.sizePx);
+  if (!built.has(cell)) return cell;
+  return nearestCell(
+    thing,
+    aroundCell(grid, cell).filter((one) => !built.has(one)),
+    grid
+  );
+}
+
 /**
  * The room a cell of floor is of: all the floor reached from it without going through anything built. Null for a
  * cell something is built on, and for floor that runs out to the edge of the board, which nothing closes off.

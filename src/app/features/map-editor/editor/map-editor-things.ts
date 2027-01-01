@@ -33,6 +33,7 @@ import {
   type Strewing,
   strewnInCell,
 } from '@axe/domain/map-editor/thing-strew';
+import { asVariant, variantsOf } from '@axe/domain/map-editor/thing-variants';
 import { cellCenterOf, type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { type PlaceableModel, placeableModelLabelKey } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
@@ -119,6 +120,9 @@ export class MapEditorThings {
     const ids = this.pickedIds();
     return ids.size > 0 ? this.all().filter(({ id }) => ids.has(id)) : [];
   });
+
+  /** The models the things picked may be had as in place of what they are; none where they come in no other. */
+  readonly variants = computed<readonly PlaceableModel[]>(() => variantsOf(this.picked()));
 
   /** The things of the map that are in sight. */
   readonly seen = computed<readonly SceneThing[]>(() => {
@@ -430,6 +434,11 @@ export class MapEditorThings {
   change(how: (things: readonly SceneThing[]) => readonly SceneThing[]): void {
     const picked = this.picked();
     if (picked.length > 0) this.commit(withChanged(this.all(), how(picked)));
+  }
+
+  /** Has the things picked as another of the variants all of them come in. */
+  vary(as: PlaceableModel): void {
+    this.change((things) => things.map((thing) => asVariant(thing, as, this.nameOfModel)));
   }
 
   /** Sets copies of the things picked down beside them and picks the copies. */

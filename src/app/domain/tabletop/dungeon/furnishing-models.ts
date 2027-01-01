@@ -191,6 +191,24 @@ export const FURNISHING_MODEL_IDS = [
   'prop_floatingCrystal',
   'prop_greatTelescope',
   'door_tower',
+  'prop_tatamiCounter',
+  'prop_awningGreen',
+  'prop_awningStripe',
+  'prop_awningNavy',
+  'prop_vegetableCrates',
+  'prop_hangingBaskets',
+  'prop_paperbackShelf',
+  'prop_bookIsland',
+  'prop_bookWagon',
+  'prop_candyCases',
+  'prop_hangingSweets',
+  'prop_bottleCooler',
+  'prop_sampleCase',
+  'prop_coffeeBooth',
+  'prop_coffeeCounter',
+  'prop_cupShelf',
+  'door_arcade',
+  'door_cafe',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -263,6 +281,8 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_shop: 'door_shop',
   door_auto: 'door_auto',
   door_tower: 'door_tower',
+  door_arcade: 'door_arcade',
+  door_cafe: 'door_cafe',
 };
 
 /**
@@ -298,6 +318,8 @@ export const DOOR_KINDS = [
   'door_shop',
   'door_auto',
   'door_tower',
+  'door_arcade',
+  'door_cafe',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -313,6 +335,8 @@ export const DOORS_THICK: Readonly<Partial<Record<DoorKind, number>>> = {
   door_shop: 0.39,
   door_auto: 0.29,
   door_tower: 0.49,
+  door_arcade: 0.3,
+  door_cafe: 0.3,
 };
 
 /** The doors hung in the walls of rooms. */
@@ -342,6 +366,8 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_shop: 'swing',
   door_auto: 'slide',
   door_tower: 'swing',
+  door_arcade: 'slide',
+  door_cafe: 'swing',
 };
 
 /**

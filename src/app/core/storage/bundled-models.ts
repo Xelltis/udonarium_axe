@@ -111,6 +111,7 @@ aged_wardrobe_open 9522318d33692d5f
 aged_weaponRack 2b311754ac40d692
 aged_writingDesk 73bc4a09fe73d620
 amakan_wall 6a0eeeeadd6125da
+arcade_wall d967c45ccfb69e27
 bamboo_fence cc24c7cbce60b1f4
 banner df66e10493d43e05
 bench eb141564ea43cc1e
@@ -120,6 +121,7 @@ bush_round 83e6524eba9466cd
 bush_wide e83e7df71e2d81f1
 cactus_saguaro 0086dd56f513b389
 cactus_tall ccc52f260f0763d7
+cafe_wall 3c33ebbb8d9b8a89
 cart 99fee1e59cdcc241
 church_steeple a35f7d502e573264
 clay_fence 6401e4455d872552
@@ -128,10 +130,12 @@ crop_corn ca521c63eee15732
 crop_rice 8559bdd1f0a4b674 59e81a5a0dbf5933
 crop_vegetable 210e16416ce5c127
 crop_wheat 5f8c42f157cafd09
+door_arcade 4bd71705d1c032d6
 door_auto ff04cd888c14f8b8
 door_bamboo 185ac7f35dcc32d7
 door_bulkhead c3f7f44caf33c26d
 door_cabin c1657c6570293894
+door_cafe a44a425f79bc1f42
 door_classroom e939581d7cbbd110
 door_fusuma cb038b4d5e888193
 door_horseshoe 3edd5385e7d1b15b
@@ -210,6 +214,9 @@ prop_anvil 2e852a442b55e26b
 prop_aquarium 8130c2f56f0c7d50
 prop_arcadeCabinet 26a309dcfba62e4c
 prop_archeryTarget c7b6a190ddd3acf7
+prop_awningGreen a0ac3a61b5123f4e
+prop_awningNavy 6ed3ccfb1404c1fe
+prop_awningStripe 5cd4faed999cbc41
 prop_backBar af7962968da24c2e
 prop_ballCart 2d62653a055a9474
 prop_ballista 8be19ffd47caae13
@@ -237,9 +244,12 @@ prop_bloodSplatter 77ef8d96244e4c4d
 prop_blueCarpet 7cc65e88672f98af
 prop_boatChocks 979e332532d124b0
 prop_boneHeap 3c970ca6d3f1594f
+prop_bookIsland 2a0184e4b070dd3d
 prop_bookPile a53700a845c71238
 prop_bookshelf 0b980ef41826ad9e
+prop_bookWagon 6c3cc1d907cc31f3
 prop_boothSofa bca0afe2772dff01
+prop_bottleCooler 9479b2c219bf7605
 prop_bowsprit 7e462fc5771a7372
 prop_brassTray 8ce780812b53ff80
 prop_breadOven e44bedac191a2ce0
@@ -251,6 +261,7 @@ prop_cableRun b32b3c63e31506db
 prop_cage 0b620e3e9dd99d83
 prop_campPot 3ebbef6d2f02ecb2
 prop_candelabra 259db2527e2ac722
+prop_candyCases f10f19275c7784aa
 prop_cannon 36b9856d5133d08b
 prop_canopyBed 5fee876a255c87f4
 prop_capstan 04305510e5d187c1
@@ -272,6 +283,8 @@ prop_clayStove 04a18cf04b297896
 prop_clothShelf f49239b154e525d8
 prop_cobweb e5858759072ae661
 prop_coconutPalm b422b76bc3b73cc1
+prop_coffeeBooth fd7854ad168941da
+prop_coffeeCounter e46115766a471b11
 prop_coffin 715048be01f7bb1c
 prop_containerBlue ec2ecaf27fde52c8
 prop_containerGreen 786872c816131ff0
@@ -289,6 +302,7 @@ prop_cryoPod 9d4de793c743870d
 prop_crystalCluster dc2dd16bdb8cf52a
 prop_crystalPedestal 8be09add16ca89a6
 prop_cupboard 6f21d4d19270fac3
+prop_cupShelf ef5e19cb8996cf7b
 prop_desk 3d5ab7d02146b931
 prop_dishAntenna 185539e873c1e67d
 prop_divan b46da2fdc30d1977
@@ -338,8 +352,10 @@ prop_guideLights 11c3ccfc36992a70
 prop_haiden 8553e7f01cea7407
 prop_hammock 1d5ca0dfe0f990cf
 prop_handWash 0de6140cf9e33402
+prop_hangingBaskets c83f9e32acd0eaba
 prop_hangingChains a09d4b1946619979
 prop_hangingMeat 80bde1204d091faa
+prop_hangingSweets c8d4b155e8c41c47
 prop_harp 0cfb5a535f0ae728
 prop_hazardStripes 4bdc1f53b0d5a997
 prop_helm 81b90fd8a579997d
@@ -396,6 +412,7 @@ prop_oreVein 0c4471db4e27385e
 prop_orrery 5d44b5f48daa1bcd
 prop_outriggerBoat b1578ca76f906ee0
 prop_palmRoof 5b55aea71fffaa7d
+prop_paperbackShelf f4c742fc7a6186ae
 prop_paperCounter 6e4c63d121d0645c
 prop_parkingBay 2c51b24a4e18ec53
 prop_petals f6ea9663d3dc0f07
@@ -438,6 +455,7 @@ prop_rugStack c6fbfe2d9de1196e
 prop_runestone fd815dd27bbb82d0
 prop_safe f95bd17ea55cd4c9
 prop_sailboat b8ecf45b65567bc5
+prop_sampleCase bf7978be6957dfd0
 prop_sandbags 1c1ee493fb79aba2
 prop_sarcophagus 082fd49a13cd7715
 prop_scaleCounter b8f78c684017d768
@@ -495,6 +513,7 @@ prop_taiko b9a5af63924ab866
 prop_tailorsTable efc9d39ad2eb46e1
 prop_talismans cef505cafe20e6a2
 prop_tansu ee54b7305cb5ce63
+prop_tatamiCounter 27afff5973b3b05c
 prop_tavernCounter f29d4ca50ad2b7d0
 prop_taxi 7259d3a910bf6754
 prop_teacherDesk 76cd8423bb9ab26b
@@ -521,6 +540,7 @@ prop_tsukubai 01f0e671a9f81395
 prop_typeCase 52312014e518fb22
 prop_tyreMarks 43917feda7dd8fe5
 prop_vaultingBox 0279bef45c3d0635
+prop_vegetableCrates e548766d8b38252d
 prop_vendingMachine 494ab8cc03207664
 prop_wallBench 7f49be6efe606d79
 prop_wardrobe bb8ab05e9ef8b71e

@@ -2,6 +2,7 @@ import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { calcHexFlowerParams } from '@axe/domain/tabletop/hex-flower-geometry';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { floorShareOf } from '@axe/domain/tabletop/stood-within';
 import { floorCutOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { drawnSlopeSides, gridSlopeKind, gridSlopeSides } from '@axe/domain/tabletop/terrain-slope';
 import {
@@ -38,9 +39,11 @@ export function terrainSlopeRoofOf(terrain: DrawnBlock, gridSize: number, gridTy
   );
 }
 
-/** Whether the top of a block stands as high everywhere, rather than sloping or winding up as a stair does (see {@link terrainTopPxAt}). */
+/** Whether a block is stood on as high as it is everywhere, rather than sloping, winding up as a stair does or having a floor lower than what is on it (see {@link terrainTopPxAt}). */
 export function hasLevelTop(terrain: DrawnBlock, gridSize: number, gridType: GridType): boolean {
-  return !windsUp(terrain) && terrainSlopeRoofOf(terrain, gridSize, gridType) === null;
+  return (
+    !windsUp(terrain) && floorShareOf(terrain) === null && terrainSlopeRoofOf(terrain, gridSize, gridType) === null
+  );
 }
 
 /** The outline of a block's top, in pixels from the corner the block is drawn from. */
@@ -68,8 +71,8 @@ export function terrainTopOutline(terrain: DrawnBlock, gridSize: number, gridTyp
  * How high the top of a block stands over one point of the table, in pixels above the floor.
  *
  * A flat block stands the same height everywhere; a sloping one is read where it is stood on,
- * so a piece walked up a ramp climbs it rather than stepping onto the high end of it, and a stair that
- * winds round a post tread by tread.
+ * so a piece walked up a ramp climbs it rather than stepping onto the high end of it, a stair that
+ * winds round a post tread by tread, and a step with furniture on it at the floor of that.
  */
 export function terrainTopPxAt(
   terrain: DrawnBlock,
@@ -81,7 +84,7 @@ export function terrainTopPxAt(
   const base = terrain.altitude * gridSize + terrain.posZ;
   if (windsUp(terrain)) return base + treadHeightPxAt(terrain, gridSize, x, y);
   const roof = terrainSlopeRoofOf(terrain, gridSize, gridType);
-  if (!roof) return base + terrain.height * gridSize;
+  if (!roof) return base + terrain.height * gridSize * (floorShareOf(terrain) ?? 1);
   const local = intoBlock(terrain, gridSize, x, y);
   return base + slopeHeightAt(roof, local.x, local.y);
 }

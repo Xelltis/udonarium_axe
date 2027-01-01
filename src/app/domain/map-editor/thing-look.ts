@@ -35,6 +35,8 @@ export const VILLAGE_WALLS = [
     'conv_wall',
     'tower_wall',
     'tower_parapet',
+    'arcade_wall',
+    'cafe_wall',
   ] as const),
 ] as const;
 
@@ -63,6 +65,8 @@ const WINDOWED_WALLS: ReadonlySet<string> = new Set([
   'shop_wall',
   'conv_wall',
   'tower_wall',
+  'arcade_wall',
+  'cafe_wall',
 ]);
 /** Those that may have a lattice let into them, as large as a door, for a side nobody passes by. */
 const LATTICED_WALLS: ReadonlySet<string> = new Set(['mud_wall']);
@@ -71,7 +75,7 @@ const PANELLED_WALLS: ReadonlySet<string> = new Set(['plaster_wall']);
 /** Those that may have ports let into them for guns. */
 const PORTED_WALLS: ReadonlySet<string> = new Set(['ship_wall', 'ship_rail_wall']);
 /** Those that may be open to the street over a counter, as the front of a shop. */
-const STALLED_WALLS: ReadonlySet<string> = new Set(['shop_wall']);
+const STALLED_WALLS: ReadonlySet<string> = new Set(['shop_wall', 'arcade_wall']);
 /** Those of them whose windows are of paper, which lets the light through and nobody's eyes. */
 const PAPERED_WALLS: ReadonlySet<string> = new Set(['plaster_wall']);
 

@@ -1,5 +1,6 @@
 import type { AtWindows } from '@axe/domain/map-editor/room-sills';
 import type { SalesFloor } from '@axe/domain/map-editor/sales-floor';
+import type { StreetSide } from '@axe/domain/map-editor/street-side';
 import type { TextureId, WallTextureId } from '@axe/domain/media/texture-catalog';
 import type { DungeonPropId } from '@axe/domain/media/texture-catalog';
 import {
@@ -31,7 +32,7 @@ export interface RoomKind {
 /**
  * What is let into the walls of a room that looks out: which look, whether in every other cell, and whether along both the
  * sides of it, as those of a ship are; or as what front of a shop, on the side of the street with its door in it: `arched`,
- * counters under arches of stone, or `glazed`, panes of glass all along it.
+ * counters under arches of stone, or `glazed`, panes of glass all along it, or in every other cell from the door on.
  */
 export interface Openings {
   readonly look: WallLook;
@@ -73,6 +74,8 @@ export interface RoomStyle {
   readonly atWindows?: Readonly<Record<string, AtWindows>>;
   /** How the floors of its kinds of room that are walked round and bought from are set out. */
   readonly salesFloors?: Readonly<Record<string, SalesFloor>>;
+  /** What its kinds of room that sell to the street have out on it. */
+  readonly onStreet?: Readonly<Record<string, StreetSide>>;
   /** How tall its walls stand, in cells. */
   readonly height: number;
   readonly door: DungeonPropId;
@@ -349,6 +352,39 @@ const CONVENIENCE_PLANS: readonly FurnishingPlan[] = [
   { piece: 'crate', arrangement: 'corners', roles: [DeadEnd], every: 5, set: 'storeroom' },
 ];
 
+/**
+ * What the houses in a street of shops are furnished with besides what their floors are set out with (see {@link SalesFloor}): what
+ * is left in the corners, and where whoever keeps the shop lives over it or behind.
+ */
+const ARCADE_PLANS: readonly FurnishingPlan[] = [
+  {
+    ...{ piece: 'crate', arrangement: 'corners', roles: [Hall], every: 14, set: 'greengrocer' },
+    pieces: ['crate', 'flourSacks'],
+  },
+  { piece: 'bookPile', arrangement: 'corners', roles: [Hall], every: 12, set: 'bookshop' },
+  { piece: 'zataku', arrangement: 'centre', roles: [Chamber], every: 0, set: 'upstairs' },
+  { piece: 'tansu', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 20, most: 2, set: 'upstairs' },
+  { piece: 'futon', arrangement: 'wall', roles: [Chamber], every: 24, most: 1, set: 'upstairs' },
+  ...MATTED_PLANS.filter(({ roles }) => roles.includes(DeadEnd)),
+];
+
+/** What a coffee house is furnished with, but for its booths, which stand at its windows. */
+const COFFEE_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'cupShelf', arrangement: 'wall', farFirst: true, roles: [Hall], every: 30, most: 2, set: 'coffeeRoom' },
+  { piece: 'coffeeCounter', arrangement: 'before', of: 'cupShelf', out: 1, roles: [Hall], every: 0, set: 'coffeeRoom' },
+  { piece: 'coffeeBooth', arrangement: 'wall', roles: [Hall], every: 24, most: 2, set: 'coffeeRoom' },
+  { piece: 'jukebox', arrangement: 'wall', roles: [Hall], every: 99, most: 1, set: 'coffeeRoom' },
+  { piece: 'plant', arrangement: 'corners', roles: [Hall], every: 20, set: 'coffeeRoom' },
+  { piece: 'goodsShelf', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 12, most: 2, set: 'kitchen' },
+  { piece: 'cupboard', arrangement: 'wall', roles: [Chamber], every: 20, most: 1, set: 'kitchen' },
+  { piece: 'tableWood', arrangement: 'scatter', roles: [Chamber], every: 24, set: 'kitchen' },
+  {
+    ...{ piece: 'crate', arrangement: 'corners', roles: [Chamber, DeadEnd], every: 8, set: ['kitchen', 'storeroom'] },
+    pieces: ['crate', 'flourSacks', 'storageJars'],
+  },
+  { piece: 'goodsShelf', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 8, most: 3, set: 'storeroom' },
+];
+
 /** What the floors of a tower are furnished with: a hall to come into, where a wizard sleeps, reads, brews and watches the stars, and what one kept by soldiers has. */
 const TOWER_PLANS: readonly FurnishingPlan[] = [
   { piece: 'fireplace', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'greatHall' },
@@ -391,6 +427,10 @@ const TOWER_PLANS: readonly FurnishingPlan[] = [
 
 /** The front every kind of room that sells to the street has. */
 const SHOP_FRONT: Openings = { look: 'stall', front: 'arched' };
+/** The front of a shop under a row of roofs: sliding doors of glass from one wall to the other. */
+const GLASS_DOORS: Openings = { look: 'stall', front: 'glazed' };
+/** The cloths hung over a front, one of them to a shop. */
+const AWNINGS: readonly FurnishingId[] = ['awningGreen', 'awningStripe', 'awningNavy'];
 
 /** The kinds of room a dwelling of today or of a village keeps for each part, and what they are furnished with. */
 type Dwelling = Pick<RoomStyle, 'id' | 'wall' | 'face' | 'floor'> &
@@ -527,6 +567,45 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
     frontDoor: { door: 'door_auto', doorStyle: 'slide', hangsOwnDoors: true },
     lighting: { wall: ['fluorescent'], open: [], colors: ['#f4f7ff'] },
     roomSets: { hall: ['salesFloor'], chamber: ['backRoom'], deadEnd: ['storeroom'] },
+  }),
+  dwelling({
+    ...{ id: 'shoppingStreet', wall: 'arcade_wall', face: 'wall_timber', floor: 'earth_floor' },
+    kindFloors: { bookshop: 'home_planks', upstairs: 'tatami' },
+    windowed: ['upstairs'],
+    openings: {
+      ...{ greengrocer: GLASS_DOORS, bookshop: GLASS_DOORS, candyShop: GLASS_DOORS },
+      upstairs: { look: 'window', isApart: true },
+    },
+    salesFloors: {
+      greengrocer: { end: 'tatamiCounter', sides: [['vegetableCrates'], ['vegetableCrates', 'hangingBaskets']] },
+      bookshop: { end: 'tatamiCounter', sides: [['paperbackShelf'], ['paperbackShelf']], middle: 'bookIsland' },
+      candyShop: { end: 'tatamiCounter', sides: [['candyCases'], ['hangingSweets']], middle: 'candyCases' },
+    },
+    onStreet: {
+      greengrocer: { awnings: AWNINGS, stands: [{ piece: 'vegetableCrates', most: 2 }] },
+      bookshop: { awnings: AWNINGS, stands: [{ piece: 'bookWagon', most: 2 }] },
+      candyShop: { awnings: AWNINGS, stands: [{ piece: 'bottleCooler', most: 1 }] },
+    },
+    ...{ door: 'door_fusuma', doorStyle: 'slide', plans: ARCADE_PLANS },
+    outerDoor: { door: 'door_lattice', doorStyle: 'slide', hangsOwnDoors: true },
+    frontDoor: { door: 'door_arcade', doorStyle: 'slide', hangsOwnDoors: true },
+    lighting: { wall: ['lantern'], open: [] },
+    roomSets: {
+      hall: ['greengrocer', 'bookshop', 'candyShop'],
+      chamber: ['upstairs'],
+      deadEnd: ['kitchen', 'storeroom'],
+    },
+  }),
+  dwelling({
+    ...{ id: 'coffeeHouse', wall: 'cafe_wall', face: 'wall_brick', floor: 'lozenge_parquet' },
+    partFloors: { [Chamber]: 'checker_tiles', [DeadEnd]: 'concrete_floor' },
+    openings: { coffeeRoom: { look: 'window', front: 'glazed', isApart: true } },
+    atWindows: { coffeeRoom: { piece: 'coffeeBooth', looksOut: false } },
+    onStreet: { coffeeRoom: { stands: [{ piece: 'sampleCase', most: 1 }] } },
+    ...{ door: 'door_wood', doorStyle: 'swing', plans: COFFEE_PLANS },
+    outerDoor: { door: 'door_cafe', doorStyle: 'swing', hangsOwnDoors: true },
+    lighting: { wall: ['lantern'], open: [] },
+    roomSets: { hall: ['coffeeRoom'], chamber: ['kitchen'], deadEnd: ['storeroom'] },
   }),
   dwelling({
     ...{ id: 'stoneTower', wall: 'tower_wall', face: 'wall_rubble', floor: 'castle_flags' },

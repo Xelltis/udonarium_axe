@@ -374,6 +374,21 @@ describe('MapEditorThings', () => {
     expect(things.all()[0].look.model).toBe('prop_crate');
   });
 
+  it('has what is picked in another of its colours as one step, where it hangs, and offers none for what has no other', () => {
+    const ids = [setDown('prop_awningGreen', 3.5, 4), setDown('prop_awningGreen', 4.5, 4)];
+    const where = places();
+    things.pick(ids);
+    expect(things.variants().map(({ id }) => id)).toEqual(['prop_awningGreen', 'prop_awningStripe', 'prop_awningNavy']);
+    things.vary(things.variants()[2]);
+    expect(things.all().map(({ look }) => look.model)).toEqual(['prop_awningNavy', 'prop_awningNavy']);
+    expect(places()).toEqual(where);
+    expect(things.all().every(({ lift }) => lift > 1)).toBe(true);
+    state.undo();
+    expect(things.all().map(({ look }) => look.model)).toEqual(['prop_awningGreen', 'prop_awningGreen']);
+    things.pick([setDown('prop_barrel', 8, 8)]);
+    expect(things.variants()).toEqual([]);
+  });
+
   describe('laying things along the way of the hand', () => {
     const wall = () =>
       thingOffShelf(
