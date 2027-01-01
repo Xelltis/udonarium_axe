@@ -250,7 +250,7 @@ export function stairsLaid(
   const risers = Math.min(treads + 1, Math.max(2, Math.round((high - low) / RISER_CELLS)));
   return flightLaid(chunks, ground, grid, flight, (far) => {
     const at = Math.min(treads - 1, Math.floor(far * GROUND_TREADS_PER_CELL + 1e-6));
-    const height = low + ((high - low) * (Math.floor((at / treads) * (risers - 1)) + 1)) / risers;
+    const height = low + ((high - low) * (Math.floor((at * (risers - 1)) / treads) + 1)) / risers;
     return { height, face, dressed: true };
   });
 }

@@ -38,6 +38,43 @@ function areaOf(points: Float32Array, triangles: Uint32Array, way: readonly [num
   return Math.round((sum / 2500) * 1000) / 1000;
 }
 
+/** How many points of a mesh, looked down on aslant from a side, show the back of a drop: what a gap in those before it lets be seen. */
+function seenFromBehind({ points, triangles, faces }: SteppedMesh, turn: number): number {
+  const [aside, over] = [(turn * Math.PI) / 180, (38 * Math.PI) / 180];
+  // Down the screen is the way y runs: the eye is before the board, and looks along this.
+  const ahead = [Math.sin(aside) * Math.cos(over), -Math.cos(aside) * Math.cos(over), -Math.sin(over)];
+  const right = [Math.cos(aside), Math.sin(aside), 0];
+  const up = [-Math.sin(aside) * Math.sin(over), Math.cos(aside) * Math.sin(over), -Math.cos(over)];
+  const off = 800;
+  const depths = new Float32Array((2 * off) ** 2).fill(Infinity);
+  const isBack = new Uint8Array(depths.length);
+  const along = (way: readonly number[], of: Float32Array, at: number) =>
+    way[0] * of[at * 3] + way[1] * of[at * 3 + 1] + way[2] * of[at * 3 + 2];
+  const draw = (of: Float32Array, list: Uint32Array, back: (at: number) => boolean) => {
+    for (let t = 0; t < list.length; t += 3) {
+      const at = [list[t], list[t + 1], list[t + 2]];
+      const [x, y, z] = [right, up, ahead].map((way) => at.map((one) => along(way, of, one)));
+      const turned = (y[1] - y[2]) * (x[0] - x[2]) + (x[2] - x[1]) * (y[0] - y[2]);
+      if (Math.abs(turned) < 1e-6) continue;
+      const mark = back(at[0]) ? 1 : 0;
+      for (let j = Math.ceil(Math.min(...y)); j <= Math.max(...y); j++) {
+        for (let i = Math.ceil(Math.min(...x)); i <= Math.max(...x); i++) {
+          const u = ((y[1] - y[2]) * (i - x[2]) + (x[2] - x[1]) * (j - y[2])) / turned;
+          const v = ((y[2] - y[0]) * (i - x[2]) + (x[0] - x[2]) * (j - y[2])) / turned;
+          if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+          const depth = u * z[0] + v * z[1] + (1 - u - v) * z[2];
+          const place = (j + off) * 2 * off + i + off;
+          if (depth > depths[place] - 1e-3) continue;
+          [depths[place], isBack[place]] = [depth, mark];
+        }
+      }
+    }
+  };
+  draw(points, triangles, () => false);
+  for (const face of faces) draw(face.points, face.triangles, (at) => along(ahead, face.normals, at) > 1e-6);
+  return isBack.reduce((sum, one) => sum + one, 0);
+}
+
 describe('steppedGroundMesh()', () => {
   it('covers the board once over with tops, and drops sheer on every side of a terrace, its faces looking out', () => {
     const mesh = meshOf(placesIn(2, 2, 5, 4), () => rock(1.5));
@@ -220,6 +257,40 @@ describe('steppedGroundMesh()', () => {
       }
     }
   });
+
+  describe.each([GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
+    'over ground levelled free of the cells of hexes, on a grid of kind %s',
+    (type) => {
+      const { hexes, box } = boardShapeOf(8, 8, 50, type);
+      it('has an edge straight on over the cells wherever it lies, but where no more than the tip of a cell is past it', () => {
+        for (const isAcross of [true, false]) {
+          for (let line = 2; line < 4; line += 0.25) {
+            const places = isAcross ? placesIn(0, line, 8, 7) : placesIn(line, 0, 7, 8);
+            const { edges } = steppedGroundPlan(hexes, box, groundSurfaceOf(layTreads([], places, () => rock(1))), 50);
+            const along = (at: { x: number; y: number }) => (isAcross ? at.y : at.x) / 50;
+            const aside = (at: { x: number; y: number }) => (isAcross ? at.x : at.y) / 50;
+            const ends = edges
+              .flatMap(({ from, to }) => [from, to])
+              .filter((at) => along(at) < 5 && aside(at) > 1.2 && aside(at) < 5.8);
+            expect(ends.length).toBeGreaterThan(6);
+            expect(Math.max(...ends.map((at) => Math.abs(along(at) - line)))).toBeLessThan(0.2);
+          }
+        }
+      });
+
+      it('leaves no gap in its drops, whatever steps go across the sides of its cells', () => {
+        for (const aside of [0, 1, 2, 3]) {
+          // Steps one upon another round a point of the board, each a few treads in from the one under it.
+          const stepped = (a: number, b: number) =>
+            rock(4 - Math.floor(Math.max(Math.abs(a + 0.5 - 16 - aside), Math.abs(b + 0.5 - 16)) / 3) * 0.75);
+          const ground = groundSurfaceOf(layTreads([], placesIn(1, 1, 7.5, 7), stepped));
+          const mesh = steppedGroundMesh(hexes, box, ground, 50);
+          // A point where two edges only just meet may be told either way.
+          for (const turn of [20, 110, 200, 290]) expect(seenFromBehind(mesh, turn)).toBeLessThan(3);
+        }
+      });
+    }
+  );
 
   describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])(
     'laid again as a hand shapes it, on a grid of kind %s',

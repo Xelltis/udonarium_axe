@@ -142,6 +142,12 @@ function isFlight({ dressed, slope }: Patch): boolean {
   return dressed || !!slope;
 }
 
+/** Whether two patches lie flat alike, in the same stuff. */
+function isAlike(one: Patch, other: Patch): boolean {
+  if (one.slope || other.slope) return false;
+  return one.height === other.height && one.face === other.face && one.dressed === other.dressed;
+}
+
 /** What lies flat at a height in the stuff of a patch. */
 function levelled({ face, dressed }: Patch, height: number): Patch {
   return { height, face, dressed };
@@ -921,7 +927,11 @@ function hexBoardOf(hexes: readonly (readonly Point[])[], gridSize: number): Hex
 /** How far out towards a corner of a hex the tread lies that tells of all before it: clear of the walls on either side as of the next cell. */
 const PART_AT = 0.62;
 
-/** The treads lying in a cell of a hex board, those of its rim that belong to the next cell read as the nearest of its own. */
+/**
+ * The treads lying in a cell of a hex board. Those of its rim that belong to the next cell are read as the nearest of its
+ * own, for ground levelled cell by cell to end at the sides of its cells; but where a line goes across the cells, as the
+ * edge of a terrace drawn free of them does, as what lies there, for it to go straight on from one cell to the next.
+ */
 class HexPatches {
   private readonly known: (Patch | undefined)[] = [];
   private one: Patch | null | undefined;
@@ -988,9 +998,27 @@ class HexPatches {
       const [i, j] = [Math.floor((x + towardX * k) / step), Math.floor((y + towardY * k) / step)];
       if (!isWithin(shape.outline, { x: (i + 0.5) * step, y: (j + 0.5) * step }, margin)) continue;
       const own = patchOf(this.ground, i, j);
-      if (!isFlight(own)) return own;
+      if (!isFlight(own)) return isAlike(here, own) || this.goesOn(here, a, b, margin) ? here : own;
     }
     return here;
+  }
+
+  /** Whether the nearest tread of its own in the row, or in the column, of one past its rim lies as that does. */
+  private goesOn(here: Patch, a: number, b: number, margin: number): boolean {
+    const { outline, middle, step } = this.shape;
+    const [x, y] = [(a + 0.5) * step, (b + 0.5) * step];
+    for (const [da, db] of [
+      [Math.sign(middle.x - x), 0],
+      [0, Math.sign(middle.y - y)],
+    ]) {
+      if (da === 0 && db === 0) continue;
+      for (let k = 1; k <= GROUND_TREADS_PER_CELL; k++) {
+        if (!isWithin(outline, { x: x + da * k * step, y: y + db * k * step }, margin)) continue;
+        if (isAlike(here, patchOf(this.ground, a + da * k, b + db * k))) return true;
+        break;
+      }
+    }
+    return false;
   }
 
   /**
@@ -1054,7 +1082,8 @@ class HexPatches {
       const far = outline.map((corner) => Math.hypot(corner.x - x, corner.y - y));
       return sides[far.indexOf(Math.min(...far))];
     }
-    const k = Math.min(1, (step * 0.2) / Math.max(1e-6, Math.hypot(middle.x - x, middle.y - y)));
+    // Just within the rim, and no further: what its top wears there is to be what the drop beside it is of.
+    const k = Math.min(1, (step * 0.02) / Math.max(1e-6, Math.hypot(middle.x - x, middle.y - y)));
     return this.at(Math.floor((x + (middle.x - x) * k) / step), Math.floor((y + (middle.y - y) * k) / step));
   }
 
@@ -1071,8 +1100,7 @@ class HexPatches {
       for (let a = a0; a <= a1; a++) {
         const patch = this.at(a, b);
         one ??= patch;
-        const isAlike = patch.height === one.height && patch.face === one.face && patch.dressed === one.dressed;
-        if (patch.height === null || patch.slope || !isAlike) return null;
+        if (patch.height === null || !isAlike(patch, one)) return null;
       }
     }
     return one;
