@@ -197,6 +197,14 @@ function sameParts<T>(a: readonly T[], b: readonly T[]): boolean {
 }
 
 /**
+ * Whether what throws a shadow in two lots of things drawn is the same, whatever else may have come or gone: as the lamp on
+ * a wall that is drawn low, which goes with it while the view turns.
+ */
+export function sameThrowers<T>(a: readonly T[], b: readonly T[], throwsShadow: (one: T) => boolean): boolean {
+  return a === b || sameValue(a.filter(throwsShadow), b.filter(throwsShadow));
+}
+
+/**
  * Whether two values are the same in every value. A list is weighed one entry at a time, so that the
  * entries a scene built again carries over as they were are passed over without being written out.
  */

@@ -4,6 +4,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import {
   EMPTY_TABLE_WORLD,
   sameTableWorld,
+  sameThrowers,
   type TableWorld,
   tableWorldOf,
 } from '@axe/domain/tabletop/world/table-world';
@@ -122,6 +123,19 @@ describe('the table world', () => {
 
   it('gives a board no picture where its picture cannot be read', () => {
     expect(tableWorldOf(table()).board!.pictureUrl).toBe('');
+  });
+
+  it('tells whether what throws a shadow is the same, built again or not, whatever throws none has come or gone', () => {
+    const [wall, lamp] = [
+      { id: 'wall', x: 1 },
+      { id: 'lamp', x: 2, dark: true },
+    ];
+    const same = (a: (typeof lamp | typeof wall)[], b: (typeof lamp | typeof wall)[]) =>
+      sameThrowers<{ id: string; x: number; dark?: boolean }>(a, b, ({ dark }) => !dark);
+
+    expect(same([wall, lamp], [{ ...wall }])).toBe(true);
+    expect(same([wall, lamp], [{ ...wall, x: 3 }, lamp])).toBe(false);
+    expect(same([wall], [wall, { ...wall, id: 'other' }])).toBe(false);
   });
 
   it('draws nothing for no table', () => {

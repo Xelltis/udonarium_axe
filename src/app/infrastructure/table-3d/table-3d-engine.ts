@@ -12,7 +12,7 @@ import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorldSpellWall } from '@axe/domain/tabletop/world/spell-walls';
 import type { GroundFaceMesh } from '@axe/domain/tabletop/world/stepped-ground-mesh';
-import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
+import { sameThrowers, type TableWorld, type TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { lightUnder, skyUnder, type WeatherOverhead } from '@axe/domain/tabletop/world/weather/under-weather';
 import { AreaLayer } from '@axe/infrastructure/table-3d/areas/area-layer';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
@@ -50,7 +50,7 @@ import { readiesAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import { SkyLayer } from '@axe/infrastructure/table-3d/sky-layer';
 import { SolidLayer } from '@axe/infrastructure/table-3d/solid-layer';
 import { SpellWallLayer } from '@axe/infrastructure/table-3d/spell-wall-layer';
-import { SpriteLayer } from '@axe/infrastructure/table-3d/sprite-layer';
+import { SpriteLayer, throwsShadow } from '@axe/infrastructure/table-3d/sprite-layer';
 import type {
   Table3dArea,
   Table3dCamera,
@@ -509,10 +509,10 @@ class ThreeTableEngine implements Table3dEngine {
     this.coins.set(world.coins);
     this.solids.set(world.solids);
     this.solids.setGuides(world.guides);
-    if (world.models !== this.laidModels) {
+    const before = { models: this.laidModels, sprites: this.laidSprites };
+    if (world.models !== before.models) {
       this.laidModels = world.models;
       this.models.set(world.models);
-      this.lights.piecesMoved();
     }
     this.laidBackdrops = world.backdrops;
     this.standBackdrops();
@@ -530,10 +530,11 @@ class ThreeTableEngine implements Table3dEngine {
         : null;
     this.weather.layOver(lies);
     this.areas.layOver(lies);
-    if (world.sprites !== this.laidSprites) {
-      this.laidSprites = world.sprites;
-      this.lights.piecesMoved();
-    }
+    this.laidSprites = world.sprites;
+    const areThrowersSame =
+      sameThrowers(before.models, world.models, ({ throwsNoShadow }) => !throwsNoShadow) &&
+      sameThrowers(before.sprites, world.sprites, throwsShadow);
+    if (!areThrowersSame) this.lights.piecesMoved();
     this.forgetPictures(world);
     this.changed = true;
   }
