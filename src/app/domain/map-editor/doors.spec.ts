@@ -21,7 +21,7 @@ import { builtOn, roomAt } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import { besideCell } from '@axe/domain/tabletop/cell-sides';
-import { DOOR_KINDS, DOOR_MODELS } from '@axe/domain/tabletop/dungeon/furnishing-models';
+import { DOOR_KINDS, DOOR_MODELS, DOORS_THICK } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
@@ -47,13 +47,21 @@ describe('doors', () => {
       const things = openedAt(room, down, 'door', beside(down), builder, kind);
       expect(doorKindAt(builtOn(things, grid), down)).toBe(kind);
       expect(doorIn(things, down)).toMatchObject({
-        ...{ width: 0.25, depth: 1, turn: 0 },
+        ...{ width: DOORS_THICK[kind] ?? 0.25, depth: 1, turn: 0 },
         look: { model: DOOR_MODELS[kind], modelTurn: '90', height: 2.5, images: { wall: kind } },
       });
     }
     const own = openedAt(room, down, 'door', beside(down), builder);
     expect(doorKindAt(builtOn(own, grid), down)).toBeNull();
     expect(doorKindAt(builtOn(room, grid), down)).toBeUndefined();
+  });
+
+  it('is as thick as it is made for its walls, put in place of a thinner one as well', () => {
+    for (const cell of [across, down]) {
+      const thin = openedAt(room, cell, 'door', beside(cell), builder, 'door_wood');
+      const thick = doorIn(openedAt(thin, cell, 'door', beside(cell), builder, 'door_horseshoe'), cell);
+      expect([thick.width, thick.depth].sort()).toEqual([DOORS_THICK.door_horseshoe, 1]);
+    }
   });
 
   it('puts another door in place of one, standing as it stood and locked and open as it was', () => {

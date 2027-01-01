@@ -268,6 +268,23 @@ describe('wallJoinsOf()', () => {
     expect(sidesOf(lane, 'lane', cellAt(8, 3))).toEqual([0, 0]);
   });
 
+  it('tells the nook where two walls of a court meet on hexes for out of doors, as the rest of it is', () => {
+    const hexes = cellGridOf(16, 14, 50, GridType.HEX_VERTICAL);
+    const boxes = [
+      { col: 1, row: 1, width: 13, height: 6 },
+      { col: 1, row: 6, width: 5, height: 6 },
+      { col: 9, row: 6, width: 5, height: 6 },
+    ];
+    const cells = [...new Set(boxes.flatMap((box) => cellsOfBox(box, hexes, 'mud_wall').edge))];
+    const joins = wallJoinsOf(hexes, [{ owner: 'house', model: 'mud_wall', gap: null, cells }]).get('house')!;
+    const left = cellCenterOf(hexes, cellIndexOf(hexes, 5, 6)).x;
+    const right = cellCenterOf(hexes, cellIndexOf(hexes, 9, 6)).x;
+    const along = joins.filter(({ x, y }) => x > left + 1 && x < right - 1 && y > 260 && y < 380);
+    expect(along.length).toBeGreaterThan(2);
+    // The room to the north of it, and the court to the south.
+    for (const { arms } of along) expect(arms.map(({ indoors }) => indoors!.filter(Boolean).length)).toEqual([1, 1]);
+  });
+
   it.each(['pier', 'stump'] as const)('stands a %s alone, reaching out to nothing and reached by nothing', (look) => {
     const joins = wallJoinsOf(grid, [{ ...wall('alone', [at(1, 1)]), look }, wall('beside', [at(2, 1), at(3, 1)])]);
 

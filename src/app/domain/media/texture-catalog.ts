@@ -104,6 +104,8 @@ export const TEXTURE_IDS = [
   'shrine_paving',
   'ship_planks',
   'deck_planks',
+  'terracotta_tiles',
+  'earth_floor',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -167,6 +169,8 @@ const WIDE_TILES: readonly TextureId[] = [
   'shrine_paving',
   'ship_planks',
   'deck_planks',
+  'terracotta_tiles',
+  'earth_floor',
 ];
 
 /**
@@ -275,6 +279,8 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   shrine_paving: '#787668',
   ship_planks: '#4d3d2d',
   deck_planks: '#87775f',
+  terracotta_tiles: '#9d5b37',
+  earth_floor: '#876240',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
@@ -454,6 +460,8 @@ export const DUNGEON_PROP_IDS = [
   'stair_down',
   'stair_spiral',
   'stair_up',
+  'door_horseshoe',
+  'door_mudlow',
 ] as const;
 
 export type DungeonPropId = (typeof DUNGEON_PROP_IDS)[number];
@@ -462,7 +470,7 @@ export const DUNGEON_PROP_ASSET_URLS: Record<DungeonPropId, string> = servedFrom
 
 export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   door_bulkhead: '#818285',
-  door_cabin: '#aa9d82',
+  door_cabin: '#583318',
   door_classroom: '#9f9278',
   door_fusuma: '#7c6f59',
   door_lattice: '#51402f',
@@ -480,4 +488,6 @@ export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   stair_down: '#4c4b49',
   stair_spiral: '#5a5856',
   stair_up: '#4c4b49',
+  door_horseshoe: '#82532f',
+  door_mudlow: '#916d4a',
 };

@@ -130,9 +130,11 @@ door_bulkhead c3f7f44caf33c26d
 door_cabin c1657c6570293894
 door_classroom e939581d7cbbd110
 door_fusuma cb038b4d5e888193
+door_horseshoe 3edd5385e7d1b15b
 door_iris 1230e5fe2a2fc6fa
 door_iron_grate a670a7f46be6ec01
 door_lattice 69d855b13a18b284
+door_mudlow 8a40ee188dc25fc4
 door_pressure d866ea806efafb40
 door_saloon 03f9ac99dec33ea5
 door_segment e060f68a2483d637
@@ -186,6 +188,7 @@ mount_low b7eb589de8854774
 mount_lowDesert f0de339f952c721e
 mount_lowSnow 9a50a738793ebac7
 mount_lowVolcano eb02f2de545e33d7
+mud_wall b03cd683ae21a417
 palisade_spikes a8218a75dfebf5f7
 pier_wood 4ddb111060a56011
 plank_wall 2f25069cdea1eded
@@ -216,6 +219,7 @@ prop_beehives 8f9e338cea8df2ea
 prop_belfry 23d44bb8da3bf68c
 prop_bicycle 96a9b821e2e749bf
 prop_blackboard 47a87dbe20f9ae72
+prop_blackTent 710e6a0fba088c69
 prop_bloodSigil a9f9fc2364a763da
 prop_bloodSplatter 77ef8d96244e4c4d
 prop_blueCarpet 7cc65e88672f98af
@@ -225,9 +229,11 @@ prop_bookPile a53700a845c71238
 prop_bookshelf 0b980ef41826ad9e
 prop_boothSofa bca0afe2772dff01
 prop_bowsprit 7e462fc5771a7372
+prop_brassTray 8ce780812b53ff80
 prop_breadOven e44bedac191a2ce0
 prop_brokenColumn f176a2cc7b2baa91
 prop_bunkBed a1a88f63e651c994
+prop_buriedColumns 6dc666816694dfe6
 prop_byobu 1178044d0edc74da
 prop_cableRun b32b3c63e31506db
 prop_cage 0b620e3e9dd99d83
@@ -245,6 +251,7 @@ prop_chairWood 8262dd7f3bd15af9
 prop_chartTable 8ce79374796040d8
 prop_chestWood 2716a61ab2a8fbba
 prop_chozuya 8c81d403ac3938cc
+prop_clayOven 03a924e22d541b52
 prop_cobweb e5858759072ae661
 prop_coffin 715048be01f7bb1c
 prop_containerBlue ec2ecaf27fde52c8
@@ -265,6 +272,7 @@ prop_crystalPedestal 8be09add16ca89a6
 prop_cupboard 6f21d4d19270fac3
 prop_desk 3d5ab7d02146b931
 prop_dishAntenna 185539e873c1e67d
+prop_divan b46da2fdc30d1977
 prop_drainPipe b5e1b20895f6c64d
 prop_dumpster 170e68a0724e2b51
 prop_eggNest e70b35d9af8e8ebf
@@ -377,12 +385,14 @@ prop_refrigerator 2cde8a2f52c32050
 prop_roadArrow 5d1ca6f8ea512266
 prop_roadBarrier 06a8a309421c86e8
 prop_robotArm 429160ee4de8482b
+prop_ropeWell e8e5b97f738d7064
 prop_rouletteTable 3f6f644bc1603bef
 prop_roundTable 977c758fab7cf72a
 prop_rover 75b8d04549ad914b
 prop_rowboat 1fd7a54472582014
 prop_rubble 8c90f620fb7f1f2d
 prop_rugMedallion 3d03b51ba3b5b4c9
+prop_rugStack c6fbfe2d9de1196e
 prop_runestone fd815dd27bbb82d0
 prop_safe f95bd17ea55cd4c9
 prop_sailboat b8ecf45b65567bc5
@@ -395,6 +405,7 @@ prop_scienceTable a625c9a76f75ef90
 prop_scorchMark a35a8764305ce7b9
 prop_sentryGun 526290da43ccdccf
 prop_serverRacks 8940f2eb7656f470
+prop_shadeCloth c8a3441c6d895cb6
 prop_shelfGoods 03533105a1ac3943
 prop_shipTerminal c0c3d6d818a52581
 prop_shoeLockers 6546efb688ca8aba
@@ -462,6 +473,7 @@ prop_wardrobe bb8ab05e9ef8b71e
 prop_warTable 142f7521936ae0ca
 prop_washingMachine 72dbec44bd01dfc7
 prop_waterBasin e627ee750f43e338
+prop_waterJars bbcbbd37b917246f
 prop_weaponRack cf1c1b01ebba415a
 prop_whiteboard d287f8bed0d354ae
 prop_woodenGraves 7bfab6589166e860

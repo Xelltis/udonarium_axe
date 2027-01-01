@@ -274,7 +274,11 @@
       "door_wicket": "竹编柴扉",
       "ship_planks": "船舱木板",
       "door_cabin": "船舱门",
-      "deck_planks": "船甲板"
+      "deck_planks": "船甲板",
+      "terracotta_tiles": "陶土砖",
+      "earth_floor": "泥土地面",
+      "door_horseshoe": "马蹄形拱门",
+      "door_mudlow": "土屋矮门"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -4486,7 +4490,12 @@
           "sternBench": "船尾窗座",
           "chartTable": "海图桌",
           "netsBarrels": "木桶与渔网",
-          "port": "炮门"
+          "port": "炮门",
+          "divan": "靠墙长榻",
+          "brassTray": "地毯与黄铜托盘",
+          "rugStack": "叠放的地毯",
+          "waterJars": "陶水罐",
+          "clayOven": "土窑炉"
         },
         "summary": {
           "title": "地下城概要",
@@ -4592,7 +4601,9 @@
           "door_classroom": "教室推拉门",
           "door_lattice": "格子门",
           "door_wicket": "竹编柴扉",
-          "door_cabin": "船舱门"
+          "door_cabin": "船舱门",
+          "door_horseshoe": "马蹄形拱门",
+          "door_mudlow": "土屋矮门"
         },
         "kind": {
           "battlefield": "战场",
@@ -7689,7 +7700,17 @@
         "model_prop_anchor": "船锚",
         "model_prop_boatChocks": "架上小艇",
         "model_prop_flagSkull": "骷髅旗",
-        "model_prop_flagPlain": "船旗"
+        "model_prop_flagPlain": "船旗",
+        "model_mud_wall": "土坯墙",
+        "model_prop_divan": "靠墙长榻",
+        "model_prop_brassTray": "地毯与黄铜托盘",
+        "model_prop_rugStack": "叠放的地毯",
+        "model_prop_waterJars": "陶水罐",
+        "model_prop_clayOven": "土窑炉",
+        "model_prop_ropeWell": "辘轳井",
+        "model_prop_blackTent": "游牧黑帐篷",
+        "model_prop_shadeCloth": "遮阳布",
+        "model_prop_buriedColumns": "沙埋石柱"
       },
       "shelf": {
         "search": "搜索素材",
@@ -7752,7 +7773,8 @@
         "of_tree": "树木",
         "of_wafu": "和风",
         "of_school": "学校·操场",
-        "of_sea": "船与海"
+        "of_sea": "船与海",
+        "of_desert": "沙漠"
       },
       "floors": {
         "of_all": "全部",
@@ -8005,7 +8027,9 @@
         "kind_captain": "船长室",
         "kind_gunDeck": "火炮甲板",
         "kind_berth": "船员舱",
-        "kind_hold": "货舱"
+        "kind_hold": "货舱",
+        "style_mudHouse": "土坯房",
+        "kind_salon": "客厅"
       },
       "soft": {
         "title": "涂绘方式",

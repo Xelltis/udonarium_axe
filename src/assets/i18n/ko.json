@@ -274,7 +274,11 @@
       "door_wicket": "대나무 쪽문",
       "ship_planks": "배 안 마루",
       "door_cabin": "선실 문",
-      "deck_planks": "배 갑판"
+      "deck_planks": "배 갑판",
+      "terracotta_tiles": "테라코타 타일",
+      "earth_floor": "흙바닥",
+      "door_horseshoe": "말굽 아치 문",
+      "door_mudlow": "흙집의 낮은 문"
     },
     "reorder": {
       "toTop": "맨 위로",
@@ -4486,7 +4490,12 @@
           "sternBench": "선실 창가 의자",
           "chartTable": "해도 탁자",
           "netsBarrels": "통과 어망",
-          "port": "포문"
+          "port": "포문",
+          "divan": "벽붙이 긴 의자",
+          "brassTray": "깔개와 놋쇠 쟁반",
+          "rugStack": "쌓아 둔 깔개",
+          "waterJars": "질그릇 물항아리",
+          "clayOven": "흙가마"
         },
         "summary": {
           "title": "던전 개요",
@@ -4592,7 +4601,9 @@
           "door_classroom": "교실 미닫이문",
           "door_lattice": "격자문",
           "door_wicket": "대나무 쪽문",
-          "door_cabin": "선실 문"
+          "door_cabin": "선실 문",
+          "door_horseshoe": "말굽 아치 문",
+          "door_mudlow": "흙집의 낮은 문"
         },
         "kind": {
           "battlefield": "전장",
@@ -7689,7 +7700,17 @@
         "model_prop_anchor": "닻",
         "model_prop_boatChocks": "받침대 위 보트",
         "model_prop_flagSkull": "해골 깃발",
-        "model_prop_flagPlain": "배 깃발"
+        "model_prop_flagPlain": "배 깃발",
+        "model_mud_wall": "흙벽돌 벽",
+        "model_prop_divan": "벽붙이 긴 의자",
+        "model_prop_brassTray": "깔개와 놋쇠 쟁반",
+        "model_prop_rugStack": "쌓아 둔 깔개",
+        "model_prop_waterJars": "질그릇 물항아리",
+        "model_prop_clayOven": "흙가마",
+        "model_prop_ropeWell": "두레박 우물",
+        "model_prop_blackTent": "유목민의 검은 천막",
+        "model_prop_shadeCloth": "차양 천",
+        "model_prop_buriedColumns": "모래에 묻힌 기둥"
       },
       "shelf": {
         "search": "소재 찾기",
@@ -7752,7 +7773,8 @@
         "of_tree": "나무",
         "of_wafu": "일본풍",
         "of_school": "학교·운동장",
-        "of_sea": "배와 바다"
+        "of_sea": "배와 바다",
+        "of_desert": "사막"
       },
       "floors": {
         "of_all": "전체",
@@ -8005,7 +8027,9 @@
         "kind_captain": "선장실",
         "kind_gunDeck": "포열 갑판",
         "kind_berth": "선원실",
-        "kind_hold": "선창"
+        "kind_hold": "선창",
+        "style_mudHouse": "흙벽돌 집",
+        "kind_salon": "응접실"
       },
       "soft": {
         "title": "칠하는 방법",

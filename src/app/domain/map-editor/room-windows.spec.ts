@@ -82,6 +82,24 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(windowsTurnedToGarden(inside, room, builder)).toBe(inside);
     });
 
+    it('are small ones set apart in a house of mud brick, and lattices as large as doors on the side of its court alone', () => {
+      const bare = roomBuilt([], BOX, roomStyleOf('mudHouse'), 2, builder);
+      const inside = lit(bare, 'mudHouse', 'salon');
+      const small = windowsOf(inside);
+      expect(small.length).toBeGreaterThan(1);
+      const cols = small.map(({ col }) => col).sort((one, other) => one - other);
+      expect(cols.every((col, at) => at === 0 || col - cols[at - 1] > 1)).toBe(true);
+      const room = roomAt(builtOn(inside, grid), grid, cellIndexOf(grid, 8, 7))!;
+      const isGarden = (cell: number) => cellColRow(grid, cell).row > 10;
+      const turned = windowsTurnedToGarden(inside, room, { ...builder, isGarden });
+      expect(windowsOf(turned)).toEqual([]);
+      const lattices = turned.filter(({ look }) => look.wallLook === 'grate');
+      expect(lattices.length).toBeGreaterThan(1);
+      expect(lattices.every(({ y, look }) => y > 8 && !look.blocksSight)).toBe(true);
+      const again = roomAt(builtOn(turned, grid), grid, cellIndexOf(grid, 8, 7))!;
+      expect(windowsTurnedToGarden(turned, again, { ...builder, isGarden })).toBe(turned);
+    });
+
     it('are none in a room kept for things, nor in the wall it shares with another room', () => {
       const style = roomStyleOf('school');
       const bare = roomBuilt([], BOX, style, 2, builder);

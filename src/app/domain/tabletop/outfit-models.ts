@@ -173,6 +173,10 @@ export const OUTFIT_MODELS: readonly OutfitRow[] = [
   ['prop_boatChocks', 3.16, 1.06, 0.8, 3.16, true, false],
   ['prop_flagSkull', 1.79, 0.3, 2.64, 1.79, false, false],
   ['prop_flagPlain', 1.79, 0.3, 2.64, 1.79, false, false],
+  ['prop_ropeWell', 1.72, 1.667, 1.66, 1.72, true, false],
+  ['prop_blackTent', 6.2, 4.769, 1.24, 6.2, false, false],
+  ['prop_shadeCloth', 3.8, 3.8, 1.88, 3.8, false, false],
+  ['prop_buriedColumns', 2.528, 1.998, 1.2, 2.5, true, false],
 ];
 
 const OUTFIT_IDS: ReadonlySet<string> = new Set(OUTFIT_MODELS.map(([id]) => id));

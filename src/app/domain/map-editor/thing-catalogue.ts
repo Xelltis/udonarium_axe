@@ -22,7 +22,7 @@ prop_fireplace prop_forge prop_goodsShelf prop_jukebox prop_ladder prop_lever pr
 prop_shelfGoods prop_shrine prop_slotMachine prop_throneSigil prop_treasureChest prop_vendingMachine
 prop_wardrobe prop_weaponRack prop_writingDesk prop_serverRacks prop_controlConsole prop_labBench prop_hydroponics
 prop_crewBunks prop_cryoPod prop_specimenTank prop_tansu prop_tokonoma prop_kamado prop_blackboard
-prop_shoeLockers prop_handWash light_sconce`.split(/\s+/)
+prop_shoeLockers prop_handWash prop_divan prop_clayOven prop_waterJars light_sconce`.split(/\s+/)
 );
 
 /**
@@ -104,7 +104,15 @@ export function modelledLook(
 /** The models stood in as much as beside: a piece walks into one at the height of the floor, rather than round it or up onto it. */
 const WALKED_INTO: ReadonlySet<string> = new Set([
   ...['prop_transporter', 'prop_torii', 'prop_soccerGoal', 'prop_mast', 'prop_mastFurled', 'prop_mastSails'],
-  ...['prop_shrouds', 'prop_bowsprit', 'prop_anchor', 'prop_flagSkull', 'prop_flagPlain'],
+  ...[
+    'prop_shrouds',
+    'prop_bowsprit',
+    'prop_anchor',
+    'prop_flagSkull',
+    'prop_flagPlain',
+    'prop_blackTent',
+    'prop_shadeCloth',
+  ],
 ]);
 
 /** The models that give light where they stand, and the kind of lamp each is lit as; the lamp is put out or changed as any other is. */
@@ -113,7 +121,7 @@ const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
   ...(['prop_streetLamp', 'lamp_post', 'prop_foodStall', 'prop_workLight', 'prop_sternLantern'] as const).map(
     (id) => [id, LightPreset.LANTERN] as const
   ),
-  ...(['prop_irori', 'prop_kamado', 'prop_fireplace', 'prop_forge', 'hearth'] as const).map(
+  ...(['prop_irori', 'prop_kamado', 'prop_clayOven', 'prop_fireplace', 'prop_forge', 'hearth'] as const).map(
     (id) => [id, LightPreset.BRAZIER] as const
   ),
 ]);

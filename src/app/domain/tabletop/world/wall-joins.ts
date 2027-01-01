@@ -203,7 +203,7 @@ function armTo(from: CellPoint, to: CellPoint): Pick<WallArm, 'deg' | 'lengthPx'
 
 /**
  * Whether a cell is a way through left in a wall with nothing hung in it: one cell with what is built on either side of
- * it, and not so on past it, as a lane between two houses is.
+ * it that parts the ground before it from the ground past it, and not so on past it, as a lane between two houses is.
  */
 function isWayThrough(cell: number, grid: CellGrid, built: BuiltOver): boolean {
   if (!besideCell(grid, cell).some((next) => next >= 0 && built.has(next))) return false;
@@ -214,11 +214,13 @@ function isWayThrough(cell: number, grid: CellGrid, built: BuiltOver): boolean {
     const side = Array.from({ length: half }, (_, one) => one).find((one) => isBuilt(one) && isBuilt(one + half));
     return side ?? null;
   };
-  const side = pinchedFrom(cell);
-  if (side === null) return false;
+  if (pinchedFrom(cell) === null) return false;
   const beside = cellsBySide(grid, cell);
-  const past = beside.filter((next, at) => at % (beside.length / 2) !== side && next >= 0 && !built.has(next));
-  return past.length > 1 && past.every((next) => pinchedFrom(next) === null);
+  const isOpen = (at: number) => beside[at] >= 0 && !built.has(beside[at]);
+  // Open on one side of it alone, it is a nook between two walls that meet.
+  const ways = beside.filter((_, at) => isOpen(at) && !isOpen((at + beside.length - 1) % beside.length));
+  const past = beside.filter((_, at) => isOpen(at));
+  return ways.length > 1 && past.every((next) => pinchedFrom(next) === null);
 }
 
 /** The cells of a board that lie out of doors: those come to from its edge with nothing built between, and not by a way through left in a wall. */

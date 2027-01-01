@@ -233,6 +233,11 @@ export const FURNISHING_IDS = [
   'sternBench',
   'chartTable',
   'netsBarrels',
+  'divan',
+  'brassTray',
+  'rugStack',
+  'waterJars',
+  'clayOven',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

@@ -274,7 +274,11 @@
       "door_wicket": "枝折戸",
       "ship_planks": "船内の床板",
       "door_cabin": "船室の戸",
-      "deck_planks": "船の甲板"
+      "deck_planks": "船の甲板",
+      "terracotta_tiles": "素焼きのタイル",
+      "earth_floor": "土の床",
+      "door_horseshoe": "馬蹄形の板戸",
+      "door_mudlow": "土の家の低い板戸"
     },
     "reorder": {
       "toTop": "いちばん上へ",
@@ -4486,7 +4490,12 @@
           "sternBench": "船長室の長椅子",
           "chartTable": "海図の机",
           "netsBarrels": "樽と漁の網",
-          "port": "砲門"
+          "port": "砲門",
+          "divan": "壁沿いの長椅子",
+          "brassTray": "敷物と真鍮の盆",
+          "rugStack": "重ねた敷物",
+          "waterJars": "素焼きの水壺",
+          "clayOven": "土の窯"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -4592,7 +4601,9 @@
           "door_classroom": "教室の引き戸",
           "door_lattice": "格子戸",
           "door_wicket": "枝折戸",
-          "door_cabin": "船室の戸"
+          "door_cabin": "船室の戸",
+          "door_horseshoe": "馬蹄形の板戸",
+          "door_mudlow": "土の家の低い板戸"
         },
         "kind": {
           "battlefield": "戦場",
@@ -7689,7 +7700,17 @@
         "model_prop_anchor": "錨",
         "model_prop_boatChocks": "台に載せた小舟",
         "model_prop_flagSkull": "どくろの旗",
-        "model_prop_flagPlain": "船の旗"
+        "model_prop_flagPlain": "船の旗",
+        "model_mud_wall": "土の家の壁",
+        "model_prop_divan": "壁沿いの長椅子",
+        "model_prop_brassTray": "敷物と真鍮の盆",
+        "model_prop_rugStack": "重ねた敷物",
+        "model_prop_waterJars": "素焼きの水壺",
+        "model_prop_clayOven": "土の窯",
+        "model_prop_ropeWell": "つるべ井戸",
+        "model_prop_blackTent": "遊牧の黒い天幕",
+        "model_prop_shadeCloth": "日よけの布",
+        "model_prop_buriedColumns": "砂に埋もれた柱"
       },
       "shelf": {
         "search": "素材を探す",
@@ -7752,7 +7773,8 @@
         "of_tree": "樹木",
         "of_wafu": "和風",
         "of_school": "学校・校庭",
-        "of_sea": "船と海"
+        "of_sea": "船と海",
+        "of_desert": "砂漠"
       },
       "floors": {
         "of_all": "すべて",
@@ -8005,7 +8027,9 @@
         "kind_captain": "船長室",
         "kind_gunDeck": "砲の部屋",
         "kind_berth": "船員室",
-        "kind_hold": "船倉"
+        "kind_hold": "船倉",
+        "style_mudHouse": "土の家",
+        "kind_salon": "客間"
       },
       "soft": {
         "title": "塗り方",

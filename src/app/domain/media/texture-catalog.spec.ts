@@ -116,6 +116,8 @@ describe('the texture catalog', () => {
       'shrine_paving',
       'ship_planks',
       'deck_planks',
+      'terracotta_tiles',
+      'earth_floor',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

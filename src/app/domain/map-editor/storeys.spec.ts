@@ -2,6 +2,8 @@ import { stepsOfFlight } from '@axe/domain/map-editor/block-stairs';
 import { cellCenter } from '@axe/domain/map-editor/grid-cells';
 import { flightBetween, stairsLaid } from '@axe/domain/map-editor/ground-shapes';
 import { reliefLayerOf } from '@axe/domain/map-editor/relief';
+import { roomBuilt } from '@axe/domain/map-editor/room-making';
+import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
 import {
   type CellLayer,
   createLayer,
@@ -26,6 +28,7 @@ import {
   begunOver,
   floorAtOf,
   floorCellsOf,
+  floorLaidOver,
   removeStorey,
   setStoreyRise,
   SLAB_THICK,
@@ -44,6 +47,7 @@ import {
   cellCount,
   type CellGrid,
   cellGridOf,
+  cellIndexOf,
   cellPolygonOf,
   forEachNeighbourCell,
 } from '@axe/domain/tabletop/fog/cell-grid';
@@ -52,8 +56,10 @@ import { GridType } from '@axe/domain/tabletop/game-table';
 import { groundHeightsOn } from '@axe/domain/tabletop/ground/ground-heights';
 import { FLAT_GROUND } from '@axe/domain/tabletop/ground/ground-surface';
 import { deckLevelsOn } from '@axe/domain/tabletop/move/deck-levels';
+import { isOnCut } from '@axe/domain/tabletop/storeys/storey-tag';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainCovers } from '@axe/domain/tabletop/terrain-box';
+import { roomBuilder } from '@axe/testing/room-builder';
 
 const { placement: _placement, altitude: _altitude, storey: _storey, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
 const LOOK = { name: '2F', top: 'boards', side: 'edge' };
@@ -616,5 +622,56 @@ describe('the storeys of a map on a table', () => {
     })!;
 
     expect(plan.trigger.remove).toEqual([held]);
+  });
+});
+
+describe('the floor of a storey over a house that goes round a court', () => {
+  const builder = roomBuilder(GridType.SQUARE, 24, 18);
+  const { grid } = builder;
+  const boxes = [
+    { col: 2, row: 2, width: 16, height: 7 },
+    { col: 2, row: 8, width: 6, height: 6 },
+    { col: 12, row: 8, width: 6, height: 6 },
+  ];
+  const walls = boxes.reduce<SceneThing[]>(
+    (held, box) => roomBuilt(held, box, roomStyleOf('mudHouse'), 2, builder),
+    []
+  );
+  const floor = new Set(
+    boxes.flatMap(({ col, row, width, height }) =>
+      Array.from({ length: width * height }, (_, at) =>
+        cellIndexOf(grid, col + (at % width), row + Math.floor(at / width))
+      )
+    )
+  );
+
+  it('ends at every wall round it, on the side of the court as well', () => {
+    const { slabs } = floorLaidOver(floor, [], walls, grid);
+    const reach = (x: number, y: number) =>
+      slabs.some(({ col, row, width, height, inset, beside }) => {
+        if (beside) return isOnCut(beside.cut, x - beside.x, y - beside.y);
+        const isAcross = x > col + inset.left && x < col + width - inset.right;
+        return isAcross && y > row + inset.top && y < row + height - inset.bottom;
+      });
+    // Over the rooms and the walls between them, and a little way past the line of a wall at most.
+    for (const [x, y] of [
+      [5.5, 5.5],
+      [9.5, 5.5],
+      [4.5, 8.5],
+      [14.5, 11.5],
+      [9.5, 8.4],
+    ])
+      expect([x, y, reach(x, y)]).toEqual([x, y, true]);
+    for (const [x, y] of [
+      [9.5, 8.7],
+      [7.7, 8.7],
+      [12.3, 8.7],
+      [8.6, 8.9],
+      [7.7, 11.5],
+      [12.3, 11.5],
+      [10.5, 8.9],
+    ])
+      expect([x, y, reach(x, y)]).toEqual([x, y, false]);
+    expect(slabs.length).toBeLessThan(16);
   });
 });

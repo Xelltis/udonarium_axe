@@ -45,6 +45,7 @@ export const SETTLEMENT_MODEL_IDS = [
   'ship_wall',
   'ship_rail_wall',
   'ship_baluster_wall',
+  'mud_wall',
 ] as const;
 
 export type SettlementModelId = (typeof SETTLEMENT_MODEL_IDS)[number];

@@ -10,6 +10,7 @@ import {
   type DoorKind,
   doorModelTurn,
   DOORS_SEEN_OVER,
+  DOORS_THICK,
   GATES_TALL,
 } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { cellCenterOf, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
@@ -20,7 +21,7 @@ import { TerrainViewState } from '@axe/domain/tabletop/terrain';
 /** What hangs in a doorway: which door it is, how it opens, and whether it is drawn as that door rather than out of the parts of the walls. */
 export type DoorHung = Pick<RoomStyle, 'wall' | 'door' | 'doorStyle' | 'hangsOwnDoors'>;
 
-/** How thick a door is, in cells, as a generated dungeon's are. */
+/** How thick most doors are, in cells, as a generated dungeon's are. */
 const DOOR_THICK = 0.25;
 /** How tall a door off the shelf stands until it is hung in a wall, in cells, as it was made. */
 const DOOR_TALL = 2;
@@ -36,6 +37,12 @@ export function doorOfKind(kind: DoorKind): DoorHung {
 export function doorKindOf({ model }: Pick<ThingLook, 'model'>): DoorKind | null {
   const name = bundledNameOf(model);
   return DOOR_KINDS.find((kind) => DOOR_MODELS[kind] === name) ?? null;
+}
+
+/** How thick a door that looks so is, in cells. */
+function doorThickOf(look: Pick<ThingLook, 'model'>): number {
+  const kind = doorKindOf(look);
+  return (kind && DOORS_THICK[kind]) ?? DOOR_THICK;
 }
 
 /** How a door looks, shut and so tall, a wall running across the board from side to side beside it. */
@@ -60,7 +67,7 @@ export function doorLook(hung: DoorHung, name: string, height: number, face: str
 /** A kind of door as it is taken off the shelf, a gate as tall as the fence it is made for. */
 export function doorInHand(kind: DoorKind, name: string, face: string): ThingInHand {
   const look = doorLook(doorOfKind(kind), name, GATES_TALL[kind] ?? DOOR_TALL, face);
-  return { width: 1, depth: DOOR_THICK, turn: 0, lift: 0, look };
+  return { width: 1, depth: doorThickOf(look), turn: 0, lift: 0, look };
 }
 
 /** Which way the model of a door is turned within its block, drawn as itself in one made deep rather than wide. */
@@ -97,8 +104,8 @@ export function doorAcross(
     id: newId(),
     x: middle.x / grid.sizePx,
     y: middle.y / grid.sizePx,
-    width: isDeep ? DOOR_THICK : 1,
-    depth: isDeep ? 1 : DOOR_THICK,
+    width: isDeep ? doorThickOf(look) : 1,
+    depth: isDeep ? 1 : doorThickOf(look),
     turn: facing !== null && hungAcross(way, facing, grid).isRound ? wholeTurn(turn + 180) : turn,
     lift: 0,
     look: { ...look, modelTurn: modelTurnOf(look, isDeep) },
@@ -119,7 +126,13 @@ export function doneWith({ doorOpen, doorLocked, doorMirrored }: ThingLook): Par
 export function doorRehung(was: SceneThing, look: ThingLook): SceneThing {
   const { height, locked } = was.look;
   const now: ThingLook = { ...look, ...doneWith(was.look), height, locked };
-  return { ...was, look: { ...now, modelTurn: modelTurnOf(now, was.depth > was.width) } };
+  const isDeep = was.depth > was.width;
+  const thick = doorThickOf(look);
+  return {
+    ...was,
+    ...(isDeep ? { width: thick } : { depth: thick }),
+    look: { ...now, modelTurn: modelTurnOf(now, isDeep) },
+  };
 }
 
 /** A door hung the other way round, for its leaf to swing to the other side. */

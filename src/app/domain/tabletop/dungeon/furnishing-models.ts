@@ -142,6 +142,13 @@ export const FURNISHING_MODEL_IDS = [
   'prop_chartTable',
   'prop_netsBarrels',
   'door_cabin',
+  'prop_divan',
+  'prop_brassTray',
+  'prop_rugStack',
+  'prop_waterJars',
+  'prop_clayOven',
+  'door_horseshoe',
+  'door_mudlow',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -207,6 +214,8 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_lattice: 'door_lattice',
   door_wicket: 'door_wicket',
   door_cabin: 'door_cabin',
+  door_horseshoe: 'door_horseshoe',
+  door_mudlow: 'door_mudlow',
 };
 
 /**
@@ -235,12 +244,17 @@ export const DOOR_KINDS = [
   'door_lattice',
   'door_wicket',
   'door_cabin',
+  'door_horseshoe',
+  'door_mudlow',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
 
 /** The gates hung in a fence rather than in a wall, each as tall as it is made, in cells. */
 export const GATES_TALL: Readonly<Partial<Record<DoorKind, number>>> = { door_wicket: 0.8 };
+
+/** The doors made for walls thicker than most, each as thick as it is made, in cells. */
+export const DOORS_THICK: Readonly<Partial<Record<DoorKind, number>>> = { door_horseshoe: 0.44, door_mudlow: 0.4 };
 
 /** The doors hung in the walls of rooms. */
 export const WALL_DOOR_KINDS: readonly DoorKind[] = DOOR_KINDS.filter((kind) => !(kind in GATES_TALL));
@@ -262,6 +276,8 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_lattice: 'slide',
   door_wicket: 'swing',
   door_cabin: 'swing',
+  door_horseshoe: 'swing',
+  door_mudlow: 'swing',
 };
 
 /**

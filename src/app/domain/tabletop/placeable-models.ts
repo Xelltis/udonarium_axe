@@ -227,6 +227,11 @@ const FURNISHING: readonly Row[] = [
   ['prop_sternBench', 2, 0.501, 0.72, 2, true, false],
   ['prop_chartTable', 1.7, 1.75, 0.74, 1.75, true, false],
   ['prop_netsBarrels', 1.158, 1.195, 0.68, 1.2, true, false],
+  ['prop_divan', 2, 0.62, 0.56, 2, true, false],
+  ['prop_brassTray', 2.073, 1.62, 0.54, 2.06, true, false],
+  ['prop_rugStack', 1, 0.66, 0.66, 1, true, false],
+  ['prop_waterJars', 1.34, 0.6, 0.965, 1.34, true, false],
+  ['prop_clayOven', 1.26, 1.342, 0.86, 1.34, true, false],
 ];
 
 /**
@@ -278,6 +283,7 @@ const SETTLEMENT: readonly Row[] = [
   ['ship_wall', 1, 1, 1, 1, true, true],
   ['ship_rail_wall', 1, 1, 1, 1, true, false],
   ['ship_baluster_wall', 1, 1, 1, 1, true, false],
+  ['mud_wall', 1, 1, 1, 1, true, true],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -408,6 +414,7 @@ const CAPPED: ReadonlySet<string> = new Set([
     'clay_fence',
     'bamboo_fence',
     'ship_wall',
+    'mud_wall',
     'ship_rail_wall',
     'ship_baluster_wall',
   ],

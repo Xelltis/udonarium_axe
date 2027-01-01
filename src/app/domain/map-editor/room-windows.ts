@@ -1,6 +1,6 @@
 import type { Builder } from '@axe/domain/map-editor/room-making';
 import { keptOf, thingsInRoom, wallsOver, withoutBuilt } from '@axe/domain/map-editor/room-making';
-import type { Openings, RoomKind, RoomStyle } from '@axe/domain/map-editor/room-styles';
+import { type Openings, type RoomKind, type RoomStyle, styleOfWall } from '@axe/domain/map-editor/room-styles';
 import { type BuiltCells, builtOn, type MapRoom, sharedBorder } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
@@ -75,7 +75,7 @@ function windowsAlong(
   const isPlain = (cell: number) => {
     const { kind: of, thing } = built.get(cell)!;
     const isBare = of === 'wall' && !thing.pinned && !wallLookOf(thing.look.wallLook);
-    return isBare && mayWear(bundledNameOf(thing.look.model), 'window');
+    return isBare && mayWear(bundledNameOf(thing.look.model), look);
   };
   const place = (cell: number) => (isAcross ? cellCenterOf(grid, cell).x : cellCenterOf(grid, cell).y);
   const open = [...run]
@@ -152,6 +152,12 @@ export function windowsLetIn(
     );
 }
 
+/** The style of the wall on a cell; null for a door, or a wall of none. */
+function styleAt(built: BuiltCells, cell: number): RoomStyle | null {
+  const { kind, thing } = built.get(cell)!;
+  return kind === 'wall' ? styleOfWall(bundledNameOf(thing.look.model)) : null;
+}
+
 /** The windows of a room along one of its sides, those it had out of doors on any other made wall again. */
 function windowsOnto(
   things: readonly SceneThing[],
@@ -169,7 +175,8 @@ function windowsOnto(
     return kind === 'wall' && !thing.pinned && wallLookOf(thing.look.wallLook) === 'window';
   });
   const bared = dressedAs(things, elsewhere, '', builder);
-  const opened = windowsAlong(bared, run, onto === 'n' || onto === 's', builder);
+  const openings = run.flatMap((cell) => styleAt(built, cell)?.ontoGarden ?? [])[0];
+  const opened = windowsAlong(bared, run, onto === 'n' || onto === 's', builder, openings);
   return outOfTheWay(opened, room, bySide, onto, builder.grid);
 }
 

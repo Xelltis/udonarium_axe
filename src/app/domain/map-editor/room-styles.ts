@@ -57,6 +57,8 @@ export interface RoomStyle {
   readonly windowed?: readonly string[];
   /** What is let into those walls for a kind of its rooms, where not windows along the one that looks out. */
   readonly openings?: Readonly<Record<string, Openings>>;
+  /** What is let into its walls on the side of a garden, where that is not what they have elsewhere. */
+  readonly ontoGarden?: Openings;
   /** What stands at the windows of a kind of its rooms. */
   readonly atWindows?: Readonly<Record<string, AtWindows>>;
   /** How tall its walls stand, in cells. */
@@ -212,6 +214,27 @@ const SHIP_PLANS: readonly FurnishingPlan[] = [
   { piece: 'crate', arrangement: 'scatter', roles: [DeadEnd], every: 14, set: 'hold' },
 ];
 
+/**
+ * What a house of mud brick is furnished with: a room to receive guests in with seats along its walls round a tray for
+ * tea, one to sleep in, one to bake and cook in, and one where water and grain are kept.
+ */
+const MUD_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'brassTray', arrangement: 'centre', roles: [Hall], every: 0, set: 'salon' },
+  { piece: 'divan', arrangement: 'wall', farFirst: true, roles: [Hall], every: 9, most: 4, set: 'salon' },
+  { piece: 'rugStack', arrangement: 'wall', roles: [Hall], every: 60, most: 1, set: 'salon' },
+  { piece: 'bed', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 14, most: 2, set: 'bedroom' },
+  { piece: 'rugStack', arrangement: 'wall', roles: [Chamber], every: 40, most: 1, set: 'bedroom' },
+  { piece: 'chestWood', arrangement: 'wall', roles: [Chamber], every: 26, most: 1, set: 'bedroom' },
+  { piece: 'clayOven', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 40, most: 1, set: 'kitchen' },
+  { piece: 'waterJars', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 20, most: 1, set: 'kitchen' },
+  { piece: 'storageJars', arrangement: 'corners', roles: [DeadEnd], every: 12, set: 'kitchen' },
+  { piece: 'waterJars', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 12, most: 2, set: 'storeroom' },
+  {
+    ...{ piece: 'flourSacks', arrangement: 'corners', roles: [DeadEnd], every: 6, set: 'storeroom' },
+    pieces: ['flourSacks', 'storageJars', 'crate', 'rugStack'],
+  },
+];
+
 /** The kinds of room a dwelling of today or of a village keeps for each part, and what they are furnished with. */
 type Dwelling = Pick<RoomStyle, 'id' | 'wall' | 'face' | 'floor'> &
   Partial<RoomStyle> &
@@ -276,6 +299,18 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
     ...{ door: 'door_cabin', doorStyle: 'swing', plans: SHIP_PLANS },
     lighting: { wall: ['lantern'], open: [] },
     roomSets: { hall: ['captain', 'gunDeck'], chamber: ['berth'], deadEnd: ['hold'] },
+  }),
+  dwelling({
+    ...{ id: 'mudHouse', wall: 'mud_wall', face: 'wall_plaster', floor: 'terracotta_tiles' },
+    partFloors: { [DeadEnd]: 'earth_floor' },
+    windowed: ['salon', 'bedroom'],
+    openings: { salon: { look: 'window', isApart: true }, bedroom: { look: 'window', isApart: true } },
+    // Its small windows look out on the street, and the large ones on the court alone.
+    ontoGarden: { look: 'grate', isApart: true },
+    ...{ door: 'door_mudlow', doorStyle: 'swing', plans: MUD_PLANS },
+    outerDoor: { door: 'door_horseshoe', doorStyle: 'swing', hangsOwnDoors: true },
+    lighting: { wall: ['sconce'], open: [] },
+    roomSets: { hall: ['salon'], chamber: ['bedroom'], deadEnd: ['kitchen', 'storeroom'] },
   }),
 ];
 

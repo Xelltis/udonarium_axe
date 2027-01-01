@@ -286,11 +286,10 @@ export function floorLaidOver(
   const mask = new Uint8Array(grid.cols * grid.rows);
   for (const cell of cells) if (!shared.has(cell)) mask[cell] = 1;
   const isHex = isHexGrid(grid.type);
-  const insetOf = insetsAlong(cells, walls, grid);
-  const whole = mergeMaskToRects(mask, grid.cols, grid.rows, isHex ? 1 : LONGEST_SLAB).map(({ x, y, w, h }) => {
-    const box = { col: x, row: y, width: w, height: h };
-    return { ...box, inset: insetOf(box) };
-  });
+  const { insetOf, partsOf } = floorEndsAt(cells, walls, grid);
+  const whole = mergeMaskToRects(mask, grid.cols, grid.rows, isHex ? 1 : LONGEST_SLAB)
+    .flatMap(({ x, y, w, h }) => partsOf({ col: x, row: y, width: w, height: h }))
+    .map((box) => ({ ...box, inset: insetOf(box) }));
   const cut = [...shared].flatMap(([cell, near]) => {
     const box = { ...cellColRow(grid, cell), width: 1, height: 1 };
     const outlines = trimmed.get(cell) ?? [outlineOfCell(grid, cell, insetOf(box))];
@@ -343,7 +342,11 @@ function pieceBeside(piece: readonly MapSpot[], part: number): PieceBeside {
   return { part, x, y, width: Math.max(...xs) - x, depth: Math.max(...ys) - y, cut };
 }
 
-/** What is laid of the cells with outer walls on them that run otherwise than along the sides of cells, on hexes or aslant over squares: what lies within those, for the floor not to stand out past them. */
+/**
+ * What is laid of the cells whose outer walls take more off them than a strip along a side, as all of them on hexes do,
+ * and on squares one that runs aslant and one that turns in round a court: what lies within those walls, for the floor not
+ * to stand out past them.
+ */
 function trimmedToWalls(
   floor: ReadonlySet<number>,
   walls: readonly SceneThing[],
@@ -354,9 +357,12 @@ function trimmedToWalls(
   const lines = wallLinesIn(built, grid);
   const isHex = isHexGrid(grid.type);
   for (const cell of floor) {
-    if (!built.has(cell) || (!isHex && !meetingIn(cell, lines, grid).meet)) continue;
+    const wall = built.get(cell);
+    if (!wall) continue;
     const looks = cellsLookedTo(cell, lines, grid);
     const within = [...looks.keys()].filter((corner) => looks[corner] === WITHIN_WALLS || floor.has(looks[corner]));
+    const isTurnedIn = within.length === looks.length - 1 && isJoinedWall(wall.thing);
+    if (!isHex && !isTurnedIn && !meetingIn(cell, lines, grid).meet) continue;
     if (within.length > 0 && within.length < looks.length) {
       trimmed.set(cell, outlinesOfCorners(cell, within, grid, meetingIn(cell, lines, grid).meet));
     }
@@ -364,32 +370,75 @@ function trimmedToWalls(
   return trimmed;
 }
 
-/** Tells how far in from the sides of a box of cells the floor laid in it ends, where walls run along them. */
-function insetsAlong(
-  floor: ReadonlySet<number>,
-  walls: readonly SceneThing[],
-  grid: CellGrid
-): (box: Pick<Slab, 'col' | 'row' | 'width' | 'height'>) => Slab['inset'] {
-  if (isHexGrid(grid.type)) return () => NO_INSET;
+type FloorBox = Pick<Slab, 'col' | 'row' | 'width' | 'height'>;
+
+/** How boxes of cells a floor is laid in end at the walls that run along them. */
+interface FloorEnds {
+  /** How far in from each side of a box its floor ends. */
+  insetOf(box: FloorBox): Slab['inset'];
+  /** A box in as few parts as have, each, every side end one way all along, none of it a wall and another stretch more floor. */
+  partsOf(box: FloorBox): readonly FloorBox[];
+}
+
+function floorEndsAt(floor: ReadonlySet<number>, walls: readonly SceneThing[], grid: CellGrid): FloorEnds {
+  if (isHexGrid(grid.type)) return { insetOf: () => NO_INSET, partsOf: (box) => [box] };
   const built = builtOn(walls, grid);
-  const insetAlong = (cells: readonly number[], beyond: readonly number[]): number => {
-    if (beyond.some((cell) => cell >= 0 && floor.has(cell))) return 0;
-    const along = cells.map((cell) => built.get(cell));
-    if (!along.every((one) => one !== undefined)) return 0;
-    // A door is as thick as the walls it hangs in, whichever those are.
-    const hung = along.filter(({ kind }) => kind === 'wall');
-    return hung.every(({ thing }) => isJoinedWall(thing)) ? KIT_WALL_INSET : SOLID_WALL_INSET;
+  /** How far in the floor of a cell ends on the side of another; null for a door, which is as thick as the walls it hangs in. */
+  const insetAt = (cell: number, beyond: number): number | null => {
+    const held = built.get(cell);
+    if ((beyond >= 0 && floor.has(beyond)) || !held) return 0;
+    if (held.kind !== 'wall') return null;
+    return isJoinedWall(held.thing) ? KIT_WALL_INSET : SOLID_WALL_INSET;
   };
-  return ({ col, row, width, height }) => {
-    const down = (at: number) => Array.from({ length: height }, (_, k) => cellIndexOf(grid, at, row + k));
-    const across = (at: number) => Array.from({ length: width }, (_, k) => cellIndexOf(grid, col + k, at));
+  const sidesOf = ({ col, row, width, height }: FloorBox) => {
+    const down = (at: number, past: number) =>
+      Array.from({ length: height }, (_, k) =>
+        insetAt(cellIndexOf(grid, at, row + k), cellIndexOf(grid, at + past, row + k))
+      );
+    const across = (at: number, past: number) =>
+      Array.from({ length: width }, (_, k) =>
+        insetAt(cellIndexOf(grid, col + k, at), cellIndexOf(grid, col + k, at + past))
+      );
     return {
-      left: insetAlong(down(col), down(col - 1)),
-      right: insetAlong(down(col + width - 1), down(col + width)),
-      top: insetAlong(across(row), across(row - 1)),
-      bottom: insetAlong(across(row + height - 1), across(row + height)),
+      left: down(col, -1),
+      right: down(col + width - 1, 1),
+      top: across(row, -1),
+      bottom: across(row + height - 1, 1),
     };
   };
+  /** How many cells along a side it goes on ending as it began; all of them where it never ends another way. */
+  const alikeFrom = (side: readonly (number | null)[]): number => {
+    let held = side[0];
+    for (let at = 1; at < side.length; at++) {
+      const here = side[at];
+      if (here === held) continue;
+      // A door goes with the wall on either side of it, and with no stretch of open floor.
+      if (held === 0 || here === 0 || (held !== null && here !== null)) return at;
+      held ??= here;
+    }
+    return side.length;
+  };
+  const insetOf = (box: FloorBox) => {
+    const { left, right, top, bottom } = sidesOf(box);
+    const along = (side: readonly (number | null)[]) => side.find((inset) => inset !== null) ?? KIT_WALL_INSET;
+    return { left: along(left), right: along(right), top: along(top), bottom: along(bottom) };
+  };
+  const partsOf = (box: FloorBox): readonly FloorBox[] => {
+    const { left, right, top, bottom } = sidesOf(box);
+    const across = Math.min(alikeFrom(top), alikeFrom(bottom));
+    const down = Math.min(alikeFrom(left), alikeFrom(right));
+    const { col, row, width, height } = box;
+    if (across < width) {
+      const rest = { ...box, col: col + across, width: width - across };
+      return [...partsOf({ ...box, width: across }), ...partsOf(rest)];
+    }
+    if (down < height) {
+      const rest = { ...box, row: row + down, height: height - down };
+      return [...partsOf({ ...box, height: down }), ...partsOf(rest)];
+    }
+    return [box];
+  };
+  return { insetOf, partsOf };
 }
 
 /** What a storey is laid out as on the cells of the map, with no floor told for the ground, which is all floor. */
