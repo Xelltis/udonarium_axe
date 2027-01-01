@@ -250,6 +250,49 @@ describe('HudFrameService', () => {
     expect(watched.size).toBe(0);
   });
 
+  describe('a piece nothing of which is seen or pressed', () => {
+    const moveTo = (x: number) => sprites.set([lying('die#frame', x, 100, 0, 50), lying('die#picture', x, 60, 10, 20)]);
+    const aFrame = async () => {
+      TestBed.tick();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+
+    it('is put where it is drawn once the view rests, and not in every frame before', async () => {
+      const [root, top] = [element(), element()];
+      frame.place(root, { owner: 'die' });
+      frame.place(top, { owner: 'die', part: 'picture', inert: true });
+      frame.writeNow();
+      const [before, topBefore] = [root.style.transform, top.style.transform];
+      expect(before).not.toBe('');
+
+      moveTo(140);
+      await aFrame();
+      moveTo(180);
+      await aFrame();
+      expect([root.style.transform, top.style.transform]).toEqual([before, topBefore]);
+
+      await vi.waitFor(() => expect(root.style.transform).toBe('translate(155px, 50px)'));
+    });
+
+    it('goes with the frames all the same where there is anything else on it', async () => {
+      const [root, top, label] = [element(), element(), element()];
+      frame.place(root, { owner: 'die' });
+      frame.place(top, { owner: 'die', part: 'picture', inert: true });
+      const takeOff = frame.place(label, { owner: 'die', part: 'picture', place: 'above' });
+      await aFrame();
+      moveTo(140);
+      await aFrame();
+      expect(root.style.transform).toBe('translate(115px, 50px)');
+
+      takeOff();
+      moveTo(180);
+      await aFrame();
+      expect(root.style.transform).toBe('translate(115px, 50px)');
+      frame.writeNow();
+      expect(root.style.transform).toBe('translate(155px, 50px)');
+    });
+  });
+
   it('covers a part with an element laid on its corners at the size the part is on the table', () => {
     sprites.set([{ ...lying('card#face', 100, 100, 0, 40), heightPx: 20 }]);
     const cover = element();

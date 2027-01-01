@@ -272,6 +272,9 @@ export class TerrainComponent {
     return this.doors.reaches(this.terrain());
   });
 
+  /** Whether a press on the top of the block goes through it: one locked in place that is no door to open nor switch to press. */
+  protected readonly isInert = computed(() => this.isLocked() && !this.reachesDoor() && !this.pressable());
+
   /**
    * Opens the door or shuts it, where this seat may, unless the click ends a drag. A door the hand finds
    * locked says so beside the pointer for a moment.

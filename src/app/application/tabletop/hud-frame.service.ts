@@ -81,6 +81,12 @@ export interface HudAnchor {
    * its picture. The part alone where the other is not drawn so.
    */
   readonly clears?: HudClearance;
+  /**
+   * For an element of a piece of which nothing is seen and which no press reaches, as the top of a wall locked in place.
+   * Where a piece has none but such, they and its root are put where it is drawn once the view rests, and not in every
+   * picture it turns in: a dungeon explored has hundreds of them in view.
+   */
+  readonly inert?: boolean;
 }
 
 /** Points of a part an element put below another clears; see {@link HudAnchor.clears}. */
@@ -133,6 +139,9 @@ interface Aim {
   readonly corners: readonly (PagePoint | null)[] | null;
 }
 
+/** How long nothing has to have moved for the inert elements to be put where their pieces are drawn, in milliseconds. */
+const REST_MS = 120;
+
 /** What in a root of a piece left out of the page is watched for a change that may make it larger. */
 const WATCHED_CHANGES: MutationObserverInit = {
   subtree: true,
@@ -179,7 +188,7 @@ const FOLLOWING_LARGEST_SCALE = 1.25;
  * a piece drawn further off. Every other element of a piece lies in that root and is put against it.
  * A piece may have a second root raised over every piece's, for controls no other piece is to cover.
  * An element whose piece or part is not drawn is hidden, as is all of the piece the table's camera
- * follows from behind.
+ * follows from behind. What is neither seen nor pressed is put once the view rests (see {@link HudAnchor.inert}).
  *
  * What lies within the roots of a piece is left out of the page while all of it lies far off the
  * view and nothing in it has the focus: the page neither lays it out nor paints it, nor looks through
@@ -199,6 +208,8 @@ export class HudFrameService {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly placed = new Map<HTMLElement, Placed>();
+  /** How many elements each piece has but its roots, and how many of them are inert. */
+  private readonly within = new Map<string, { all: number; inert: number }>();
   /** The roots left out of the page, each with the piece it is of. */
   private readonly farRoots = new Map<Node, string>();
   /** The pieces left out of the page that something within has changed in since they were read. */
@@ -209,6 +220,8 @@ export class HudFrameService {
     typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => this.noteOwnSizes(entries));
   private following: EffectRef | null = null;
   private frame: number | null = null;
+  private resting: ReturnType<typeof setTimeout> | null = null;
+  private movedAt = 0;
   private kept: KeptBoxes | null = null;
 
   constructor() {
@@ -225,6 +238,9 @@ export class HudFrameService {
   place(element: HTMLElement, anchor: HudAnchor): () => void {
     if (!element.style.transform) element.style.visibility = 'hidden';
     const placed: Placed = { anchor, written: null, styledFrom: null, laidSize: null, ownSize: null };
+    const before = this.placed.get(element);
+    if (before) this.count(before.anchor, -1);
+    this.count(anchor, 1);
     this.placed.set(element, placed);
     if (anchor.place === 'face') this.ownSizes?.observe(element, { box: 'border-box' });
     else this.ownSizes?.unobserve(element);
@@ -233,18 +249,33 @@ export class HudFrameService {
     return () => {
       if (this.placed.get(element) !== placed) return;
       this.placed.delete(element);
+      this.count(anchor, -1);
       this.ownSizes?.unobserve(element);
       if (this.farRoots.delete(element)) element.style.contentVisibility = '';
       if (this.placed.size === 0) this.stopFollowing();
     };
   }
 
+  /** Counts an element in among those of its piece, or out again. */
+  private count(anchor: HudAnchor, by: 1 | -1): void {
+    if (isRoot(anchor)) return;
+    const { all, inert } = this.within.get(anchor.owner) ?? { all: 0, inert: 0 };
+    if (all + by < 1) this.within.delete(anchor.owner);
+    else this.within.set(anchor.owner, { all: all + by, inert: inert + (anchor.inert ? by : 0) });
+  }
+
+  /** Whether nothing of what a piece has on the screen is seen or pressed, its roots holding nothing else. */
+  private isInert(owner: string): boolean {
+    const held = this.within.get(owner);
+    return held !== undefined && held.inert === held.all;
+  }
+
   /**
    * Where every piece drawn on the table, and every block something is put against, shows on the
    * page now, or null before the camera is set. The other blocks, which a table of a great many
-   * has, are left out.
+   * has, are left out, and so are those with nothing but inert elements where they are not asked for.
    */
-  boxesNow(): Map<string, PiecePageBoxes> | null {
+  boxesNow(withInert = true): Map<string, PiecePageBoxes> | null {
     const scene = this.camera.sceneMatrix();
     const view = this.camera.view;
     const layout = this.camera.layout;
@@ -256,7 +287,9 @@ export class HudFrameService {
     const sprites = untracked(this.pieces.sprites);
     const boxes = piecePageBoxes(sprites, untracked(this.pieces.coins), scene, eye, groundAt, kept.pieces);
     const owners = new Set<string>();
-    for (const { anchor } of this.placed.values()) if (!boxes.has(anchor.owner)) owners.add(anchor.owner);
+    for (const { anchor } of this.placed.values()) {
+      if (!boxes.has(anchor.owner) && (withInert || !this.isInert(anchor.owner))) owners.add(anchor.owner);
+    }
     const blocks = blockPageBoxes(this.pick.targetsOf(owners), scene, eye, groundAt, kept.blocks);
     for (const [id, block] of blocks) boxes.set(id, block);
     return boxes;
@@ -272,7 +305,7 @@ export class HudFrameService {
   /** Puts every element where it goes now, rather than in the next frame. */
   writeNow(): void {
     this.dropFrame();
-    this.write();
+    this.write(true);
   }
 
   /**
@@ -354,23 +387,38 @@ export class HudFrameService {
     if (noted) this.writeSoon();
   }
 
-  /** Gives up the frame the next writing waits for. */
+  /** Gives up the frame the next writing waits for, and the rest the inert elements wait for. */
   private dropFrame(): void {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
-    this.frame = null;
+    if (this.resting !== null) clearTimeout(this.resting);
+    this.frame = this.resting = null;
   }
 
   private writeSoon(): void {
     if (this.frame !== null) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = null;
-      this.write();
+      this.movedAt = performance.now();
+      if (this.write(false)) this.restSoon(REST_MS);
     });
   }
 
-  private write(): void {
-    const boxes = this.boxesNow();
-    if (!boxes) return;
+  /** Puts the inert elements where they go once nothing has moved for a while. */
+  private restSoon(ms: number): void {
+    this.resting ??= setTimeout(() => {
+      this.resting = null;
+      const left = this.movedAt + REST_MS - performance.now();
+      if (left > 0) this.restSoon(left);
+      else this.write(true);
+    }, ms);
+  }
+
+  /** Puts the elements where they go, the inert ones with them or not; whether any was left where it is. */
+  private write(withInert: boolean): boolean {
+    const boxes = this.boxesNow(withInert);
+    if (!boxes) return false;
+    const isLeft = withInert ? () => false : ({ owner }: HudAnchor) => this.isInert(owner);
+    let isAnyLeft = false;
     const ranks = drawnRanks(boxes);
     const layout = this.camera.layout;
     const origin = layout ?? { left: 0, top: 0 };
@@ -380,14 +428,18 @@ export class HudFrameService {
     for (const [element, placed] of this.placed) {
       if (placed.anchor.at || placed.anchor.lay) aims.set(element, this.aimOf(placed.anchor, largest));
     }
-    const far = layout ? this.farOff(boxes, aims, layout, followed, largest) : new Map<string, HTMLElement[]>();
-    this.leaveOut(far);
+    const far = layout ? this.farOff(boxes, aims, layout, followed, largest, isLeft) : new Map<string, HTMLElement[]>();
+    this.leaveOut(far, isLeft);
     const sizes = new Map<HTMLElement, LaidSize>();
     for (const [element, placed] of this.placed) {
-      if (placed.anchor.place === 'face' && !leftOut(element, placed.anchor, far))
+      if (placed.anchor.place === 'face' && !isLeft(placed.anchor) && !leftOut(element, placed.anchor, far))
         sizes.set(element, this.ownSizeOf(element, placed));
     }
     for (const [element, placed] of this.placed) {
+      if (isLeft(placed.anchor)) {
+        isAnyLeft = true;
+        continue;
+      }
       if (leftOut(element, placed.anchor, far)) continue;
       const piece = placed.anchor.owner === followed ? undefined : boxes.get(placed.anchor.owner);
       const at = placed.anchor.at;
@@ -434,6 +486,7 @@ export class HudFrameService {
         else delete element.dataset['hudClipped'];
       }
     }
+    return isAnyLeft;
   }
 
   /** Where on the page the points an element put on a point or laid on a rectangle is put by are drawn. */
@@ -454,17 +507,19 @@ export class HudFrameService {
    * The pieces all of which lies far off the view now, each with its roots: by its box, the points its
    * elements are put on, and the boxes its elements reaching past it are drawn over, at the sizes they
    * were last laid out at, read again where the page lays them out now or something within them has
-   * changed since.
+   * changed since. Those left where they are for now are not told of.
    */
   private farOff(
     boxes: ReadonlyMap<string, PiecePageBoxes>,
     aims: ReadonlyMap<HTMLElement, Aim>,
     view: PageBox,
     followed: string | undefined,
-    largest: number
+    largest: number,
+    isLeft: (anchor: HudAnchor) => boolean
   ): Map<string, HTMLElement[]> {
     const groups = new Map<string, { roots: HTMLElement[]; members: [HTMLElement, Placed][] }>();
     for (const [element, placed] of this.placed) {
+      if (isLeft(placed.anchor)) continue;
       const owner = placed.anchor.owner;
       let group = groups.get(owner);
       if (!group) groups.set(owner, (group = { roots: [], members: [] }));
@@ -488,14 +543,16 @@ export class HudFrameService {
       }
       if (lyingFarOff(piece.whole, points, view)) far.set(owner, roots);
     }
-    this.changedFar.clear();
+    for (const owner of this.changedFar) if (!isLeft({ owner })) this.changedFar.delete(owner);
     return far;
   }
 
-  /** Leaves out of the page what lies within the roots of the pieces far off, and brings back the rest. */
-  private leaveOut(far: ReadonlyMap<string, readonly HTMLElement[]>): void {
+  /** Leaves out of the page what lies within the roots of the pieces far off, and brings back the rest but those left as they are. */
+  private leaveOut(far: ReadonlyMap<string, readonly HTMLElement[]>, isLeft: (anchor: HudAnchor) => boolean): void {
     for (const [root, owner] of this.farRoots) {
       if (far.get(owner)?.includes(root as HTMLElement)) continue;
+      const placed = this.placed.get(root as HTMLElement);
+      if (placed && isLeft(placed.anchor)) continue;
       (root as HTMLElement).style.contentVisibility = '';
       this.farRoots.delete(root);
     }
