@@ -110,6 +110,7 @@ const STEP_COURSES: Readonly<
   plating: { top: [0.06, 0.4], rise: [1.6, 1.94] },
   underfloor: { top: [1.95, 2], rise: [1.75, 2] },
   footing: { top: [0.02, 0.48], rise: [1.02, 1.48] },
+  mossy: { top: [0.28, 0.49], rise: [1.06, 1.29] },
 };
 /** The stuffs whose pictures hang from the top of a drop, as the posts under a floor do, rather than standing up from the board. */
 const HUNG_FACES: ReadonlySet<GroundFace> = new Set(['underfloor']);

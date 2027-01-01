@@ -7005,7 +7005,8 @@
         "garden": "庭园",
         "ship": "船",
         "tower": "塔",
-        "sewer": "下水道"
+        "sewer": "下水道",
+        "pyramid": "阶梯金字塔"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，并用草、土、岩、沙涂色。不会进入导出的图片，“放到桌面”后会成为桌面的地面。涂色会以下笔的区块（16格见方）为单位写到桌面，其他区块保留桌面的涂色。"
@@ -7042,7 +7043,8 @@
         "howOver_stairs": "朝拖动的方向放置通往上一层的楼梯，楼梯口的地板会自动打开",
         "howOver_bridge": "从地板边缘拖到对面的地板或悬崖，即可在两者之间架桥",
         "face_underfloor": "架空地板",
-        "face_footing": "石地板之下"
+        "face_footing": "石地板之下",
+        "face_mossy": "长苔的石砌"
       },
       "function": {
         "title": "陷阱·通行",
@@ -8261,7 +8263,8 @@
         "deed_roomApart": "不贴靠相邻的墙",
         "deed_ship": "建造船",
         "deed_tower": "建造塔",
-        "deed_sewer": "挖下水道"
+        "deed_sewer": "挖下水道",
+        "deed_pyramid": "建造金字塔"
       },
       "shown": {
         "title": "显示",
@@ -8496,6 +8499,14 @@
         "width_wide": "宽（{{cells}}格）",
         "tooSmall": "下水道至少要有{{least}}格长",
         "waterLayer": "污水"
+      },
+      "pyramid": {
+        "how": "从中间向外拖，即可一次建成层层叠起的石山。拖向的一侧有石阶，棋子可以登上顶部。完成后可像地面高度和房间一样逐个修改",
+        "about": "顶上有一间小神室。从中间到山脚至少{{least}}格",
+        "tiers": "层数",
+        "shrine": "在顶上建神室",
+        "tooSmall": "这个层数从中间到山脚至少要{{least}}格",
+        "offBoard": "金字塔或石阶会超出地图，请从更靠内的位置拖动"
       }
     },
     "mapImport": {

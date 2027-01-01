@@ -55,6 +55,7 @@ export type HintDeed =
   | 'ship'
   | 'tower'
   | 'sewer'
+  | 'pyramid'
   | 'wall'
   | 'straight'
   | 'pickLook'
@@ -171,6 +172,8 @@ function ofTool({ tool, lineKind, holding, laying, picked, byBox, ground = 'terr
       return [{ move: 'drag', deed: 'tower' }];
     case 'sewer':
       return [{ move: 'drag', deed: 'sewer' }];
+    case 'pyramid':
+      return [{ move: 'drag', deed: 'pyramid' }];
     case 'look':
       return [
         { move: 'drag', deed: byBox ? 'putDown' : 'paint' },

@@ -536,6 +536,13 @@ export class MapEditorRooms {
     return this.room()?.cells === room.cells ? (known ?? null) : null;
   }
 
+  /** Lays floors over cells of the map in hand, as part of what is written of it. */
+  layFloors(floors: ReadonlyMap<number, TextureId>): void {
+    const byFloor = new Map<TextureId, number[]>();
+    for (const [cell, floor] of floors) byFloor.set(floor, [...(byFloor.get(floor) ?? []), cell]);
+    for (const [floor, cells] of byFloor) this.pave(cells, floor);
+  }
+
   /** Writes what another tool built on the map in hand and the ground it laid there, as what this one builds is written. */
   rebuild(things: readonly SceneThing[], lay: () => void): void {
     this.unpick();

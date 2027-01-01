@@ -7005,7 +7005,8 @@
         "garden": "Garden",
         "ship": "Ship",
         "tower": "Tower",
-        "sewer": "Sewer"
+        "sewer": "Sewer",
+        "pyramid": "Step pyramid"
       },
       "relief": {
         "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you put the map on it. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
@@ -7042,7 +7043,8 @@
         "howOver_stairs": "Drag the way it climbs to set a stair up to the floor above, which opens where the stair comes up",
         "howOver_bridge": "Drag from the edge of a floor to another floor or a cliff to lay a bridge between them",
         "face_underfloor": "Raised floor",
-        "face_footing": "Footing of a stone floor"
+        "face_footing": "Footing of a stone floor",
+        "face_mossy": "Mossy stone"
       },
       "function": {
         "title": "Traps and movement",
@@ -8261,7 +8263,8 @@
         "deed_roomApart": "keep off the wall beside",
         "deed_ship": "Build a ship",
         "deed_tower": "Build a tower",
-        "deed_sewer": "Dig a sewer"
+        "deed_sewer": "Dig a sewer",
+        "deed_pyramid": "Build a pyramid"
       },
       "shown": {
         "title": "View",
@@ -8496,6 +8499,14 @@
         "width_wide": "Wide ({{cells}})",
         "tooSmall": "A sewer is at least {{least}} cells long",
         "waterLayer": "Sewer water"
+      },
+      "pyramid": {
+        "how": "Drag outward from the middle to build a mountain of stone steps. A stair runs up the side you drag to, for pieces to climb to the top. Once built, change each part as you would the ground or a room",
+        "about": "A small shrine stands on top. At least {{least}} cells from the middle to its foot",
+        "tiers": "Steps",
+        "shrine": "A shrine on top",
+        "tooSmall": "With that many steps, its foot is at least {{least}} cells from the middle",
+        "offBoard": "It or its stair would run off the map. Start further in"
       }
     },
     "mapImport": {

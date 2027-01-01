@@ -83,6 +83,8 @@ import { MapEditorLayerDrawerComponent } from '@axe/features/map-editor/editor/m
 import { MapEditorLookToolComponent } from '@axe/features/map-editor/editor/map-editor-look-tool.component';
 import { lookPictureUrl, MapEditorLooks } from '@axe/features/map-editor/editor/map-editor-looks';
 import { MapEditorPointer } from '@axe/features/map-editor/editor/map-editor-pointer';
+import { MapEditorPyramidToolComponent } from '@axe/features/map-editor/editor/map-editor-pyramid-tool.component';
+import { MapEditorPyramids } from '@axe/features/map-editor/editor/map-editor-pyramids';
 import { MapEditorRoomBarComponent } from '@axe/features/map-editor/editor/map-editor-room-bar.component';
 import { MapEditorRoomCardComponent } from '@axe/features/map-editor/editor/map-editor-room-card.component';
 import { MapEditorRoomToolComponent } from '@axe/features/map-editor/editor/map-editor-room-tool.component';
@@ -319,6 +321,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorShips,
     MapEditorTowers,
     MapEditorSewers,
+    MapEditorPyramids,
     MapEditorLooks,
     MapEditorFilesService,
     MapEditorDraftsService,
@@ -349,6 +352,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorShipToolComponent,
     MapEditorTowerToolComponent,
     MapEditorSewerToolComponent,
+    MapEditorPyramidToolComponent,
     MapEditorRoomBarComponent,
     MapEditorRoomCardComponent,
     MapEditorRoomToolComponent,
@@ -368,6 +372,7 @@ export class MapEditorPanelComponent {
   protected readonly ships = inject(MapEditorShips);
   protected readonly towers = inject(MapEditorTowers);
   protected readonly sewers = inject(MapEditorSewers);
+  protected readonly pyramids = inject(MapEditorPyramids);
   protected readonly looks = inject(MapEditorLooks);
   protected readonly steps = inject(MapEditorSteps);
   protected readonly storeys = inject(MapEditorStoreys);
@@ -509,6 +514,7 @@ export class MapEditorPanelComponent {
     { tool: 'ship', icon: 'sailing', key: 'Y' },
     { tool: 'tower', icon: 'castle', key: 'O' },
     { tool: 'sewer', icon: 'water', key: 'J' },
+    { tool: 'pyramid', icon: 'stairs', key: 'M' },
     { tool: 'cellPaint', icon: 'edit', key: 'B' },
     {
       tool: 'cellErase',
@@ -543,7 +549,7 @@ export class MapEditorPanelComponent {
       id: 'building',
       icon: 'meeting_room',
       labelKey: 'feature.mapEditor.tools.building',
-      tools: ['room', 'wall', 'garden', 'ship', 'tower', 'sewer'],
+      tools: ['room', 'wall', 'garden', 'ship', 'tower', 'sewer', 'pyramid'],
     },
     {
       id: 'floor',
@@ -809,6 +815,7 @@ export class MapEditorPanelComponent {
         this.ships.callOff();
         this.towers.callOff();
         this.sewers.callOff();
+        this.pyramids.callOff();
         this.looks.callOff();
         this.steps.callOff();
         this.takeUpRole(tool);
@@ -1076,6 +1083,7 @@ export class MapEditorPanelComponent {
     if (this.state.tool() === 'ship') return this.shipMarks();
     if (this.state.tool() === 'tower') return { draft: this.towers.draft(), picked: null, over: null };
     if (this.state.tool() === 'sewer') return { draft: this.sewers.draft(), picked: null, over: null };
+    if (this.state.tool() === 'pyramid') return { draft: this.pyramids.draft(), picked: null, over: null };
     const [box, room, wall] = [rooms.draft(), rooms.room(), rooms.wall()];
     const draft = box && {
       ...cellsOfBox(box, rooms.grid(), rooms.style().wall),
@@ -1432,6 +1440,10 @@ export class MapEditorPanelComponent {
       this.handling.set(true);
       return this.sewers.down(this.toSpot(event));
     }
+    if (this.state.tool() === 'pyramid') {
+      this.handling.set(true);
+      return this.pyramids.down(this.toSpot(event));
+    }
     if (this.state.tool() === 'look') {
       this.handling.set(true);
       return this.looks.down(this.toSpot(event), event.altKey);
@@ -1585,6 +1597,7 @@ export class MapEditorPanelComponent {
     if (this.state.tool() === 'ship') return this.ships.move(this.toSpot(event));
     if (this.state.tool() === 'tower') return this.towers.move(this.toSpot(event));
     if (this.state.tool() === 'sewer') return this.sewers.move(this.toSpot(event));
+    if (this.state.tool() === 'pyramid') return this.pyramids.move(this.toSpot(event));
     if (this.state.tool() === 'look') {
       this.gesture.lastMove = pos;
       this.looks.move(this.toSpot(event));
@@ -1623,6 +1636,7 @@ export class MapEditorPanelComponent {
     if (this.state.tool() === 'ship') return this.endShip();
     if (this.state.tool() === 'tower') return this.endTower();
     if (this.state.tool() === 'sewer') return this.endSewer();
+    if (this.state.tool() === 'pyramid') return this.endPyramid();
     if (this.state.tool() === 'look') return this.looks.up();
     if (this.state.tool() === 'steps') return this.steps.up();
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
@@ -1649,6 +1663,14 @@ export class MapEditorPanelComponent {
     const end = this.towers.up();
     if (end === 'tooSmall' || end === 'offBoard') {
       this.notice.show(this.t(`feature.mapEditor.tower.${end}`, { ...TOWER_REACH }));
+    }
+  }
+
+  /** Builds the pyramid drawn, or says how much room one needs. */
+  private endPyramid(): void {
+    const end = this.pyramids.up();
+    if (end === 'tooSmall' || end === 'offBoard') {
+      this.notice.show(this.t(`feature.mapEditor.pyramid.${end}`, { least: this.pyramids.least() }));
     }
   }
 
