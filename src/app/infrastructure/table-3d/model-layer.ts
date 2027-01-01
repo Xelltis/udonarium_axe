@@ -6,6 +6,7 @@ import { lookOf, motionsOf } from '@axe/domain/tabletop/piece-model-setup';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import { CopiesMesh, type SpareMeshes } from '@axe/infrastructure/table-3d/copies-mesh';
 import { DOOR_OPENS_MS, DoorsMoving } from '@axe/infrastructure/table-3d/door-opening';
 import {
   flameOf,
@@ -245,6 +246,9 @@ export class ModelLayer {
   private readonly doors = new DoorsMoving();
   /** The copies of each model drawn together, as they were last laid, by the herd they are drawn in. */
   private flocks = new Map<string, Flock>();
+
+  /** Whether what draws no copy of anything now is drawn all the same, for the card to be readied for it. */
+  readonly spares: SpareMeshes = { areDrawn: true };
 
   constructor(
     private readonly dress: (material: ModelSceneMaterial, moonlit: boolean, taking: ModelTaking) => void,
@@ -832,7 +836,7 @@ export class ModelLayer {
       const capacities = counts.map((count) => Math.max(4, 2 ** Math.ceil(Math.log2(Math.max(1, count)))));
       herd = {
         parts: loaded.parts.map(({ mesh, spin, flame }, index) => {
-          const part = new InstancedMesh(mesh.geometry, mesh.material, capacities[index]);
+          const part = new CopiesMesh(mesh.geometry, mesh.material, capacities[index], this.spares);
           part.visible = mesh.visible;
           part.castShadow = !spin && !flame && !shadowless;
           part.receiveShadow = true;
@@ -856,7 +860,10 @@ export class ModelLayer {
     const lit = loaded.parts.map(() => 0);
     herd.flames = burning.length > 0 ? burning.map((flame) => ({ index: lit[flame.part]++, flame })) : undefined;
     if (walls) {
-      herd.walls = { stands: walls, sunk: herd.walls?.sunk ?? new SunkWalls(this.group, herd.parts, !shadowless) };
+      herd.walls = {
+        stands: walls,
+        sunk: herd.walls?.sunk ?? new SunkWalls(this.group, herd.parts, !shadowless, this.spares),
+      };
       this.placeWalls(herd, herd.walls);
       return;
     }

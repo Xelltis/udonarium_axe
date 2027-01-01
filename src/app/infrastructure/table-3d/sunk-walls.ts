@@ -1,6 +1,7 @@
+import { CopiesMesh, type SpareMeshes } from '@axe/infrastructure/table-3d/copies-mesh';
 import { SHADOW_CASTERS_LAYER } from '@axe/infrastructure/table-3d/sprite-layer';
 import type { WallStand } from '@axe/infrastructure/table-3d/wall-placement';
-import { InstancedMesh, Matrix4, type Object3D } from 'three/webgpu';
+import { type InstancedMesh, Matrix4, type Object3D } from 'three/webgpu';
 
 /** What draws the copies of one part of a wall that have sunk into the floor: what is seen of them, and the shadow they still throw. */
 interface SunkPart {
@@ -24,7 +25,8 @@ export class SunkWalls {
   constructor(
     private readonly group: Object3D,
     private readonly parts: readonly InstancedMesh[],
-    private readonly throwsShadow: boolean
+    private readonly throwsShadow: boolean,
+    private readonly spares: SpareMeshes
   ) {
     this.made = parts.map(() => null);
     this.counts = parts.map(() => ({ shown: 0, thrown: 0 }));
@@ -78,7 +80,7 @@ export class SunkWalls {
   private make(part: number): SunkPart {
     const of = this.parts[part];
     const copy = () => {
-      const mesh = new InstancedMesh(of.geometry, of.material, of.instanceMatrix.count);
+      const mesh = new CopiesMesh(of.geometry, of.material, of.instanceMatrix.count, this.spares);
       mesh.matrixAutoUpdate = false;
       this.group.add(mesh);
       return mesh;

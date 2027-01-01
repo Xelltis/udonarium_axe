@@ -57,6 +57,11 @@ export function finishingOf(plan: Table3dQualityPlan, glowing: boolean): Table3d
   return plan.bloom && !glowing ? { ...plan, bloom: false } : plan;
 }
 
+/** What tells one finishing from another by what the card is readied for: what it draws the scene into, and through. */
+export function finishingKey({ bloom, ambientOcclusion }: Table3dQualityPlan): string {
+  return `${bloom}|${ambientOcclusion}`;
+}
+
 /** What a loaded picture is known by: its url and the way it is worn, tiled, stretched or as a sprite. */
 export function pictureKey(url: string, worn: string): string {
   return `${url}|${worn}`;

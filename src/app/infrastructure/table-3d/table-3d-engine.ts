@@ -26,6 +26,7 @@ import { EffectLayer } from '@axe/infrastructure/table-3d/effect-layer';
 import {
   deepestGroundOf,
   fieldOfViewDeg,
+  finishingKey,
   finishingOf,
   nodeWornPictures,
   orthographicFrustumOf,
@@ -275,6 +276,8 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly effectBatches = this.effects.leaveOutAtRest();
   /** The finishing the card was last readied to draw effects through, or was asked to be. */
   private effectsReadiedFor = '';
+  /** The finishing the scene was last drawn through. */
+  private drawnThrough = '';
   /** What is readied ahead of its being wanted, once the table has first been drawn and {@link readyTheRest} is asked. */
   private readonly behind = new QuietWork();
   private restWanted = false;
@@ -769,7 +772,13 @@ class ThreeTableEngine implements Table3dEngine {
     this.changed = false;
     this.renderer.info.reset();
     const began = performance.now();
-    this.post.render(this.scene, this.camera, this.finishing());
+    const finishing = this.finishing();
+    const through = finishingKey(finishing);
+    // What draws nothing now is built with the rest where nothing readies the card ahead, and as it is drawn another way.
+    if (!readiesAhead() || through !== this.drawnThrough) this.models.spares.areDrawn = true;
+    this.drawnThrough = through;
+    this.post.render(this.scene, this.camera, finishing);
+    this.models.spares.areDrawn = false;
     const spent = performance.now() - began;
     if (spent > LONG_FRAME_MS) this.held += spent;
     this.inHand.handed();
@@ -788,7 +797,7 @@ class ThreeTableEngine implements Table3dEngine {
   private readyEffectsBehind(): void {
     if (this.restWanted) this.behind.begin();
     const finishing = this.finishing();
-    const through = `${finishing.bloom}|${finishing.ambientOcclusion}`;
+    const through = finishingKey(finishing);
     if (!readiesAhead() || through === this.effectsReadiedFor) return;
     this.effectsReadiedFor = through;
     for (const batch of this.effectBatches) {
@@ -861,6 +870,7 @@ class ThreeTableEngine implements Table3dEngine {
     const fresh = this.kinds.unreadied(this.scene);
     if (fresh.kinds.length === 0) return false;
     this.readyingFrom = performance.now();
+    this.models.spares.areDrawn = true;
     const readying = this.post
       .compileAsync(this.scene, this.camera, this.finishing(), fresh.things)
       .catch(() => undefined)

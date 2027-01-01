@@ -8,7 +8,7 @@ describe('SunkWalls', () => {
     const group = new Group();
     const part = new InstancedMesh(new BoxGeometry(), new MeshBasicNodeMaterial(), 4);
     part.castShadow = true;
-    const sunk = new SunkWalls(group, [part], throwsShadow);
+    const sunk = new SunkWalls(group, [part], throwsShadow, { areDrawn: true });
     const drawn = () => group.children as InstancedMesh[];
     return { group, part, sunk, drawn };
   }
