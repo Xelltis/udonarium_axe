@@ -896,6 +896,50 @@ describe('vision-scene', () => {
     });
   });
 
+  describe('the pools of lights asked about again and again', () => {
+    const lamps = () => [
+      light({ x: 0, y: 0, dimPx: 200 }),
+      light({ x: 60, y: 20, z: 200, dimPx: 600, angle: 60, direction: 0, pitch: -30 }),
+      light({ x: 40, y: -80, dimPx: 180, brightPx: 30 }),
+    ];
+
+    it('are the very ones worked out before for lamps that have not moved among walls that have not, whatever pieces do', () => {
+      const walls = [WALL_AT_X100];
+      const first = computeOverlayPlan(scene({ lights: lamps(), lightSegments: walls }), GM);
+      const moved = { lights: lamps(), lightSegments: walls, shadowCasters: [caster({ x: 30 })] };
+      const second = computeOverlayPlan(scene(moved), GM);
+
+      expect(second.glows).toHaveLength(first.glows.length);
+      expect(first.glows.length).toBeGreaterThan(1);
+      second.glows.forEach((glow, index) => expect(glow).toBe(first.glows[index]));
+    });
+
+    it('are what they are worked out to be afresh once a lamp has moved, or the walls are others, as with a door opened', () => {
+      const walls = [WALL_AT_X100];
+      const plan = (lights: ReturnType<typeof lamps>, lightSegments: Segment[]) =>
+        computeOverlayPlan(scene({ lights, lightSegments }), GM);
+      const shut = plan(lamps(), walls);
+      for (const step of [5, 10, 0]) {
+        const carried = lamps().map((lamp) => ({ ...lamp, x: lamp.x + step }));
+        expect(plan(carried, walls).glows).toEqual(plan(carried, [...walls]).glows);
+      }
+      const opened = plan(lamps(), []);
+      expect(opened.glows[0].clipPolygon).not.toEqual(shut.glows[0].clipPolygon);
+      expect(plan(lamps(), walls).glows).toEqual(shut.glows);
+    });
+
+    it('are let go of in time for a lamp carried on and on among the same walls', () => {
+      const walls = [WALL_AT_X100];
+      const at = (x: number) =>
+        computeOverlayPlan(scene({ lights: [light({ x })], lightSegments: walls }), GM).glows[0];
+      const first = at(0);
+      expect(at(0)).toBe(first);
+      for (let x = 1; x <= 400; x++) at(x);
+      expect(at(0)).not.toBe(first);
+      expect(at(0)).toEqual(first);
+    });
+  });
+
   describe('telling whether a plan draws the same picture', () => {
     it('finds a plan made again from a scene built again the same', () => {
       const build = () => scene({ lights: [light()], shadowCasters: [caster()] });

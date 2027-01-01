@@ -11,6 +11,7 @@ import {
   withinCone,
 } from '@axe/domain/tabletop/vision-scene/light-shape';
 import {
+  LightSegment,
   OverlayPlan,
   OverlayShape,
   OverlayVision,
@@ -77,7 +78,30 @@ function coneFloorFootprint(
   return { cx, cy, maxR, points };
 }
 
+/** How many shapes of lights are kept among one lot of walls: those of a table of lamps, and of the last places of one carried. */
+const SHAPES_KEPT = 256;
+
+/** The shapes of the lights worked out among each lot of walls, by all that is told of the light; null for one that lights no floor. */
+const keptShapes = new WeakMap<readonly LightSegment[], Map<string, OverlayShape | null>>();
+
+/**
+ * The pool a light lays on the floor, as it was worked out before for the very same light among the very same walls. A
+ * table is looked at anew with every step of a piece on it, while hardly any of its lamps has moved, and to feel for the
+ * edge of a pool is the dearest part of it. Nothing else of the scene has a say in it, the pieces' shadows being laid over it.
+ */
 function lightOverlayShape(scene: VisionScene, light: SceneLight): OverlayShape | null {
+  let shapes = keptShapes.get(scene.lightSegments);
+  if (!shapes) keptShapes.set(scene.lightSegments, (shapes = new Map()));
+  const told = JSON.stringify(light);
+  const known = shapes.get(told);
+  shapes.delete(told);
+  const shape = known === undefined ? shapeOfLight(scene, light) : known;
+  shapes.set(told, shape);
+  if (shapes.size > SHAPES_KEPT) shapes.delete(shapes.keys().next().value!);
+  return shape;
+}
+
+function shapeOfLight(scene: VisionScene, light: SceneLight): OverlayShape | null {
   if (light.angle < 360) {
     const fp = coneFloorFootprint(scene, light);
     if (!fp) return null;
