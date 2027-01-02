@@ -376,6 +376,7 @@ export class MapEditorView3dComponent {
   /** Has the view be where hands have asked it to be at once, for a press that comes now to land on what is seen there. */
   settle(): void {
     if (this.viewFrame === null) return;
+    if (this.slide) this.moved.set(this.slide());
     const isTurning = !this.turning.isAtRest;
     const { across, down } = this.turning.finish();
     this.standStill();

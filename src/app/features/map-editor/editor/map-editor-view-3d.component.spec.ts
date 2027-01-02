@@ -308,6 +308,19 @@ describe('the map editor in three dimensions', () => {
     expect(view().view().rotateZ).toBe(whole);
   });
 
+  it('is where the mouse slid it to at once as a tool is pressed on it, the floor taken hold of under the hand', async () => {
+    await see(true);
+    const canvas = host.querySelector('map-editor-view-3d canvas')!;
+    const [from, to] = [over(8, 7, 0), over(11, 8, 0)];
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { ...from, button: 2, buttons: 2, shiftKey: true }));
+    canvas.dispatchEvent(new PointerEvent('pointermove', { ...to, buttons: 2 }));
+    canvas.dispatchEvent(new PointerEvent('pointerup', to));
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { ...to, button: 0, buttons: 1 }));
+    const under = view().placeOf(400, 350, 0);
+    expect([under.x, under.y]).toEqual([expect.closeTo(to.clientX!, 3), expect.closeTo(to.clientY!, 3)]);
+    canvas.dispatchEvent(new PointerEvent('pointerup', to));
+  });
+
   it('has the table behind it draw nothing for itself meanwhile, and says so where it cannot draw at all', async () => {
     const cover = TestBed.inject(TableCoverService);
     canDraw = false;
