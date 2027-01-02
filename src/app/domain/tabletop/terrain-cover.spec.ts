@@ -9,7 +9,7 @@ import {
   terrainCoverOf,
   terrainFootprintOf,
 } from '@axe/domain/tabletop/terrain-cover';
-import { SceneViewer } from '@axe/domain/tabletop/vision-scene';
+import { SceneViewer, VisionScene } from '@axe/domain/tabletop/vision-scene';
 
 const GRID = cellGridOf(10, 10, 50, GridType.SQUARE);
 
@@ -31,6 +31,19 @@ describe('the cover of a terrain', () => {
     const cover = terrainCoverOf(UNLIT, GRID, explored, { x: 100, y: 100, rotate: 0, cols: 2, rows: 1 });
 
     expect(cover).toEqual(expect.objectContaining({ cols: 2, rows: 1, cleared: [true, false], brightness: [1, 1] }));
+  });
+
+  it('reads how brightly the cells are lit no sooner than that is asked, and once', () => {
+    const scene = { lights: [], darknessLevel: 0.5, walls: [] } as unknown as VisionScene;
+    const seenScene = vi.fn(() => null);
+    const roof = { x: 100, y: 100, rotate: 0, cols: 1, rows: 1 };
+    const cover = terrainCoverOf({ ...UNLIT, scene, seenScene }, GRID, null, roof, 50);
+
+    expect([cover.cleared, seenScene.mock.calls.length]).toEqual([[true], 0]);
+    const lit = cover.brightness;
+    expect(lit).toHaveLength(1);
+    expect(cover.brightness).toBe(lit);
+    expect(seenScene).toHaveBeenCalledTimes(1);
   });
 
   it('counts every cell as reached where there is no record of what was', () => {

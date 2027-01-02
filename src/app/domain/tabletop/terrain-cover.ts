@@ -9,11 +9,11 @@ const FACE_READ_STEP = 0.6;
 
 /** The cells a terrain covers, told apart into the ones the party has walked to and the rest. */
 export interface TerrainFogCover {
-  cols: number;
-  rows: number;
-  cleared: boolean[];
+  readonly cols: number;
+  readonly rows: number;
+  readonly cleared: boolean[];
   /** How brightly each cell is lit, read at its open sides. */
-  brightness: number[];
+  readonly brightness: number[];
 }
 
 /** What the light on a terrain's cells is read from, for one reader at one moment. */
@@ -62,7 +62,9 @@ export function terrainFootprintOf(terrain: DrawnBlock, sizePx: number): Terrain
 /**
  * The cover of a terrain's cells: which the party has reached, and how bright each is.
  *
- * `explored` is the ground the party has reached, or null where all of it counts as reached.
+ * `explored` is the ground the party has reached, or null where all of it counts as reached. The light takes far longer
+ * to read than the ground, and whoever only cuts a block to what is reached has no use for it, so it is read as it is
+ * first asked for.
  */
 export function terrainCoverOf(
   lighting: CoverLighting,
@@ -79,10 +81,10 @@ export function terrainCoverOf(
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
   const { scene, viewer } = lighting;
-  const dark = scene ? 1 - darknessAlphaFor(scene, viewer) : 1;
 
   const cleared: boolean[] = [];
-  const brightness: number[] = [];
+  const lit: (() => number)[] = [];
+  const dark = (): number => (scene ? 1 - darknessAlphaFor(scene, viewer) : 1);
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const localX = (col + 0.5 - cols / 2) * size;
@@ -96,10 +98,18 @@ export function terrainCoverOf(
       const offTable = cell < 0;
       const shown = offTable || (explored?.get(cell) ?? true);
       cleared.push(shown);
-      brightness.push(shown && scene && !offTable ? cellBrightnessOf(lighting, scene, grid, cell, x, y, planeZ) : dark);
+      lit.push(shown && scene && !offTable ? () => cellBrightnessOf(lighting, scene, grid, cell, x, y, planeZ) : dark);
     }
   }
-  return { cols, rows, cleared, brightness };
+  let brightness: number[] | undefined;
+  return {
+    cols,
+    rows,
+    cleared,
+    get brightness(): number[] {
+      return (brightness ??= lit.map((read) => read()));
+    },
+  };
 }
 
 /**

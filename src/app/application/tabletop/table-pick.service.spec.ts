@@ -34,7 +34,6 @@ import { surfaceFrame } from '@axe/domain/tabletop/surface-space';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
-import { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { lyingPicture } from '@axe/domain/tabletop/world/table-sprites';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -239,8 +238,7 @@ describe('TablePickService', () => {
   it('leaves out a block the fog lies over entirely', async () => {
     const block = blockAt(5, 5);
     await settled();
-    const cover: TerrainFogCover = { cols: 1, rows: 1, cleared: [false] } as unknown as TerrainFogCover;
-    vi.spyOn(TestBed.inject(VisionService), 'terrainFogCover').mockReturnValue(cover);
+    vi.spyOn(TestBed.inject(VisionService), 'isTerrainHiddenByFog').mockReturnValue(true);
     const top = onPage(5, 5, 2 * GRID);
     expect(service.pickAt(top.x, top.y)).toBeNull();
     expect(block.identifier).toBeTruthy();

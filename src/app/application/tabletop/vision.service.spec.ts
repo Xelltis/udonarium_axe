@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
@@ -1606,6 +1607,29 @@ describe('VisionService', () => {
       block.update();
       TestBed.tick();
       expect(service.isTerrainHiddenByFog(block)).toBe(false);
+    });
+
+    it('leaves what hangs on the fog over a block as it is while the scene moves on, where the fog keeps nothing', async () => {
+      const table = tableRememberingCell('normal', NPC_CELL);
+      makeMyCursor('gm', PeerRole.GameMaster);
+      const block = terrainAt(600, 600, 2, true);
+      let times = 0;
+      const told = computed(() => {
+        times++;
+        return [service.isTerrainHiddenByFog(block), service.terrainFogCut(block)];
+      });
+      const before = service.scene();
+      expect(told()).toEqual([false, null]);
+
+      table.darknessLevel = 0.35;
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+      expect(service.scene()).not.toBe(before);
+      expect([told(), times]).toEqual([[false, null], 1]);
+
+      makeMyCursor('p1', PeerRole.Player);
+      TestBed.tick();
+      expect(told()).toEqual([true, expect.objectContaining({ cleared: [false, false, false, false] })]);
     });
 
     it('hides from a player a box laid on the floor the fog lies over whole, as turned, and not one the party has reached part of', () => {

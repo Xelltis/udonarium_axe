@@ -265,7 +265,7 @@ export class Table3dService {
       table,
       (identifier) => this.images.urlOf(identifier),
       terrains,
-      (terrain) => this.vision.terrainFogCover(terrain),
+      (terrain) => this.vision.terrainFogCut(terrain),
       this.ground.surface(),
       this.standing.surface()
     );
@@ -379,7 +379,7 @@ export class Table3dService {
         table,
         faces,
         (identifier) => this.images.urlOf(identifier),
-        (terrain) => this.vision.terrainFogCover(terrain),
+        (terrain) => this.vision.terrainFogCut(terrain),
         this.standing.surface()
       )
     );

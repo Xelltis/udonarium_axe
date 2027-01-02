@@ -757,6 +757,7 @@ export class VisionService {
    * for a block put on a wall or a board.
    */
   isTerrainHiddenByFog(terrain: Terrain): boolean {
+    if (!this.cutsBlocks()) return false;
     const scope = this.fogScope();
     const version = this.objectChange.versionOf(terrain.identifier)();
     const { x, y } = terrain.location;
@@ -767,6 +768,24 @@ export class VisionService {
     const isHidden = cover !== null && !cover.cleared.some((cell) => cell);
     this.fogTold.set(terrain, { scope, version, x, y, isHidden });
     return isHidden;
+  }
+
+  /**
+   * Whether the fog keeps any block of this table from this seat, whole or in part. Told apart from what it keeps, so
+   * that where it keeps nothing, what hangs on it stays as it is while pieces walk and the lamps and sights go with them.
+   */
+  private readonly cutsBlocks = computed(
+    () =>
+      this.active() &&
+      !this.viewer().isGameMaster &&
+      this.scene()?.fogEnabled === true &&
+      this.visionCells() !== null &&
+      this.exploredByStorey() !== null
+  );
+
+  /** The cells of a terrain as {@link terrainFogCover} has them, for cutting it to alone: null where no fog cuts any. */
+  terrainFogCut(terrain: Terrain): TerrainFogCover | null {
+    return this.cutsBlocks() ? this.terrainFogCover(terrain) : null;
   }
 
   /**

@@ -72,7 +72,7 @@ export class TerrainBatchService {
       const hex = isHexGrid(this.grid().type);
       return this.terrains().map((terrain) => {
         this.objectChange.versionOf(terrain.identifier)();
-        const cover = this.visionService.terrainFogCover(terrain);
+        const cover = this.visionService.terrainFogCut(terrain);
         return cover === null || (hex ? cover.cleared.some(Boolean) : cover.cleared.every(Boolean));
       });
     },
