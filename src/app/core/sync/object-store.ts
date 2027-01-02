@@ -83,6 +83,7 @@ export class ObjectStore {
       this.aliasNameMap.set(object.aliasName, objectsMap);
     }
     objectsMap.set(object.identifier, object);
+    this.noteChange(object.aliasName);
     if (shouldBroadcast) GameObject.watcher?.added(object);
     beforeLifecycle?.();
     const outer = this.addingOwn;
@@ -112,6 +113,7 @@ export class ObjectStore {
     this.identifierMap.delete(object.identifier);
     const objectsMap = this.aliasNameMap.get(object.aliasName);
     if (objectsMap) objectsMap.delete(object.identifier);
+    this.noteChange(object.aliasName);
     object.onStoreRemoved();
     this.noteChange(object.aliasName);
     objectRemoved$.emit({ identifier: object.identifier, aliasName: object.aliasName });
