@@ -37,7 +37,13 @@ describe('sceneWorldOf()', () => {
   it('lays the board as large as the map, wearing the floor painted for it', () => {
     const { board } = drawn({});
 
-    expect(board).toMatchObject({ widthPx: 1000, depthPx: 750, gridSize: 50, pictureUrl: 'blob:floor', ground: null });
+    expect(board).toMatchObject({
+      widthPx: 1000,
+      depthPx: 750,
+      gridSize: 50,
+      pictureUrl: 'blob:floor',
+      groundSurface: FLAT_GROUND,
+    });
   });
 
   it('stands each thing where it is, as its model, or by its faces where it is drawn as none', () => {

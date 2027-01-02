@@ -1,3 +1,4 @@
+import { boardGroundOf } from '@axe/domain/tabletop/world/board-ground';
 import type { TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
 import type { TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
@@ -37,7 +38,8 @@ interface Bounds {
 export function floorPictureShape(picture: TableWorldFloorPicture, board: TableWorldBoard): FloorPictureShape | null {
   const place = placeOnPicture(picture);
   const bounds = boundsOf(picture);
-  if (board.ground) return ownTriangles(board.ground.points, board.ground.triangles, bounds, place);
+  const ground = boardGroundOf(board);
+  if (ground) return ownTriangles(ground.points, ground.triangles, bounds, place);
   if (board.shape.hexes) return hexesOver(board.shape.hexes, bounds, place);
   return outlineOver(picture, board.shape.box, place);
 }

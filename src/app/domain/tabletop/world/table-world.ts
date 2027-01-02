@@ -8,7 +8,6 @@ import { beamFacesOf } from '@axe/domain/tabletop/world/beam-faces';
 import { blockFacesOf } from '@axe/domain/tabletop/world/block-faces';
 import { boardShapeOf, type TableWorldBoardShape, type TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
-import { GroundMesh, hexGroundMesh, squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import type { TableWorldBackdrop, TableWorldLayer } from '@axe/domain/tabletop/world/table-layers';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
@@ -32,14 +31,12 @@ export interface TableWorldBoard {
    * floor shows through them; how the board is drawn only.
    */
   readonly seesUnder: boolean;
-  /** The board laid over the table's raised and sunk ground, or null where the ground is flat. */
-  readonly ground: GroundMesh | null;
+  /** The ground the board lies over, flat or not. What it comes to as a mesh is worked out as it is drawn (see `boardGroundOf`). */
+  readonly groundSurface: GroundSurface;
   /**
    * The ground what is laid on the floor lies over, as where a piece may move: the board's own ground,
-   * lifted to the ice wherever water is frozen over it; null where that is flat.
+   * lifted to the ice wherever water is frozen over it (see `floorGroundOf`).
    */
-  readonly floorGround: GroundMesh | null;
-  /** The ground what is laid on the floor lies over, as {@link floorGround} is drawn from, flat or not. */
   readonly floorSurface: GroundSurface;
 }
 
@@ -179,7 +176,7 @@ export function sameTableWorld(a: TableWorld, b: TableWorld): boolean {
     a === b ||
     (sameParts(a.walls, b.walls) &&
       sameParts(a.caps, b.caps) &&
-      sameValue(a.board, b.board) &&
+      sameBoard(a.board, b.board) &&
       sameValue(a.sprites, b.sprites) &&
       sameValue(a.coins, b.coins) &&
       sameValue(a.models, b.models) &&
@@ -190,6 +187,14 @@ export function sameTableWorld(a: TableWorld, b: TableWorld): boolean {
       sameValue(a.backdrops, b.backdrops) &&
       sameValue(a.water, b.water))
   );
+}
+
+/** Whether two boards are drawn the same: over the very same ground, and the same in every other value. */
+function sameBoard(a: TableWorldBoard | null, b: TableWorldBoard | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.groundSurface !== b.groundSurface || a.floorSurface !== b.floorSurface) return false;
+  const bare = { groundSurface: null, floorSurface: null };
+  return sameValue({ ...a, ...bare }, { ...b, ...bare });
 }
 
 function sameParts<T>(a: readonly T[], b: readonly T[]): boolean {
@@ -232,13 +237,6 @@ export const EMPTY_TABLE_WORLD: TableWorld = {
   guides: [],
 };
 
-/**
- * The mesh of the board last laid over each surface, with the board it was laid for. A surface is not
- * changed once read, so the same board over the same ground has the same mesh, which the canvas does
- * not build again.
- */
-const meshesLaid = new WeakMap<GroundSurface, { readonly board: string; readonly mesh: GroundMesh }>();
-
 /** How large a board is, in cells and in pixels to the cell, and which grid it is marked with. */
 export type BoardSize = Pick<GameTable, 'width' | 'height' | 'gridSize' | 'gridType'>;
 
@@ -254,18 +252,6 @@ export function boardOfSize(
 ): TableWorldBoard {
   const gridSize = size.gridSize > 0 ? size.gridSize : 50;
   const shape = boardShapeOf(size.width, size.height, gridSize, size.gridType);
-  const boardKey = `${size.width}|${size.height}|${gridSize}|${size.gridType}`;
-  const meshOf = (surface: GroundSurface) => {
-    if (surface.isFlat) return null;
-    const laid = meshesLaid.get(surface);
-    if (laid?.board === boardKey) return laid.mesh;
-    const mesh = shape.hexes
-      ? hexGroundMesh(shape.hexes, shape.box, surface, gridSize)
-      : squareGroundMesh(shape.box, surface, gridSize);
-    meshesLaid.set(surface, { board: boardKey, mesh });
-    return mesh;
-  };
-  const groundMesh = meshOf(ground);
   return {
     widthPx: size.width * gridSize,
     depthPx: size.height * gridSize,
@@ -273,8 +259,7 @@ export function boardOfSize(
     gridType: size.gridType,
     shape,
     ...wears,
-    ground: groundMesh,
-    floorGround: standing === ground ? groundMesh : meshOf(standing),
+    groundSurface: ground,
     floorSurface: standing,
   };
 }

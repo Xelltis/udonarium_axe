@@ -1,6 +1,7 @@
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND, type GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { boardGroundOf, floorGroundOf } from '@axe/domain/tabletop/world/board-ground';
 import {
   EMPTY_TABLE_WORLD,
   sameTableWorld,
@@ -51,8 +52,8 @@ describe('the table world', () => {
       FLAT_GROUND,
       ice
     ).board!;
-    expect(frozen.ground).toBeNull();
-    expect(Math.min(...heightsOf(frozen.floorGround!.points))).toBeCloseTo(30);
+    expect(boardGroundOf(frozen)).toBeNull();
+    expect(Math.min(...heightsOf(floorGroundOf(frozen)!.points))).toBeCloseTo(30);
 
     const open = tableWorldOf(
       table(),
@@ -61,8 +62,8 @@ describe('the table world', () => {
       () => null,
       ice
     ).board!;
-    expect(open.floorGround).toBe(open.ground);
-    expect(tableWorldOf(table()).board!.floorGround).toBeNull();
+    expect(floorGroundOf(open)).toBe(boardGroundOf(open));
+    expect(floorGroundOf(tableWorldOf(table()).board!)).toBeNull();
   });
 
   describe('the mesh of the board over the ground', () => {
@@ -77,13 +78,14 @@ describe('the table world', () => {
     }
 
     function groundOf(over: GameTable, surface: GroundSurface) {
-      return tableWorldOf(
+      const { board } = tableWorldOf(
         over,
         () => '',
         [],
         () => null,
         surface
-      ).board!.ground!;
+      );
+      return boardGroundOf(board!)!;
     }
 
     it('is the same mesh for the same board over the same ground, so the canvas builds it once', () => {
@@ -205,6 +207,31 @@ describe('the table world', () => {
     it('tells apart a piece moved, and faces built afresh, though they read the same', () => {
       expect(sameTableWorld(scene, { ...scene, sprites: [{ ...sprite, centre: { x: 1, y: 3, z: 0 } }] })).toBe(false);
       expect(sameTableWorld(scene, { ...scene, walls: [{ ...wall }] })).toBe(false);
+    });
+
+    it('tells apart a board over another ground though the two read the same, and takes one built again for the same', () => {
+      const over = (surface: GroundSurface): TableWorld => ({
+        ...scene,
+        board: tableWorldOf(
+          table(),
+          () => '',
+          [],
+          () => null,
+          surface
+        ).board,
+      });
+      const raised = (height: number): GroundSurface => ({
+        isFlat: false,
+        sampleAt: () => height,
+        paintAt: () => null,
+        heightAt: () => height,
+        extent: { i0: 0, j0: 0, i1: 40, j1: 30 },
+      });
+      const low = raised(1);
+
+      expect(sameTableWorld(over(low), over(low))).toBe(true);
+      expect(sameTableWorld(over(low), over(raised(2)))).toBe(false);
+      expect(sameTableWorld(over(low), { ...scene, board: null })).toBe(false);
     });
 
     it('weighs the pieces one at a time, telling apart one more or fewer, or one of many moved', () => {

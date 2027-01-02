@@ -6,6 +6,7 @@ import { cameraDepthOver, squareDepthOver } from '@axe/domain/tabletop/camera/ca
 import { GROUND_PAINT_PICTURES, GROUND_PAINT_TILE_CELLS } from '@axe/domain/tabletop/ground/ground-face-pictures';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
+import { boardGroundOf, floorGroundOf } from '@axe/domain/tabletop/world/board-ground';
 import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
@@ -497,13 +498,14 @@ class ThreeTableEngine implements Table3dEngine {
 
   setWorld(world: TableWorld): void {
     this.laidWorld = world;
-    if (world.board?.ground !== this.floorOf) {
-      this.floorOf = world.board?.ground;
-      this.laidFloor = deepestGroundOf(world);
-    }
     const board = world.board;
+    const ground = board && boardGroundOf(board);
+    if (ground !== this.floorOf) {
+      this.floorOf = ground;
+      this.laidFloor = deepestGroundOf(ground);
+    }
     this.placeBoard(board);
-    const shape = board ? () => (board.ground ? groundGeometry(board.ground) : boardGeometry(board)) : null;
+    const shape = board ? () => (ground ? groundGeometry(ground) : boardGeometry(board)) : null;
     const shapeKey = `${this.boardShape}|${this.groundGeneration}`;
     this.layers.place(world.layers, board, shape, shapeKey);
     this.floorPictures.place(world.floorPictures, board, shapeKey);
@@ -957,16 +959,17 @@ class ThreeTableEngine implements Table3dEngine {
     const isSamePlace = place === this.boardPlace;
     this.boardPlace = place;
     const shape = board ? JSON.stringify([place, board.pictureUrl, board.veiled, board.seesUnder]) : '';
-    this.floorCanvases.setGround(board?.floorGround ?? null);
+    const ground = board && boardGroundOf(board);
+    this.floorCanvases.setGround(board && floorGroundOf(board));
     this.sprites.setGround(
       board && !board.floorSurface.isFlat
         ? { surface: board.floorSurface, gridSize: board.gridSize, gridType: board.gridType }
         : null
     );
-    if (shape === this.boardShape && board?.ground === this.boardGround) return;
+    if (shape === this.boardShape && ground === this.boardGround) return;
     this.boardShape = shape;
-    if (this.boardGround !== (board?.ground ?? null)) this.groundGeneration++;
-    this.boardGround = board?.ground ?? null;
+    if (this.boardGround !== ground) this.groundGeneration++;
+    this.boardGround = ground;
     if (this.faces.layOver(this.boardGround, board?.shape.hexes ?? null)) this.changed = true;
     if (this.groundFaces.set(this.boardGround?.stepped?.faces ?? NO_FACES)) this.lights.shadowsMoved();
     if (board && this.redressBoard(board, isSamePlace)) return;
@@ -985,9 +988,9 @@ class ThreeTableEngine implements Table3dEngine {
     material.colorNode = boardColour(
       sampled,
       board.veiled,
-      board.ground?.paint ? { pictures: this.paintedGround(), tilePx: board.gridSize * GROUND_PAINT_TILE_CELLS } : null,
+      ground?.paint ? { pictures: this.paintedGround(), tilePx: board.gridSize * GROUND_PAINT_TILE_CELLS } : null,
       holed,
-      !!board.ground?.stepped
+      !!ground?.stepped
     );
     if (holed) material.alphaTest = BOARD_HOLE_TEST;
     this.veil.cover(material, 'lit', true);
@@ -1159,7 +1162,8 @@ interface BoardFace {
 
 /** All that the stuff a board is drawn with is built by; boards told alike differ in no more than their shape and their picture. */
 function lookOfBoard(board: TableWorldBoard): string {
-  const { ground, veiled, seesUnder, pictureUrl, gridSize } = board;
+  const { veiled, seesUnder, pictureUrl, gridSize } = board;
+  const ground = boardGroundOf(board);
   return JSON.stringify([
     veiled,
     seesUnder,
@@ -1171,7 +1175,8 @@ function lookOfBoard(board: TableWorldBoard): string {
 }
 
 function shapeOf(board: TableWorldBoard) {
-  return board.ground ? boardOverGround(board.ground) : boardGeometry(board);
+  const ground = boardGroundOf(board);
+  return ground ? boardOverGround(ground) : boardGeometry(board);
 }
 
 /** The pictures painted ground is drawn with, in the order of `GROUND_PAINT_LAYERS`, and how wide a tile of them is. */

@@ -1,3 +1,4 @@
+import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import type { Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
 import {
@@ -195,8 +196,8 @@ export function seenOrShadowSeen(
  * The deepest the board's ground goes, in table pixels: none deeper than the table where the ground is
  * flat.
  */
-export function deepestGroundOf(world: TableWorld): number {
-  const points = world.board?.ground?.points;
+export function deepestGroundOf(ground: GroundMesh | null): number {
+  const points = ground?.points;
   let deepest = 0;
   if (!points) return deepest;
   for (let index = 2; index < points.length; index += 3) deepest = Math.min(deepest, points[index]);
