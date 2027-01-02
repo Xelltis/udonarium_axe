@@ -19,12 +19,14 @@ export function wornAs(thing: SceneThing, isAged: boolean): SceneThing {
   if (!model) return thing;
   const { light } = bundledThing(model, thing.look.name).look;
   if (!pair && !light.enabled) return thing;
+  // A light is put out and lit again as it was given: one a hand changed keeps its colour and how far it goes.
+  const own = thing.look.light.dimRadius > 0 ? thing.look.light : light;
   return {
     ...thing,
     look: {
       ...thing.look,
       ...(pair ? { model: isAged ? pair.aged : pair.fresh } : {}),
-      light: { ...light, enabled: !isAged && light.enabled },
+      light: light.enabled ? { ...own, enabled: !isAged } : thing.look.light,
     },
   };
 }

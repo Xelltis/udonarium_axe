@@ -74,6 +74,22 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(ruined.find(({ id }) => id === 'own')!.look.model).toBe('prop_cupboard');
     });
 
+    it('has its lamps lit again in the colour a hand gave them, and leaves a light given to what burns nothing alone', () => {
+      const house = fittedAs('diningRoom').map((thing): SceneThing => {
+        const light = { ...thing.look.light, enabled: true, color: '#3366ff', brightRadius: 1, dimRadius: 2 };
+        const isChanged = ['prop_longTable', 'prop_cupboard'].includes(modelOf(thing));
+        return isChanged ? { ...thing, look: { ...thing.look, light } } : thing;
+      });
+      const lightOf = (things: readonly SceneThing[], piece: string) =>
+        things.find((thing) => modelOf(thing).endsWith(`_${piece}`))!.look.light;
+      const ruined = roomRuined(house, roomOf(house), ruin, null, 2, 7, builder);
+      expect(lightOf(ruined, 'longTable').enabled).toBe(false);
+      expect(lightOf(ruined, 'cupboard')).toEqual(lightOf(house, 'cupboard'));
+      const back = roomRuined(ruined, roomOf(ruined), lived, null, 2, 8, builder);
+      expect(lightOf(back, 'longTable')).toEqual(lightOf(house, 'longTable'));
+      expect(lightOf(back, 'cupboard')).toEqual(lightOf(house, 'cupboard'));
+    });
+
     it('comes back as it was, lit, with nothing lying about', () => {
       const house = fittedAs('diningRoom');
       const back = roomRuined(
