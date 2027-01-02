@@ -49,13 +49,18 @@ function isOpening(held: Built | undefined): boolean {
   return held !== undefined && (held.kind !== 'wall' || wallLookOf(held.thing.look.wallLook) !== '');
 }
 
-/** Where beside a door under the end of an arch the front of its shop goes on, by the cells of wall it does so over; none for any other door. */
-function frontBeside(cell: number, { built }: WallsStanding, grid: CellGrid): readonly number[] {
+/** The model of the door on a cell, by its name, where it may be hung another way than it is: empty for one held in place, or for none. */
+function looseDoorAt(cell: number, { built }: WallsStanding): string {
   const held = built.get(cell);
-  const model = held?.kind === 'door' ? bundledNameOf(held.thing.look.model) : '';
+  return held?.kind === 'door' && !held.thing.pinned ? bundledNameOf(held.thing.look.model) : '';
+}
+
+/** Where beside a door under the end of an arch the front of its shop goes on, by the cells of wall it does so over; none for any other door. */
+function frontBeside(cell: number, standing: WallsStanding, grid: CellGrid): readonly number[] {
+  const model = looseDoorAt(cell, standing);
   if (!isPieredDoor(model)) return [];
   return besideCell(grid, cell).filter((near) =>
-    isFrontDoorOf(model, wallLookOf(built.get(near)?.thing.look.wallLook))
+    isFrontDoorOf(model, wallLookOf(standing.built.get(near)?.thing.look.wallLook))
   );
 }
 
@@ -77,9 +82,9 @@ function withDoorToFront(
 }
 
 /** Which way out of doors lies from a cell a door with an outer side hangs in, as a step in cells; null where it hangs between two rooms, or in none. */
-function waysOut(cell: number, { built }: WallsStanding, grid: CellGrid): MapSpot | null {
-  const held = built.get(cell);
-  if (held?.kind !== 'door' || !isFacedDoor(bundledNameOf(held.thing.look.model))) return null;
+function waysOut(cell: number, standing: WallsStanding, grid: CellGrid): MapSpot | null {
+  if (!isFacedDoor(looseDoorAt(cell, standing))) return null;
+  const { built } = standing;
   const open = aroundCell(grid, cell).filter((near) => !built.has(near));
   const sides = [false, true].map((isRoom) => open.filter((near) => (roomAt(built, grid, near) !== null) === isRoom));
   if (sides.some((cells) => cells.length < 1)) return null;

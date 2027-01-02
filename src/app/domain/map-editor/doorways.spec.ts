@@ -1,7 +1,7 @@
 import { isStepsTo } from '@axe/domain/map-editor/doorsteps';
 import { withDoorwaysKept } from '@axe/domain/map-editor/doorways';
 import { layRoomFloor } from '@axe/domain/map-editor/room-floor';
-import { openedAt, roomBuilt, roomMoved } from '@axe/domain/map-editor/room-making';
+import { openedAt, roomBuilt, roomMoved, wallOfStyle, wallsOver } from '@axe/domain/map-editor/room-making';
 import { stoodOnFeet, wallsStanding } from '@axe/domain/map-editor/room-rise';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
 import { builtOn, cellsOfBox, roomAt, wallLinesIn } from '@axe/domain/map-editor/rooms';
@@ -73,6 +73,27 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])(
     it('have none before a door from the porch out to the ground, nor in a house that has none', () => {
       expect(stepsIn(opened(houseOf(), at(7, 12), 'door'))).toEqual([]);
       expect(stepsIn(opened(houseOf('mattedHouse'), at(7, 7), 'door'))).toEqual([]);
+    });
+
+    it('have the outer side of a door turned out of doors as a room comes to lie before it, but for one held in place', () => {
+      const style = roomStyleOf('mansion');
+      const wall = wallsOver(
+        Array.from({ length: 9 }, (_, one) => at(3 + one, 7)),
+        wallOfStyle(style, builder),
+        builder
+      );
+      const bare: MapScene = { ...createScene(24, 18, 50, type), things: wall };
+      const doorOf = ({ things = [] }: MapScene) => things.find(({ look }) => look.doorStyle !== 'none')!;
+      const turnsBy = (row: number, pinned?: true) => {
+        const hung = opened(bare, at(7, 7), 'door');
+        const told = { ...hung, things: hung.things!.map((one) => (one === doorOf(hung) ? { ...one, pinned } : one)) };
+        const box = { col: 3, row, width: 9, height: 6 };
+        return [doorOf(told).turn, doorOf(changed(told, roomBuilt(told.things, box, style, 2, builder))).turn];
+      };
+      const isTurned = ([was, now]: number[]) => was !== now;
+      const turned = [2, 7].map((row) => isTurned(turnsBy(row)));
+      expect([...turned].sort()).toEqual([false, true]);
+      expect([2, 7].map((row) => isTurned(turnsBy(row, true)))).toEqual([false, false]);
     });
 
     it('have their steps go along with a room that is moved', () => {
