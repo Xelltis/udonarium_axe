@@ -160,18 +160,17 @@ export class WidgetPlaceDirective {
   }
 
   /**
-   * Writes down where a drag let go of or gave up left the widget. Beside docked panels a press
-   * that moved it nowhere writes nothing, as where it is drawn may not be where it was left, and
-   * nothing is written of a widget docked, or docked by the drop.
+   * Writes down where a drag let go of or gave up left the widget. A press that moved it nowhere
+   * writes nothing: one never moved goes on following its fallback, and beside docked panels where
+   * it is drawn may not be where it was left. Nothing is written of a widget docked, or docked by
+   * the drop.
    */
   private rememberDrop(): void {
     const held = this.heldAt;
     this.heldAt = null;
     if (!this.enabled() || this.toolDock?.standsDocked()) return;
-    if (this.dock.docked()) {
-      const now = writtenSpot(this.element);
-      if (held && now && held.left === now.left && held.top === now.top) return;
-    }
+    const now = writtenSpot(this.element);
+    if (held && now && held.left === now.left && held.top === now.top) return;
     rememberWidget(this.layout, this.name(), this.element);
   }
 }

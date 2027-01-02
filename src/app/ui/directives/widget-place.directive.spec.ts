@@ -88,6 +88,13 @@ describe('WidgetPlaceDirective', () => {
     expect(layout.spotOf('probe')).toEqual({ left: 77, top: 66 });
   });
 
+  it('writes nothing down for a press that moved it nowhere, and goes on following its fallback', async () => {
+    await render();
+    draggable().onstart.emit(new MouseEvent('mousedown'));
+    draggable().onend.emit(new MouseEvent('mouseup'));
+    expect(layout.spotOf('probe')).toBeNull();
+  });
+
   describe('as its own width changes', () => {
     /** Tells whoever watches the size of an element that it is so wide now. */
     let widen: (width: number) => void;
