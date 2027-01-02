@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { cellsOfGarden, gardenOf } from '@axe/domain/map-editor/garden-making';
+import { cellsOfGarden, gardenMovedTo, gardenOf } from '@axe/domain/map-editor/garden-making';
 import type { CellLayer } from '@axe/domain/map-editor/scene';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
@@ -134,6 +134,43 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])('MapEditorGardens on a g
     gardens.callOff();
     expect(laidOn()).toHaveLength(laid);
     expect(gardenOf(things()[0].group)!.box).toMatchObject({ col: 10, row: 8 });
+  });
+
+  it('goes as it stands once a hand has changed anything in it, and is laid anew round a house where none has', () => {
+    draw([4, 4], [14, 14]);
+    const group = things()[0].group!;
+    const stone = things().find(({ look }) => look.model.startsWith('prop_stones'))!;
+    const turned = { ...stone, turn: 33 };
+    state.applyCommitted((scene) => {
+      scene.things = scene.things!.filter((thing) => thing !== stone).concat(turned);
+    });
+    const count = things().length;
+    gardens.down(spot(9, 9));
+    gardens.move(spot(13, 11));
+    gardens.move(spot(15, 13));
+    gardens.up();
+    expect(gardens.garden()!.box).toMatchObject({ col: 10, row: 8 });
+    expect(laidOn()).toHaveLength(ownCells());
+    expect(things()).toHaveLength(count);
+    const now = things().find(({ id }) => id === turned.id)!;
+    expect(now).toMatchObject({ turn: 33, group: gardenMovedTo(group, 6, 4) });
+    expect(now.x - turned.x).toBeCloseTo(spot(10, 8).x - spot(4, 4).x, 6);
+    gardens.nudge(1, 0);
+    expect(things().find(({ id }) => id === turned.id)!.turn).toBe(33);
+    expect(things()).toHaveLength(count);
+  });
+
+  it('is as a hand left it where the moving of it is called off, with no step of the history made or lost', () => {
+    draw([4, 4], [14, 14]);
+    state.applyCommitted((scene) => (scene.things = scene.things!.slice(1)));
+    state.applyCommitted((scene) => (scene.things = scene.things!.slice(1)));
+    state.undo();
+    const before = serializeScene(state.current);
+    gardens.down(spot(9, 9));
+    gardens.move(spot(13, 11));
+    expect(gardens.callOff()).toBe(true);
+    expect(serializeScene(state.current)).toBe(before);
+    expect(state.canRedo()).toBe(true);
   });
 
   it('is taken away with its ground, what was painted under it showing again, and stays on the board as it is stepped', () => {

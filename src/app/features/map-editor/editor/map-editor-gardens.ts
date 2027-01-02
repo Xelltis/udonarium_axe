@@ -7,8 +7,12 @@ import {
   cellsApart,
   gardensAmong,
   groundOfGarden,
+  haveGroundFollow,
+  isGardenAsLaid,
+  layersNow,
   layGardenFloor,
   liftGardenFloor,
+  putLayersBack,
   wholeStep,
 } from '@axe/domain/map-editor/garden-floor';
 import {
@@ -16,7 +20,9 @@ import {
   frontOf,
   GARDEN_KINDS,
   type GardenKind,
+  type GardenLaid,
   gardenLaid,
+  gardenMovedTo,
   gardenOf,
   type GardenPlan,
   isInGarden,
@@ -25,7 +31,7 @@ import {
 } from '@axe/domain/map-editor/garden-making';
 import { BUILT_FACES } from '@axe/domain/map-editor/ground-shapes';
 import { boxBetween, builtOn, type CellBox } from '@axe/domain/map-editor/rooms';
-import { newId } from '@axe/domain/map-editor/scene';
+import { type MapLayer, newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
@@ -54,9 +60,12 @@ type Hold =
       readonly kind: 'move';
       readonly from: MapSpot;
       readonly plan: GardenPlan;
-      /** The map as it was, for it to be put back. */
-      readonly things: readonly SceneThing[];
       readonly group: string;
+      /** What stood on the map and what it was laid with as the garden was taken hold of, for both to be put back. */
+      readonly things: readonly SceneThing[];
+      readonly layers: readonly MapLayer[];
+      /** Whether the garden lies as it was laid out; not told until it is moved. */
+      isAsLaid?: boolean;
       cols: number;
       rows: number;
     };
@@ -171,8 +180,9 @@ export class MapEditorGardens {
     const cell = this.cellAt(at);
     this.picked.set(group);
     if (group) {
-      const things = this.state.current.things ?? [];
-      this.hold = { kind: 'move', from: at, plan: this.laid().get(group)!, things, group, cols: 0, rows: 0 };
+      const plan = this.laid().get(group)!;
+      const [things, layers] = [this.state.current.things ?? [], layersNow(this.state.current)];
+      this.hold = { kind: 'move', from: at, plan, group, things, layers, cols: 0, rows: 0 };
     } else this.hold = cell < 0 ? null : { kind: 'draw', from: cell };
   }
 
@@ -215,10 +225,7 @@ export class MapEditorGardens {
     const had = hold !== null || this.garden() !== null;
     this.hold = null;
     this.draft.set(null);
-    if (hold?.kind === 'move' && (hold.cols !== 0 || hold.rows !== 0)) {
-      this.lay(hold.plan, this.picked());
-      this.state.endGesture();
-    }
+    if (hold?.kind === 'move' && (hold.cols !== 0 || hold.rows !== 0)) this.putBack(hold);
     this.unpick();
     return had;
   }
@@ -227,9 +234,43 @@ export class MapEditorGardens {
     const { across, down } = cellsApart(this.grid());
     const { cols, rows } = this.stepWithin(hold.plan.box, Math.round(dx / across), Math.round(dy / down));
     if (cols === hold.cols && rows === hold.rows) return;
+    hold.isAsLaid ??= this.isAsLaid(hold.plan, hold.group);
+    this.putBack(hold);
     [hold.cols, hold.rows] = [cols, rows];
-    const { box } = hold.plan;
-    this.lay({ ...hold.plan, box: { ...box, col: box.col + cols, row: box.row + rows } }, this.picked());
+    if (cols !== 0 || rows !== 0) this.shift(hold, hold.isAsLaid, cols, rows);
+  }
+
+  /** Has the map be as it was when the garden now moved about was taken hold of. */
+  private putBack({ things, layers, group }: Hold & { kind: 'move' }): void {
+    const { state } = this;
+    state.current.things = things;
+    putLayersBack(state.current, layers);
+    this.picked.set(group);
+    state.bump();
+  }
+
+  /** Whether a garden lies as it would be laid out now, with nothing of it changed by hand nor by what was built beside it. */
+  private isAsLaid(plan: GardenPlan, group: string): boolean {
+    return isGardenAsLaid(this.state.current, group, this.laidOut(plan, group), this.grid());
+  }
+
+  /**
+   * Moves a garden by so many cells. One that lies as it was laid out is laid out there anew, round whatever house it
+   * comes to; one a hand has changed since goes as it stands, for none of that to be lost.
+   */
+  private shift({ plan, group }: { plan: GardenPlan; group: string }, isAsLaid: boolean, cols: number, rows: number) {
+    const { box } = plan;
+    if (isAsLaid) return this.lay({ ...plan, box: { ...box, col: box.col + cols, row: box.row + rows } }, group);
+    const { state } = this;
+    const grid = this.grid();
+    const { across, down } = cellsApart(grid);
+    const before = state.current.things ?? [];
+    state.current.things = before.map((thing) =>
+      thing.group === group ? { ...thing, x: thing.x + cols * across, y: thing.y + rows * down } : thing
+    );
+    haveGroundFollow(state.current, before, grid);
+    this.picked.set(gardenMovedTo(group, cols, rows));
+    state.bump();
   }
 
   /** How far a garden may be moved of what is asked for: staying on the board, and on hexes by as many as leave it lying as it does. */
@@ -273,12 +314,13 @@ export class MapEditorGardens {
 
   /** Steps the garden picked by so many cells; answers whether there was one. */
   nudge(cols: number, rows: number): boolean {
-    if (!this.garden()) return false;
+    const [plan, group] = [this.garden(), this.picked()];
+    if (!plan || !group) return false;
     const step = isHexGrid(this.grid().type) ? 2 : 1;
-    this.change((plan) => {
-      const moved = this.stepWithin(plan.box, cols * step, rows * step);
-      return { ...plan, box: { ...plan.box, col: plan.box.col + moved.cols, row: plan.box.row + moved.rows } };
-    });
+    const by = this.stepWithin(plan.box, cols * step, rows * step);
+    if (by.cols === 0 && by.rows === 0) return true;
+    this.shift({ plan, group }, this.isAsLaid(plan, group), by.cols, by.rows);
+    this.state.endGesture();
     return true;
   }
 
@@ -309,13 +351,10 @@ export class MapEditorGardens {
     return groundOfGarden(plan, others, this.grid());
   }
 
-  /** Lays a garden out in place of one that is there, or of none, and picks it. */
-  private lay(plan: GardenPlan, instead: string | null): void {
-    const { state } = this;
+  /** A garden as it is laid out on the map as that is but for one it takes the place of. */
+  private laidOut(plan: GardenPlan, instead: string | null): GardenLaid {
     const grid = this.grid();
-    const scene = state.current;
-    const before = instead === null ? null : gardenOf(instead);
-    const ground = sceneGroundOf(scene);
+    const ground = sceneGroundOf(this.state.current);
     const isBuiltUp = (cell: number): boolean => {
       const { x, y } = cellCenterOf(grid, cell);
       const [a, b] = [x, y].map((at) => Math.round((at / grid.sizePx) * GROUND_TREADS_PER_CELL));
@@ -328,13 +367,22 @@ export class MapEditorGardens {
         })
       );
     };
-    const { things, floors, path } = gardenLaid(plan, this.builtWithout(instead), {
+    return gardenLaid(plan, this.builtWithout(instead), {
       grid,
       newId,
       nameOf: ({ id }) => this.t(placeableModelLabelKey(id)),
       gate: this.gate(),
       isBuiltUp,
     });
+  }
+
+  /** Lays a garden out in place of one that is there, or of none, and picks it. */
+  private lay(plan: GardenPlan, instead: string | null): void {
+    const { state } = this;
+    const grid = this.grid();
+    const scene = state.current;
+    const before = instead === null ? null : gardenOf(instead);
+    const { things, floors, path } = this.laidOut(plan, instead);
     if (before) liftGardenFloor(scene, this.groundOf(before, instead), grid, instead!);
     layGardenFloor(scene, floors, this.t('feature.mapEditor.garden.floorLayer'), grid, path);
     scene.things = [...(scene.things ?? []).filter((thing) => instead === null || thing.group !== instead), ...things];

@@ -1,4 +1,5 @@
 import { bundledMapModelName } from '@axe/core/storage/bundled-models';
+import { sameList } from '@axe/core/util/same-list';
 import type { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import {
   type KnownBlocksPlan,
@@ -119,6 +120,14 @@ function sameOnTable(a: SceneThing, b: SceneThing): boolean {
       { ...look, model: modelTold(look.model) },
     ]);
   return told(a) === told(b);
+}
+
+/** Whether two lots of things stand and look alike, one for one, whichever each of them is and whatever it goes along with. */
+export function standAlike(some: readonly SceneThing[], others: readonly SceneThing[]): boolean {
+  if (some.length !== others.length) return false;
+  const told = (things: readonly SceneThing[]) =>
+    things.map(({ id: _id, group: _group, ...thing }) => written(thing)).sort();
+  return sameList(told(some), told(others));
 }
 
 /** Whether the table has a thing as it is now, by which block it was last laid as. */

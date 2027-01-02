@@ -1,5 +1,6 @@
 import {
   cellsOfGarden,
+  type GardenLaid,
   gardenMovedTo,
   gardenOf,
   type GardenPlan,
@@ -11,11 +12,12 @@ import {
   type CellLayer,
   createLayer,
   type FillStyle,
+  type MapLayer,
   type MapScene,
   type SoftStroke,
 } from '@axe/domain/map-editor/scene';
 import { eraseCell, setCell } from '@axe/domain/map-editor/scene-ops';
-import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { type SceneThing, standAlike } from '@axe/domain/map-editor/scene-things';
 import { cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 
@@ -35,6 +37,22 @@ function gardenLayerFor(scene: MapScene, name: string): CellLayer {
   const over = scene.layers.reduce((above, { kind }, at) => (kind === 'cell' || kind === 'relief' ? at + 1 : above), 0);
   scene.layers.splice(rooms < 0 ? over : rooms, 0, made);
   return made;
+}
+
+/** The layers of a map as they are now, for them to be put back once its gardens were moved about; see {@link putLayersBack}. */
+export function layersNow({ layers }: Pick<MapScene, 'layers'>): readonly MapLayer[] {
+  return layers.map(copiedForGardens);
+}
+
+/** Has a map have the layers again it had before its gardens were moved about. */
+export function putLayersBack(scene: MapScene, before: readonly MapLayer[]): void {
+  scene.layers.splice(0, scene.layers.length, ...before.map(copiedForGardens));
+}
+
+/** A layer that holds the ground of gardens copied, as that is laid in it cell by cell; any other as it is. */
+function copiedForGardens(layer: MapLayer): MapLayer {
+  if (layer.kind !== 'cell' || !layer.gardens) return layer;
+  return { ...layer, cells: { ...layer.cells }, ...(layer.after ? { after: { ...layer.after } } : {}) };
 }
 
 /** Whether a cell of a map is laid with the ground of a garden. */
@@ -96,6 +114,23 @@ export function gardensAmong(things: readonly SceneThing[]): Map<string, GardenP
     if (plan) gardens.set(group, plan);
   }
   return gardens;
+}
+
+/** Whether a garden of a map lies as it was laid out, with nothing in it moved, changed, taken away or painted over by hand. */
+export function isGardenAsLaid(scene: MapScene, group: string, laid: GardenLaid, grid: CellGrid): boolean {
+  const layer = gardenLayerOf(scene);
+  const isPaved = [...laid.floors].every(([cell, fill]) => {
+    const { col, row } = cellColRow(grid, cell);
+    const has = layer?.cells[cellKey(col, row)];
+    return has !== undefined && isFillAlike(has, fill);
+  });
+  const own = (scene.things ?? []).filter((thing) => thing.group === group);
+  return isPaved && standAlike(own, laid.things);
+}
+
+function isFillAlike(one: FillStyle, other: FillStyle): boolean {
+  if (one.type === 'solid' || other.type === 'solid') return one === other;
+  return one.textureId === other.textureId && one.rotation === other.rotation && one.scale === other.scale;
 }
 
 /** The cells the ground of a garden is laid on: all of its own, and those of the walls by it, but none another garden lies on. */
