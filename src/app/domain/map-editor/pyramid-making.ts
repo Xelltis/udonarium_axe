@@ -1,9 +1,9 @@
 import { clamp } from '@axe/core/util/clamp';
 import { type Flight, stairsLaid } from '@axe/domain/map-editor/ground-shapes';
 import { type Fitter, roomFitted } from '@axe/domain/map-editor/room-fitting';
-import { openedAt, roomBuilt, withoutBuilt } from '@axe/domain/map-editor/room-making';
+import { openedAt, roomBuilt, withoutBuilt, withoutFitted } from '@axe/domain/map-editor/room-making';
 import { floorOfKind, roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { builtKindOf, builtOn, type CellBox, cellsOfBox, cellsUnderThing, roomAt } from '@axe/domain/map-editor/rooms';
+import { builtOn, type CellBox, cellsOfBox, roomAt } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import type { TextureId } from '@axe/domain/media/texture-catalog';
@@ -179,11 +179,7 @@ export function pyramidStood(
   const { grid } = fitter;
   const shape = new PyramidShape(grid, plan);
   const cells = shape.cells();
-  const isGone = (thing: SceneThing) =>
-    thing.fitting === true &&
-    !builtKindOf(thing) &&
-    cellsUnderThing({ ...thing, width: 1, depth: 1 }, grid).some((cell) => cells.has(cell));
-  const rest = withoutBuilt(things, cells, fitter).filter((thing) => !isGone(thing));
+  const rest = withoutFitted(withoutBuilt(things, cells, fitter), cells, grid);
   const floors = new Map<number, TextureId>([...cells].map((cell) => [cell, STONE]));
   const box = shape.shrineBox();
   if (!box) return { things: rest, floors };

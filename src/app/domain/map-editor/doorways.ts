@@ -123,7 +123,7 @@ export function withDoorwaysKept(
   const gone = doors.filter((cell) => isSteppedAt(cell, was) && !isSteppedAt(cell, now));
   if (gone.length > 0) {
     const from = gone.map((cell) => inCells(cellCenterOf(grid, cell)));
-    things = things.filter((thing) => !from.some((door) => isStepsTo(thing, door)));
+    things = things.filter((thing) => thing.pinned || !from.some((door) => isStepsTo(thing, door)));
   }
   for (const cell of doors.filter((one) => isOpening(now.built.get(one)) && !isOpening(was.built.get(one)))) {
     things = withLampsAside(things, cell, now, grid);

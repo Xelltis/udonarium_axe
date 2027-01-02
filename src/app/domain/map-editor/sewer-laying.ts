@@ -1,10 +1,10 @@
 import { raisedCellsOf } from '@axe/domain/map-editor/raised-floor';
 import { type Fitter, lampsOf } from '@axe/domain/map-editor/room-fitting';
 import { layRoomFloor, raiseRoomFloor } from '@axe/domain/map-editor/room-floor';
-import { wallOfStyle, wallsOver, withoutBuilt } from '@axe/domain/map-editor/room-making';
+import { wallOfStyle, wallsOver, withoutBuilt, withoutFitted } from '@axe/domain/map-editor/room-making';
 import { risesOfBorder } from '@axe/domain/map-editor/room-rise';
 import { type RoomStyle, roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { builtKindOf, builtOn, cellsUnderThing } from '@axe/domain/map-editor/rooms';
+import { builtKindOf, builtOn } from '@axe/domain/map-editor/rooms';
 import {
   cellKey,
   createLayer,
@@ -74,15 +74,10 @@ export function sewerBuilt(
   const before = builtOn(things, grid);
   const anew = [...dug.wall].filter((cell) => !before.has(cell));
   const taken = new Set([...open, ...anew]);
-  const isGone = (thing: SceneThing) =>
-    thing.fitting === true &&
-    !thing.pinned &&
-    !builtKindOf(thing) &&
-    cellsUnderThing({ ...thing, width: 1, depth: 1 }, grid).some((cell) => taken.has(cell));
   const plain = wallOfStyle(style, fitter);
   const grated = { ...wallDressed(plain, 'grate'), name: fitter.nameOf('grate') };
   const built = [
-    ...withoutBuilt(things, open, fitter).filter((thing) => !isGone(thing)),
+    ...withoutFitted(withoutBuilt(things, open, fitter), taken, grid),
     ...wallsOver(
       anew.filter((cell) => !dug.mouths.has(cell)),
       plain,

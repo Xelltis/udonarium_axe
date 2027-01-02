@@ -116,6 +116,20 @@ describe.each(GRIDS)('building rooms on a grid of kind %s', (gridType) => {
     expect(roomMoved(things, roomIn(things)!, -20, 0, builder)).toBeNull();
   });
 
+  it('keeps its walls held in place and as high up as they were where it comes to lean on others', () => {
+    const own = one.map((thing) => ({ ...thing, pinned: true as const, group: 'house', lift: 0.25 }));
+    const other = roomBuilt([], { ...BOX, col: 12, row: 6 }, STONE, 2, builder).map((thing) => ({
+      ...thing,
+      group: 'other',
+    }));
+    const things = [...own, ...other];
+    const { cols, rows } = roomStep(grid, 4, 2);
+    const moved = roomMoved(things, roomIn(things)!, cols, rows, builder)!;
+    const walls = moved.things.filter(({ group }) => group !== 'other');
+    expect(builtOn(walls, grid).size).toBeLessThan(builtOn(own, grid).size);
+    for (const wall of walls) expect(wall).toMatchObject({ pinned: true, group: 'house', lift: 0.25 });
+  });
+
   it('leaves a neighbour whole as a room is moved away from it, or taken off the map', () => {
     const two = roomBuilt(one, { ...BOX, col: 10 }, STONE, 2, builder);
     const other = at(13, 5);

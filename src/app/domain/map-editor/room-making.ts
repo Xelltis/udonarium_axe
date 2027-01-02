@@ -143,6 +143,26 @@ export function withoutBuilt(
   });
 }
 
+/** Whether a thing came with the room or the garden it was set out in, and was not put there by hand. */
+const isFitted = ({ fitting }: SceneThing): boolean => fitting === true;
+
+/**
+ * The things of a map without what the rooms that were on the cells given had been set out with, by the cell under the
+ * middle of each: for whatever is built there in their place. What was put there by hand stays, and so does what is held
+ * in place. `isGone` tells what else came with a building, as its stairs did.
+ */
+export function withoutFitted(
+  things: readonly SceneThing[],
+  cells: ReadonlySet<number>,
+  grid: CellGrid,
+  isGone: (thing: SceneThing) => boolean = isFitted
+): SceneThing[] {
+  return things.filter((thing) => {
+    if (thing.pinned || builtKindOf(thing) || !isGone(thing)) return true;
+    return !cellsUnderThing({ ...thing, width: 1, depth: 1 }, grid).some((cell) => cells.has(cell));
+  });
+}
+
 /** The things of a map that are on the board it is given now: a wall cut off at the edge of it, and anything else where its middle is on it. */
 export function thingsOnBoard(things: readonly SceneThing[], before: CellGrid, placing: Placing): SceneThing[] {
   const { grid } = placing;
@@ -601,7 +621,8 @@ export function roomMoved(
     const under = cellsUnderThing(thing, grid);
     const free = under.filter((cell) => !there.has(cell));
     if (free.length === under.length) return [thing];
-    return builtKindOf(thing) === 'wall' ? wallsOver(free, thing.look, builder) : [];
+    if (builtKindOf(thing) !== 'wall') return [];
+    return wallsOver(free, thing.look, builder).map((part) => ({ ...part, ...keptOf(thing) }));
   });
   return {
     things: [...cleared, ...landed, ...[...contents].map(shifted)],

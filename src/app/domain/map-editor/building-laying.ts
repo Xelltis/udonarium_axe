@@ -1,7 +1,7 @@
 import { layRoomFloor } from '@axe/domain/map-editor/room-floor';
-import { type Builder, withoutBuilt } from '@axe/domain/map-editor/room-making';
+import { type Builder, withoutBuilt, withoutFitted } from '@axe/domain/map-editor/room-making';
 import { stoodOnFeet, wallsStanding } from '@axe/domain/map-editor/room-rise';
-import { builtKindOf, cellsUnderThing } from '@axe/domain/map-editor/rooms';
+import { builtKindOf } from '@axe/domain/map-editor/rooms';
 import type { FillStyle, MapScene } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { raisedUnderIn } from '@axe/domain/map-editor/scene-world';
@@ -68,9 +68,7 @@ function layStorey(
   { builder, floorName, foot = 0 }: Laying
 ): void {
   const { grid } = builder;
-  const isGone = (thing: SceneThing) =>
-    isOfBuilding(thing) && cellsUnderThing({ ...thing, width: 1, depth: 1 }, grid).some((cell) => cells.has(cell));
-  const rest = withoutBuilt(storey.things ?? [], cells, builder).filter((thing) => !isGone(thing));
+  const rest = withoutFitted(withoutBuilt(storey.things ?? [], cells, builder), cells, grid, isOfBuilding);
   storey.things = rest;
   const was = wallsStanding(storey, grid);
   storey.things = [...rest, ...things];

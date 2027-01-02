@@ -63,6 +63,11 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])(
       expect(steps.turn).toBe(0);
       expect(steps.look.height).toBeCloseTo(placeableModelOf('prop_porchSteps')!.made.tall, 2);
       expect(stepsIn(opened(hung, between, 'wall'))).toEqual([]);
+      const held = {
+        ...hung,
+        things: hung.things!.map((one) => (one === steps ? { ...one, pinned: true as const } : one)),
+      };
+      expect(stepsIn(opened(held, between, 'wall'))).toHaveLength(1);
     });
 
     it('have none before a door from the porch out to the ground, nor in a house that has none', () => {
