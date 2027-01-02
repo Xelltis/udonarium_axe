@@ -1,3 +1,149 @@
+## [1.100.0](https://github.com/Xelltis/udonarium_axe/compare/v1.99.0...v1.100.0) (2027-01-02)
+
+### ✨ Features
+
+* **assets:** take the pictures of the bundled models anew, four times as fine ([7df09b3](https://github.com/Xelltis/udonarium_axe/commit/7df09b348bdeeb68ca7e0f508b10b842aad4f8df))
+* **map-editor:** add a camp, a graveyard and a king's hall, and four grounds drawn anew ([49d6124](https://github.com/Xelltis/udonarium_axe/commit/49d6124be8b73bc4880a9e219a40c87531fc3902))
+* **map-editor:** bring the shelf out beside the table, to furnish it as it stands ([fcf737f](https://github.com/Xelltis/udonarium_axe/commit/fcf737f630713519973982838e41f94e17e69fb0))
+* **map-editor:** build a hospital nobody has worked in for long ([37c800a](https://github.com/Xelltis/udonarium_axe/commit/37c800abf1b2e996bbfae1c2a047331a55c8944a))
+* **map-editor:** build a house of logs in the snow and a hut of bamboo on posts ([1a0b8fb](https://github.com/Xelltis/udonarium_axe/commit/1a0b8fb93b1b66f45460e3fa0c52e345056b3937))
+* **map-editor:** build a house of mud brick, and have what stands in the desert about it ([81ef24e](https://github.com/Xelltis/udonarium_axe/commit/81ef24eba7ae46181b1aaf5442777b43c87d658b))
+* **map-editor:** build a house with mats and a school, and lay floors on posts ([0b121cc](https://github.com/Xelltis/udonarium_axe/commit/0b121cc76315f90b7650a254a95509a3a35e1760))
+* **map-editor:** build a house with mats as such houses are built, its floors ending at its walls ([aba3207](https://github.com/Xelltis/udonarium_axe/commit/aba3207f737c31a0f12e4d01513ed77031752071))
+* **map-editor:** build a mansion, and have any house stand as it is once left to itself ([11e3875](https://github.com/Xelltis/udonarium_axe/commit/11e387550634f1e157962814f3d83c0057a95d3f))
+* **map-editor:** build a ship sailed for plunder by drawing it from stern to bow ([1c99fa8](https://github.com/Xelltis/udonarium_axe/commit/1c99fa85ac34e63a7a72ec54c1ea7e34c5161bfd))
+* **map-editor:** build a ship within, its walls running straight on hexes as well ([4226828](https://github.com/Xelltis/udonarium_axe/commit/422682844e6093b5ad39542575a527a193f93c49))
+* **map-editor:** build a step pyramid by drawing it from its middle outward ([1fe94b2](https://github.com/Xelltis/udonarium_axe/commit/1fe94b2b9603637288df4acac7f385f05009acdf))
+* **map-editor:** build a street of shops and a convenience store, each with its front ([a3d5064](https://github.com/Xelltis/udonarium_axe/commit/a3d5064e7c194b8fcbd2ad72aa6f9c64280cafe1))
+* **map-editor:** build a street of shops under awnings, and a coffee house ([7b34151](https://github.com/Xelltis/udonarium_axe/commit/7b34151e86326e7390de9f7ea23a3392f86404b7))
+* **map-editor:** build a temple of stone galleries, and have what guards one and what digs it up ([a9a4628](https://github.com/Xelltis/udonarium_axe/commit/a9a4628343017f741eab0302bcd34e29204437b3))
+* **map-editor:** build a tower by drawing it from its middle outward ([41b7030](https://github.com/Xelltis/udonarium_axe/commit/41b703099a58f45da2135388f4dc068a8f732a25))
+* **map-editor:** build houses of several storeys, and play in them storey by storey ([32a102f](https://github.com/Xelltis/udonarium_axe/commit/32a102ffa4e0c11ef6163e3c548aa3e1e12200e0))
+* **map-editor:** build rooms and walls by hand, and fit them out ([5842d66](https://github.com/Xelltis/udonarium_axe/commit/5842d66a6e290f613e1fc8122a56edaccd6f4d5a))
+* **map-editor:** dig a sewer by drawing it, its water and its walkways joined to those it meets ([66d4030](https://github.com/Xelltis/udonarium_axe/commit/66d4030eba4b412846eb70973c984615c037154d))
+* **map-editor:** furnish a ship among the stars, and generate one ([ab1fab8](https://github.com/Xelltis/udonarium_axe/commit/ab1fab88afee64c4ddda9f9f96ab53e65cf22f07))
+* **map-editor:** furnish a street of today, a keep, a farm and a graveyard ([e4a1ea5](https://github.com/Xelltis/udonarium_axe/commit/e4a1ea58514027a9bc3fa2ae846bd47c26e065a9))
+* **map-editor:** go level over the map in three dimensions, by keys, by a pad and by hand ([7837bd9](https://github.com/Xelltis/udonarium_axe/commit/7837bd9e9df98442d9cf86b93f1e911027148bc0))
+* **map-editor:** grow a jungle by drawing the ground it is to take ([e1cb82b](https://github.com/Xelltis/udonarium_axe/commit/e1cb82b5521e8d323353a0b24e6ecdd12e80be80))
+* **map-editor:** hang doors of every kind in a wall, with hatches that open part by part ([9a05760](https://github.com/Xelltis/udonarium_axe/commit/9a0576067addd8a1383ba7c2dbe98e794872c854))
+* **map-editor:** keep the stairs and the old furniture of a dungeon on the shelf ([58ece26](https://github.com/Xelltis/udonarium_axe/commit/58ece26f71f1b15787f5c864a37b4726a15a80c7))
+* **map-editor:** keep walls, blocks and lamps on the shelf, and lay things along the way ([9ca2c5f](https://github.com/Xelltis/udonarium_axe/commit/9ca2c5ff6aa826a9b959a879ccdd30d8afaa6197))
+* **map-editor:** lay bridges from cliff to cliff, of seven kinds ([ff93e80](https://github.com/Xelltis/udonarium_axe/commit/ff93e8086c1f1a8c209774d2f269606f86627ad0))
+* **map-editor:** lay out a garden by drawing the ground it is to take ([52e3bc3](https://github.com/Xelltis/udonarium_axe/commit/52e3bc35ba40ec9a017cdad740891014dc7c96ed))
+* **map-editor:** lay water, fire and fog over the ground, and see a map by the hour ([aaf1a92](https://github.com/Xelltis/udonarium_axe/commit/aaf1a926c7bd9b6a093f660aa24b0148bea94a5f))
+* **map-editor:** let a map hold things one by one, each the block it is on the table ([a9d95ea](https://github.com/Xelltis/udonarium_axe/commit/a9d95eac217da01cc65897f840272a70b5d30a88))
+* **map-editor:** lose none of a map being made, and go about it alike in both views ([8519dcd](https://github.com/Xelltis/udonarium_axe/commit/8519dcd6a1376cadd8e0015fe3c6704651aa3101))
+* **map-editor:** paint grounds that wear into one another, free of the cells ([fabc556](https://github.com/Xelltis/udonarium_axe/commit/fabc556354461639d7b90cba474f4c76a857cae0))
+* **map-editor:** see what a map holds, find it, and mend what it is ([4b23317](https://github.com/Xelltis/udonarium_axe/commit/4b23317afbe4ff3e03bbeea093eefde788466aae))
+* **map-editor:** set a map out from a shelf, one thing at a time ([b2e7fac](https://github.com/Xelltis/udonarium_axe/commit/b2e7face30a28749b258a62ca032531bbbc34c2f))
+* **map-editor:** shape the ground in steps, with cliffs, stairs, slopes and pits ([d82eb19](https://github.com/Xelltis/udonarium_axe/commit/d82eb195b7d18e4babff89f229d75613ee2257a6))
+* **map-editor:** turn a house to its garden, and have rooms side by side share a wall ([62dfc14](https://github.com/Xelltis/udonarium_axe/commit/62dfc144b7fbe3c21dabfee1020dea86ae068661))
+* **map-editor:** work on a map in three dimensions as well as from above ([cb4fdf2](https://github.com/Xelltis/udonarium_axe/commit/cb4fdf2ba4eed387a4f9c773e19998308764765c))
+* **map-generator:** make a map as a flat picture on a light table, if asked to ([1a1fae3](https://github.com/Xelltis/udonarium_axe/commit/1a1fae30536ea22892e748de82fedc6a75abd622))
+* **safety:** draw the safety signal as one of the widgets of the table ([da20368](https://github.com/Xelltis/udonarium_axe/commit/da2036886b247543d9954825b3240e12d6466152))
+* **tabletop:** show a piece going from cell to cell as it walks ([dbc7f7e](https://github.com/Xelltis/udonarium_axe/commit/dbc7f7e42742f884aeddfa3641b91e904af26a0f))
+* **tabletop:** walk over a bridge from cliff to cliff, and under it along the gorge ([a73c569](https://github.com/Xelltis/udonarium_axe/commit/a73c56948e609b53dd097c6e16995fe2a1ec1698))
+
+### 🐛 Bug Fixes
+
+* **map-editor:** call off a ship, a tower, a sewer or a pyramid with Escape ([6788122](https://github.com/Xelltis/udonarium_axe/commit/67881221af3921eb5eeff99d5d79430362b4cf68))
+* **map-editor:** cut the floor of a storey along the stairs that come up to it ([f050df4](https://github.com/Xelltis/udonarium_axe/commit/f050df4acda4abfd18038f6fabcf487d32585883))
+* **map-editor:** face furniture on the plan as it stands, and keep it off its neighbours' shadows ([dc45ae3](https://github.com/Xelltis/udonarium_axe/commit/dc45ae33ba8dc46f2bcfe346f69e0422f7f658e3))
+* **map-editor:** hang doors by one rule, and set things down on the storey seen ([08edcdd](https://github.com/Xelltis/udonarium_axe/commit/08edcdde6ea246335ebf06c4969c299c797eac09))
+* **map-editor:** hang no door another way that is held in place ([4190f30](https://github.com/Xelltis/udonarium_axe/commit/4190f30579effce31c684837df9653bfc1b0d008))
+* **map-editor:** have a press land where the view was slid to ([6828192](https://github.com/Xelltis/udonarium_axe/commit/6828192bdc5c8bb171c955409a358a8af0a1c8a4))
+* **map-editor:** have every tool of the editor within the width of a phone ([d3c7326](https://github.com/Xelltis/udonarium_axe/commit/d3c7326db41be3dad33476068156120df35255cf))
+* **map-editor:** have floors end at the walls once the cells are made another size ([43388bf](https://github.com/Xelltis/udonarium_axe/commit/43388bff49edce4248c02d368edef8ccbf3c760c))
+* **map-editor:** have the 3D view go as evenly as the mouse that turns it ([16866e9](https://github.com/Xelltis/udonarium_axe/commit/16866e93d1b8682bd297ce15740905e71a3d59e8))
+* **map-editor:** have the hand let go before another storey, view or step is taken up ([e2acc98](https://github.com/Xelltis/udonarium_axe/commit/e2acc980824c27a32825103af4d03ab4452c7d7b))
+* **map-editor:** have the stairs of a ship come right up to the decks they lead to ([e582cd6](https://github.com/Xelltis/udonarium_axe/commit/e582cd686034cecee5aa2e32200ffa814ad3ea1f))
+* **map-editor:** keep a row begun while the thing before it is read, and floors as they are painted ([2365038](https://github.com/Xelltis/udonarium_axe/commit/2365038bc09a5424cc37e44563f1280b6b56a7de))
+* **map-editor:** keep a ruin a ruin in another style, or clear it of its debris ([7f61774](https://github.com/Xelltis/udonarium_axe/commit/7f61774801687ef69d6d3927bfdcbb643d56af35))
+* **map-editor:** keep the bar over what is picked clear of its details ([60ea8e5](https://github.com/Xelltis/udonarium_axe/commit/60ea8e5c298967f57bbf8065ded3e65909720636))
+* **map-editor:** keep the windows and the dress of walls read into the editor ([a98f875](https://github.com/Xelltis/udonarium_axe/commit/a98f875c33e95cd9a2c806a13860c76f569e4e5f))
+* **map-editor:** leave a garden that is held in place as it is ([a7c63cf](https://github.com/Xelltis/udonarium_axe/commit/a7c63cf438c5c88ff6bd36843b3b960528e57860))
+* **map-editor:** leave what is held in place where anything is built over it ([565b3bd](https://github.com/Xelltis/udonarium_axe/commit/565b3bddd9c439ecbaa32995d277b631d567f3f2))
+* **map-editor:** light the lamps of a house again as a hand had set them ([72bbf5a](https://github.com/Xelltis/udonarium_axe/commit/72bbf5a0b24f1cadd141dfb844f8863d551829d3))
+* **map-editor:** move a garden as a hand left it ([693a452](https://github.com/Xelltis/udonarium_axe/commit/693a4528d35a3a6232a549ecf083958e65eabc93))
+* **map-editor:** open the menus of the bar over what lies on the map ([b342985](https://github.com/Xelltis/udonarium_axe/commit/b342985969fbcbdf132b9db0b0e449332cfc65c4))
+* **map-editor:** stand the walls of a map up in the round but for those of the room worked in ([c99e75f](https://github.com/Xelltis/udonarium_axe/commit/c99e75f29cb313f699a595ae41a1b8e5e73f2e26))
+* **tabletop:** do not hold the picture up as a wall sinks or a piece is looked through ([54a1669](https://github.com/Xelltis/udonarium_axe/commit/54a1669b021af6f8ed5b649a8da2653b4fe7e488))
+* **tabletop:** do not stop drawing the table as its lamps come to reach further ([37eba36](https://github.com/Xelltis/udonarium_axe/commit/37eba361141c86f4f4d265dec6840c2b45688a69))
+* **tabletop:** draw a floor picture that moves the right way up, and let go of one that is gone ([7d0fb58](https://github.com/Xelltis/udonarium_axe/commit/7d0fb58f14fc5c55cf775173d4ca47ad4bdd05a1))
+* **tabletop:** draw the way of a piece on the floor of the storey it goes over ([fd9634b](https://github.com/Xelltis/udonarium_axe/commit/fd9634bcdaedaba599a4fc2284ab859092a46940))
+* **tabletop:** have the table turn as evenly as the mouse that turns it ([d475999](https://github.com/Xelltis/udonarium_axe/commit/d47599978d59c8612338e8ea3b9b840d1e252107))
+* **tabletop:** keep hold of a piece by where it is drawn on raised ground ([5f44aa7](https://github.com/Xelltis/udonarium_axe/commit/5f44aa7ae3121d36a74e50c9161c574dfd85dc67))
+* **tabletop:** leave no gap in levelled ground on hexes, and have its edges run straight ([9f54a88](https://github.com/Xelltis/udonarium_axe/commit/9f54a887d9d97b2f59a1abf6cd8579ceb83a1389))
+* **tabletop:** let go of a turn once the view it was asked of is left ([020bd72](https://github.com/Xelltis/udonarium_axe/commit/020bd724f8ef5fd17c4d60cafbc3c8a0e2dbb4e6))
+* **tabletop:** let go of what the last finishing of the table was drawn into ([4caf91d](https://github.com/Xelltis/udonarium_axe/commit/4caf91da42a04de3fe48a9478f7a8a025921eb1e))
+* **tabletop:** let no range, fight or reach go through the floor of a storey ([f808dcf](https://github.com/Xelltis/udonarium_axe/commit/f808dcf60d8c2c231c631fa903d55f439d6f04dc))
+* **tabletop:** light the board from above wherever any of its ground is raised ([d68f26f](https://github.com/Xelltis/udonarium_axe/commit/d68f26f2bfe43b4ef649465e831bba5d6e0f9c79))
+* **tabletop:** set pieces down on the storey they belong to, and not on the ground under it ([72c83d3](https://github.com/Xelltis/udonarium_axe/commit/72c83d3645c2ad359cca3ce40e95e9ef6512e364))
+* **ui:** leave a widget that was only pressed to follow where it starts ([e07c587](https://github.com/Xelltis/udonarium_axe/commit/e07c587c9a71dcc2306e65d758239cd07c5e0c9f))
+
+### ⚡ Performance
+
+* **adventure:** keep the lines of sight drawn on a floor while its walls lie as they were ([ed44458](https://github.com/Xelltis/udonarium_axe/commit/ed44458a9db6626b871012ce5caa61fef6b9e091))
+* **adventure:** read the floor of a run faster as a piece is carried over it ([21e490e](https://github.com/Xelltis/udonarium_axe/commit/21e490e860528c69f12ec5239b1863bfb5be6167))
+* **adventure:** read the floor of an adventure with less work at each step ([8c52240](https://github.com/Xelltis/udonarium_axe/commit/8c52240eaffceafa8e23faf08bf8fe731fb55e28))
+* **adventure:** read the walls and the furniture of a floor once for as long as they stand ([6396d9c](https://github.com/Xelltis/udonarium_axe/commit/6396d9c5e80054f802277aa74ec07f71392cd769))
+* **core:** find the elements of an object once for as long as none changes ([f661803](https://github.com/Xelltis/udonarium_axe/commit/f661803af5b199752702b7d04fbf6bb98e04e077))
+* **map-editor:** draw levelled ground of a great map as fast as a hand shapes it ([d04a246](https://github.com/Xelltis/udonarium_axe/commit/d04a2465d21b72391221363eec02972def077319))
+* **map-editor:** leave the models, the walls and the floor alone that a hand is not at ([be75582](https://github.com/Xelltis/udonarium_axe/commit/be755828299a9ab6817ee216833063d29cc1f5a7))
+* **map-editor:** make anew only what a hand changed, in two dimensions and three ([6173b56](https://github.com/Xelltis/udonarium_axe/commit/6173b5669f9dc559390108417c079bbe4ce934a0))
+* **map-editor:** read the footings of a map once for each step of a room ([ca2d729](https://github.com/Xelltis/udonarium_axe/commit/ca2d729b322abad8a739f1f7aafeb2167c603ce0))
+* **tabletop:** bring the pictures of the models down where the table is drawn lightly ([1c76187](https://github.com/Xelltis/udonarium_axe/commit/1c761875c5efa79e849293919db26ce03752214d))
+* **tabletop:** do not have the page laid out again in the middle of every picture ([7e0f41d](https://github.com/Xelltis/udonarium_axe/commit/7e0f41dbbed0d0d7fada5e22195223f9f0492fce))
+* **tabletop:** draw the shadows of a lamp again only where that lamp or what throws them changed ([5358ce2](https://github.com/Xelltis/udonarium_axe/commit/5358ce24153555b903211fe1e8c8917a356e572c))
+* **tabletop:** hold the darkness, the fog and the glow of a board in half the memory ([fbd4235](https://github.com/Xelltis/udonarium_axe/commit/fbd4235a4a7f80c1c7b79bef9fa9ec953b976cf4))
+* **tabletop:** keep the pool a lamp lays on the floor until it or the walls change ([cfd4cf3](https://github.com/Xelltis/udonarium_axe/commit/cfd4cf3da787a0aec9fe84ccd0acfbef9ff11d0b))
+* **tabletop:** lay only the walls and furniture again that changed as a piece walks ([98150e7](https://github.com/Xelltis/udonarium_axe/commit/98150e7990169cd0efa45c730faea673fe34e9d7))
+* **tabletop:** lay the cells of hexes nothing is levelled in at once ([9a2e3b4](https://github.com/Xelltis/udonarium_axe/commit/9a2e3b4265591e9124dc3af6057ce70a67e881b4))
+* **tabletop:** leave the fog lying while only the lamps the scene lights change ([547091f](https://github.com/Xelltis/udonarium_axe/commit/547091f6572383f55ec9de3fff2b6f352d77d4bb))
+* **tabletop:** leave what is only pressed where it is while a hand turns the table ([cdec394](https://github.com/Xelltis/udonarium_axe/commit/cdec39474d766a27e74757026e03f5c13a8c8b4f))
+* **tabletop:** pass over what draws no copy of anything ([aadb1db](https://github.com/Xelltis/udonarium_axe/commit/aadb1db8dcf465e3c12306bd60302d42e6fd0d07))
+* **tabletop:** put the boxes of walls nobody can press only once the view rests ([b01102a](https://github.com/Xelltis/udonarium_axe/commit/b01102a090147c7744900961cc535c3b2f3cecd6))
+* **tabletop:** read the strokes of the ground brush and the marks of two moves once they are used ([43b3a56](https://github.com/Xelltis/udonarium_axe/commit/43b3a563177e677f998b644eab3ecda706db8b09))
+* **tabletop:** shape ground and paint floors without holding the page up ([5e0aee5](https://github.com/Xelltis/udonarium_axe/commit/5e0aee5d1b199b5d581c8878fb89ecdff48a8462))
+* **tabletop:** tell the graphics card of the dark over a table once in a picture ([0ccae45](https://github.com/Xelltis/udonarium_axe/commit/0ccae45aacafbe38804b16d17998549a98bf5fbe))
+* **tabletop:** work out the fog over a block only where the fog keeps anything ([94baf78](https://github.com/Xelltis/udonarium_axe/commit/94baf786bd8e0b3627045148b54683858e84b7cf))
+* **tabletop:** work out the mesh of the ground where it is drawn ([2402a4c](https://github.com/Xelltis/udonarium_axe/commit/2402a4c609cbc02a05ba69010db8aaafff40f87c))
+
+### 📝 Documentation
+
+* **map-editor:** tell what a picture of the map leaves out as it is ([4ccb3d9](https://github.com/Xelltis/udonarium_axe/commit/4ccb3d9730ab81338a7f04899edd18cd70be8089))
+* tell how a map is held, and how the table makes anew only what changed ([884abce](https://github.com/Xelltis/udonarium_axe/commit/884abceecb7029c28a2394da951c198c29f4f95c))
+* **website:** add the release notes of v1.100.0 ([65dfb3c](https://github.com/Xelltis/udonarium_axe/commit/65dfb3c262a5e166e7b3e7b54335ecc0491f9187))
+* **website:** date the release notes of v1.100.0 ([074f745](https://github.com/Xelltis/udonarium_axe/commit/074f7457457e3fb4a8a5315b7dbbc399e69120a4))
+* **website:** write the guide to the map editor anew ([fc23199](https://github.com/Xelltis/udonarium_axe/commit/fc2319984383df01cd56621ee4504649eda9c1fe))
+
+### ♻️ Refactor
+
+* **map-editor:** drop a check of the eaves that always holds ([21a6486](https://github.com/Xelltis/udonarium_axe/commit/21a64867c4e8aded1cda9207780553ad888b1e57))
+* **tabletop:** draw a block by what it is, whether or not it stands on a table ([6de2796](https://github.com/Xelltis/udonarium_axe/commit/6de279663ab9674b94869c8ae3d6d61ccb755518))
+
+### ✅ Tests
+
+* **e2e:** take the mouse off the piece before its buffs are edited ([e0a8128](https://github.com/Xelltis/udonarium_axe/commit/e0a8128e190a6d643c1e6287d2836f220e2d291e))
+* **visual:** have each constant of the dungeon scene told of right over it ([c506e81](https://github.com/Xelltis/udonarium_axe/commit/c506e81be6590ad2cf75b20d20e009a98e801176))
+* **visual:** take the pictures anew, and none of a scene that was not put together ([e0faba2](https://github.com/Xelltis/udonarium_axe/commit/e0faba25f182844cfdf3d2422e0a5bf253c758aa))
+
+### 🏗 Build
+
+* **lint:** hold a commit back for a warning as well ([d158f63](https://github.com/Xelltis/udonarium_axe/commit/d158f63f43b1b4f43d713ed6e466d700eae39609))
+
+### 🧹 Chore
+
+* **deps-dev:** bump the development-minor-patch group with 3 updates ([cc0f253](https://github.com/Xelltis/udonarium_axe/commit/cc0f2530df0c5934e9271aa1330be0dbe24ab02e))
+* **deps:** bump @ng-select/ng-select ([6e0f9ed](https://github.com/Xelltis/udonarium_axe/commit/6e0f9ed541e5b62ce9f686696198fd46d659fcb9))
+* **deps:** take the js-yaml that is mended against a document made to hold it up ([d4bbda2](https://github.com/Xelltis/udonarium_axe/commit/d4bbda2c4f42dbbe44e2004b2b3d9cbe25303198))
+
+### 💄 Style
+
+* **safety:** letter the switch of the safety signal in the white its ground is made for ([04a8093](https://github.com/Xelltis/udonarium_axe/commit/04a8093258b1707ca6d129238f6aa3c8bb4c4e79))
+* **safety:** take the colours of a signal from its style and not from classes ([44737ad](https://github.com/Xelltis/udonarium_axe/commit/44737ad009f15c35ba36984f96e6ebb39f744f0a))
+* wrap the long lines of the comments written for the map editor ([8673798](https://github.com/Xelltis/udonarium_axe/commit/86737986116f105073c2e2c5be73585ef747e98f))
+
 ## [1.99.0](https://github.com/Xelltis/udonarium_axe/compare/v1.98.1...v1.99.0) (2026-12-30)
 
 ### ✨ Features
