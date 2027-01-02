@@ -123,6 +123,14 @@ export class MapEditorGardens {
   });
   /** The garden picked, as it was laid out; null for none, or once nothing of it is left. */
   readonly garden = computed<GardenPlan | null>(() => this.laid().get(this.picked() ?? '') ?? null);
+  /** Whether the garden picked is held in place, as the things of it are: it is neither moved nor changed nor taken away until it is let go. */
+  readonly isHeld = computed(() => {
+    this.state.sceneTick();
+    const group = this.picked();
+    return group !== null && (this.state.current.things ?? []).some((one) => one.pinned && one.group === group);
+  });
+  /** Whether a garden is picked that a hand may move. */
+  readonly mayMove = computed(() => this.garden() !== null && !this.isHeld());
   /** The cells of the garden picked. */
   readonly cells = computed<ReadonlySet<number> | null>(() => {
     const garden = this.garden();
@@ -174,12 +182,25 @@ export class MapEditorGardens {
     this.picked.set(null);
   }
 
-  /** Begins what a press at a point asks for: takes hold of the garden there, or starts one. */
+  /** Lets the garden picked go that was held in place. */
+  letGo(): void {
+    const group = this.picked();
+    this.state.applyCommitted((scene) => {
+      scene.things = (scene.things ?? []).map((thing) => {
+        if (thing.group !== group || !thing.pinned) return thing;
+        const { pinned: _pinned, ...loose } = thing;
+        return loose;
+      });
+    });
+  }
+
+  /** Begins what a press at a point asks for: picks the garden there, and takes hold of it where it is not held in place, or starts one. */
   down(at: MapSpot, isNew = false): void {
     const group = isNew ? null : this.gardenAt(at);
     const cell = this.cellAt(at);
     this.picked.set(group);
-    if (group) {
+    if (this.isHeld()) this.hold = null;
+    else if (group) {
       const plan = this.laid().get(group)!;
       const [things, layers] = [this.state.current.things ?? [], layersNow(this.state.current)];
       this.hold = { kind: 'move', from: at, plan, group, things, layers, cols: 0, rows: 0 };
@@ -316,6 +337,7 @@ export class MapEditorGardens {
   nudge(cols: number, rows: number): boolean {
     const [plan, group] = [this.garden(), this.picked()];
     if (!plan || !group) return false;
+    if (this.isHeld()) return true;
     const step = isHexGrid(this.grid().type) ? 2 : 1;
     const by = this.stepWithin(plan.box, cols * step, rows * step);
     if (by.cols === 0 && by.rows === 0) return true;
@@ -329,6 +351,7 @@ export class MapEditorGardens {
     const garden = this.garden();
     const group = this.picked();
     if (!garden) return false;
+    if (this.isHeld()) return true;
     this.state.applyCommitted((scene) => {
       liftGardenFloor(scene, this.groundOf(garden, group), this.grid(), group!);
       scene.things = (scene.things ?? []).filter((thing) => thing.group !== group);
@@ -339,7 +362,7 @@ export class MapEditorGardens {
 
   private change(to: (plan: GardenPlan) => GardenPlan): void {
     const garden = this.garden();
-    if (!garden) return;
+    if (!garden || this.isHeld()) return;
     const plan = to(garden);
     if (plan === garden) return;
     this.lay(plan, this.picked());

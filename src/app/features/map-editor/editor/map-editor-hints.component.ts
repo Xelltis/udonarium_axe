@@ -40,7 +40,7 @@ export class MapEditorHintsComponent {
       lineKind: this.state.lineKind(),
       holding: this.things.inHand() !== null,
       laying: this.things.laying(),
-      picked: this.things.picked().length > 0 || this.rooms.room() !== null || this.gardens.garden() !== null,
+      picked: this.things.picked().length > 0 || this.rooms.room() !== null || this.gardens.mayMove(),
       byBox: this.looks.way() === 'box',
       ground: this.steps.shape(),
       in3d: this.in3d(),

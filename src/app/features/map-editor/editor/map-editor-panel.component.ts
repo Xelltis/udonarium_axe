@@ -742,7 +742,7 @@ export class MapEditorPanelComponent {
   protected readonly canvasCursor = computed(() => {
     if (this.spacePan()) return this.panning() ? 'grabbing' : 'grab';
     if (this.state.tool() === 'select') return 'default';
-    if (this.state.tool() === 'garden') return this.gardens.garden() ? 'move' : 'crosshair';
+    if (this.state.tool() === 'garden') return this.gardens.mayMove() ? 'move' : 'crosshair';
     const under = this.rooms.under();
     if (this.state.tool() !== 'room' || !under) return 'crosshair';
     return under === 'room' ? 'move' : 'pointer';

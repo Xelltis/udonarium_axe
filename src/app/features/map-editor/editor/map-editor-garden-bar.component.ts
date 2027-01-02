@@ -53,6 +53,11 @@ export class MapEditorGardenBarComponent {
   protected readonly deeds = computed<readonly BarDeed[]>(() => {
     const { gardens } = this;
     const key = (id: string) => `feature.mapEditor.garden.${id}`;
+    // One held in place is only let go, which its things are as well.
+    if (gardens.isHeld()) {
+      const labelKey = 'feature.mapEditor.things.unpin';
+      return [{ id: 'unpin', icon: 'lock', labelKey, named: true, run: () => gardens.letGo() }];
+    }
     return [
       { id: 'relay', icon: 'casino', labelKey: key('relay'), named: true, run: () => gardens.relay() },
       { id: 'round', icon: 'rotate_right', labelKey: key('turnRound'), run: () => gardens.turnRound() },
@@ -71,6 +76,7 @@ export class MapEditorGardenBarComponent {
   protected readonly kinds = computed<readonly BarChoice[]>(() => {
     const { gardens } = this;
     const garden = gardens.garden();
+    if (gardens.isHeld()) return [];
     return GARDEN_KINDS.filter((kind) => kind === garden?.kind || gardens.mayBe(kind)).map((kind) => ({
       id: kind,
       picture: placeableModelIconUrl(GARDEN_PICTURES[kind]) ?? null,
