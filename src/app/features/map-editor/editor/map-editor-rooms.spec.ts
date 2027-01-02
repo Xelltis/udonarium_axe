@@ -551,6 +551,25 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(things()).toBe(plain);
     });
 
+    it('leaves a ruin one in another style known so, and clears it of what came down in it where the style is not', () => {
+      const debris = /^prop_(fallenCeiling|floorHole|leafDrift|glassShards|toppledShelf|wallIvy)$/;
+      const models = () => things().map(({ look }) => look.model);
+      rooms.takeStyle('mansion');
+      drag([2, 2], [13, 13]);
+      rooms.kindId.set('diningRoom');
+      rooms.fit();
+      rooms.ruin(true);
+      expect(models().some((model) => debris.test(model))).toBe(true);
+
+      rooms.restyle('school');
+      expect(rooms.roomStyle().id).toBe('schoolRuin');
+      expect(models().some((model) => model.startsWith('aged_'))).toBe(true);
+      rooms.restyle('mudHouse');
+      expect(rooms.roomStyle().id).toBe('mudHouse');
+      expect(models().filter((model) => debris.test(model) || model.startsWith('aged_'))).toEqual([]);
+      expect(models()).toContain('prop_longTable');
+    });
+
     it('builds rooms as ruins where asked to, in a style known so, and as they are lived in otherwise', () => {
       rooms.isRuin.set(true);
       rooms.takeStyle('mansion');

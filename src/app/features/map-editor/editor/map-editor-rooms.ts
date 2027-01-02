@@ -616,15 +616,21 @@ export class MapEditorRooms {
     if (Number.isFinite(typed)) this.height.set(clamp(typed, LOWEST_WALL, HIGHEST_WALL));
   }
 
-  /** Builds the room picked again in another style, its windows and its ways through where they were. */
+  /**
+   * Builds the room picked again in another style, its windows and its ways through where they were. One left to itself
+   * stays so where the style is known so too, and is lived in again where it is not.
+   */
   restyle(id: string): void {
     const room = this.room();
     if (!room) return;
-    const style = roomStyleOf(id);
+    const [lived, isRuined] = [roomStyleOf(id), !!this.roomStyle().ruinOf];
+    const style = (isRuined && ruinedStyleOf(lived)) || lived;
     const isPaved = this.hasFloor();
     this.remember(style);
     this.write(
-      roomRestyled(this.things(), room, style, style.height, this.builder()),
+      isRuined && !style.ruinOf
+        ? roomRuined(this.things(), room, style, null, style.height, 0, this.builder())
+        : roomRestyled(this.things(), room, style, style.height, this.builder()),
       () => {
         if (isPaved) this.floorRoom(room, style, null);
       },
