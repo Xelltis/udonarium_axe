@@ -11,6 +11,7 @@ import { deserializeScene, serializeScene } from '@axe/domain/map-editor/seriali
 import { ShipHull } from '@axe/domain/map-editor/ship-hull';
 import { gridOfScene } from '@axe/domain/map-editor/storeys';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
+import { floorsUnderWalls } from '@axe/domain/map-editor/wall-floors';
 import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
@@ -153,6 +154,24 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
         const isShort = gridType === GridType.SQUARE && offLines(at) < 18 && offLines(inward) > offLines(at);
         expect(offLines(at) < 1 || isShort).toBe(true);
       }
+    });
+
+    it('end on them as well once the cells of the map are made another size, with nothing else of it changed', () => {
+      const scene = sceneWith();
+      const style = roomStyleOf('sailingShip');
+      const box = { col: 3, row: 2, width: 7, height: 7 };
+      scene.things = roomBuilt([], box, style, 2, roomBuilder(gridType, 14, 12));
+      const { inside, edge } = cellsOfBox(box, gridOfScene(scene), style.wall);
+      lay(scene, inside, 0.5);
+      const floorsOf = (map: MapScene) =>
+        [...floorsUnderWalls(map, gridOfScene(map))].map(([cell, floors]) => [
+          cell,
+          floors.map(({ corners, meet }) => [corners, meet && [meet.x.toFixed(4), meet.y.toFixed(4)]]),
+        ]);
+      const before = floorsOf(scene);
+      expect(before.length).toBeGreaterThanOrEqual(edge.length - 4);
+      scene.cellPx = 80;
+      expect(floorsOf(scene)).toEqual(before);
     });
 
     it('have the table lie flat again once the map no longer holds them', () => {

@@ -10,6 +10,7 @@ import {
   cellIndexAt,
   cellIndexOf,
   type CellPoint,
+  sameCellPlaces,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { type WallLines, wallLinesOf } from '@axe/domain/tabletop/wall-line';
@@ -244,17 +245,18 @@ export function cellsOfBox(box: CellBox, grid: CellGrid, wall = ''): { edge: num
   return { edge: edge.filter((cell) => !isSpare(cell)), inside };
 }
 
-const linesFound = new WeakMap<BuiltCells, WallLines>();
+/** How the walls of each map run, with the grid they were read on: where they meet is told in pixels, by how large its cells are. */
+const linesFound = new WeakMap<BuiltCells, { readonly grid: CellGrid; readonly lines: WallLines }>();
 
 /** How the walls built on the cells of a map run (see {@link wallLinesOf}). */
 export function wallLinesIn(built: BuiltCells, grid: CellGrid): WallLines {
   const found = linesFound.get(built);
-  if (found) return found;
+  if (found && sameCellPlaces(found.grid, grid)) return found.lines;
   const lines = wallLinesOf(grid, (cell) => {
     const held = built.get(cell);
     return held && (held.kind === 'wall' ? bundledNameOf(held.thing.look.model) : '');
   });
-  linesFound.set(built, lines);
+  linesFound.set(built, { grid, lines });
   return lines;
 }
 

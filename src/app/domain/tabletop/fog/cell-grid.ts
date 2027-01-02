@@ -64,6 +64,11 @@ export function sameCellGrid(a: CellGrid, b: CellGrid): boolean {
   );
 }
 
+/** Whether two grids have the same cells in the same places: numbered the same way, and each as large. */
+export function sameCellPlaces(a: CellGrid, b: CellGrid): boolean {
+  return a.sizePx === b.sizePx && sameCellGrid(a, b);
+}
+
 /** The index of a cell by column and row, or -1 when the cell lies off the grid. */
 export function cellIndexOf(grid: CellGrid, col: number, row: number): number {
   if (col < 0 || row < 0 || col >= grid.cols || row >= grid.rows) return -1;

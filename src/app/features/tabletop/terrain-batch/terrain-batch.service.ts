@@ -4,17 +4,13 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { sameSet } from '@axe/core/util/same-set';
-import { CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { CellGrid, cellGridOf, sameCellPlaces } from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { stillBlocksDrawnTogether } from '@axe/domain/tabletop/terrain-batch/still-terrain-layout';
 
 function sameElements<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
-}
-
-function sameGrid(a: CellGrid, b: CellGrid): boolean {
-  return a.cols === b.cols && a.rows === b.rows && a.sizePx === b.sizePx && a.type === b.type;
 }
 
 /**
@@ -46,7 +42,7 @@ export class TerrainBatchService {
       const table = this.tabletopService.currentTableFields();
       return cellGridOf(table.width, table.height, table.gridSize, table.gridType);
     },
-    { equal: sameGrid }
+    { equal: sameCellPlaces }
   );
 
   private readonly selectedTerrains = computed<ReadonlySet<string>>(

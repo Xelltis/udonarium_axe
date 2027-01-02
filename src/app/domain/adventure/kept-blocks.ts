@@ -1,6 +1,6 @@
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DataElement } from '@axe/domain/data/data-element';
-import type { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
+import { type CellGrid, sameCellPlaces } from '@axe/domain/tabletop/fog/cell-grid';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 /**
@@ -26,8 +26,7 @@ export function keptOfBlocks<T, On extends CellGrid | number = CellGrid>(
 }
 
 function isSameGrid(a: CellGrid | number, b: CellGrid | number): boolean {
-  if (typeof a === 'number' || typeof b === 'number') return a === b;
-  return a.cols === b.cols && a.rows === b.rows && a.sizePx === b.sizePx && a.type === b.type;
+  return typeof a === 'number' || typeof b === 'number' ? a === b : sameCellPlaces(a, b);
 }
 
 function areSame(a: readonly Terrain[], b: readonly Terrain[]): boolean {
