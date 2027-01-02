@@ -11389,8 +11389,20 @@
         },
         "mapEditor": {
           "name": "Map editor",
-          "summary": "Draws floors, walls, shapes and stamps on a grid to make a map, and sets it as the table’s background.",
-          "keywords": "map draw dungeon tiles editor"
+          "summary": "Draw rooms and set furniture out from a shelf, in 2D or 3D. Walls and doors go on the table as terrain just as you made them.",
+          "keywords": "map draw dungeon tiles editor floor shape stamp ground height stairs bridge trap"
+        },
+        "mapRooms": {
+          "name": "Building rooms, gardens and ships",
+          "summary": "One stroke over the map makes a furnished room, a garden, a ship, a tower, a sewer or a pyramid. Upper floors can be added.",
+          "way": "Press “Rooms, gardens, ships” at the left of the map editor and draw a stroke across the map.",
+          "keywords": "room house building mansion school pirate ship tower garden jungle sewer pyramid second floor storey"
+        },
+        "terrainShelf": {
+          "name": "Terrain shelf",
+          "summary": "Pick trees, furniture, walls and doors and set them on the table as you play.",
+          "way": "Press “Terrain” under “Place” at the right of the screen.",
+          "keywords": "terrain shelf furniture tree rock chair table prop 3d model place"
         },
         "mapGenerator": {
           "name": "Map generator",
