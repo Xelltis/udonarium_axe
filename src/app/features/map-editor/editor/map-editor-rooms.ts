@@ -470,14 +470,15 @@ export class MapEditorRooms {
     const grid = this.grid();
     const layers = scene.layers.map((layer) => (isOfRooms(layer) ? { ...layer, ...floor } : layer));
     const was = { things, layers };
-    const [footings, built] = [new Map(footingsOf(was, grid)), builtOnScene(was, grid)];
+    const [before, built] = [footingsOf(was, grid), builtOnScene(was, grid)];
+    const footings = new Map(before);
     const stood = new Map(built);
     // What stood on a cell of the room stands on the one it came to, unless something stood there already.
     for (const cell of moved) {
       const there = to(cell);
       if (!built.has(cell) || built.has(there)) continue;
       stood.set(there, built.get(cell)!);
-      const footing = footingsOf(was, grid).get(cell);
+      const footing = before.get(cell);
       if (footing) footings.set(there, footing);
     }
     this.settle({ built: stood, footings, between: new Map() });
