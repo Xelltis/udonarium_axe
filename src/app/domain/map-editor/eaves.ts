@@ -53,8 +53,7 @@ export function eavesOver(below: MapScene, name: string): Omit<SceneThing, 'id'>
           middle.x + (out.x * 0.7 + way.x * 0.1) * grid.sizePx,
           middle.y + (out.y * 0.7 + way.y * 0.1) * grid.sizePx
         );
-        const looks = [cell, near].some((one) => under.get(one)!.some((floor) => isOutside(floor)));
-        if (!looks || (past >= 0 && (built.has(past) || isIndoors(below, past)))) continue;
+        if (past >= 0 && (built.has(past) || isIndoors(below, past))) continue;
         eaves.push({
           ...hung,
           x: middle.x / grid.sizePx + out.x * EAVES_OUT,
