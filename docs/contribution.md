@@ -68,11 +68,11 @@ chore(release): bump version to 1.2.2
 `--no-verify` / `LEFTHOOK=0` / `core.hooksPath`の変更 / lefthook設定の一時無効化、
 **いずれも禁止**。フックが落ちたら原因を直してから再コミットする。
 
-| フック       | 内容                                                                               |
-| ------------ | ---------------------------------------------------------------------------------- |
-| `commit-msg` | `commitlint`（メッセージ形式検査）                                                 |
-| `pre-commit` | stagedの`src/`に`eslint`、stagedのファイルに`vitest related`（関係するspecだけ）   |
-| `pre-push`   | `npm run typecheck`、pushするコミットのファイルに`vitest related`、`npm run build` |
+| フック       | 内容                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| `commit-msg` | `commitlint`（メッセージ形式検査）                                                                      |
+| `pre-commit` | stagedの`src/`に`eslint`（警告が1件でも落ちる）、stagedのファイルに`vitest related`（関係するspecだけ） |
+| `pre-push`   | `npm run typecheck`、pushするコミットのファイルに`vitest related`、`npm run build`                      |
 
 `pre-commit`の`vitest related`はstagedファイルからimportを逆にたどって当たるspecだけを回す
 （[scripts/vitest-related.mjs](../scripts/vitest-related.mjs)。テンプレートは隣の`.ts`に読み替える）。

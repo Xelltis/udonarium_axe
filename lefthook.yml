@@ -10,7 +10,8 @@ pre-commit:
       glob:
         - 'src/**/*.{ts,html}'
         - 'tools/axe-mcp/src/**/*.ts'
-      run: npx eslint {staged_files}
+      # A warning holds a commit back as it holds `npm run lint` and CI back, and is not left to be found there.
+      run: npx eslint --max-warnings 0 {staged_files}
 
     - name: test-mcp
       glob:
