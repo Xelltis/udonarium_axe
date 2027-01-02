@@ -6,8 +6,9 @@ import {
   gridExtentPx,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
-import { hexLayoutOf, HexPathSink, hexVertices, traceHexPath } from '@axe/domain/tabletop/hex-geometry';
+import { hexLayoutOf, hexVertices, traceHexPath } from '@axe/domain/tabletop/hex-geometry';
 import { boardExtentPx, cellCentre } from '@axe/domain/tabletop/map-grid';
+import type { ShapePathSink } from '@axe/domain/tabletop/shape-path';
 import { seededRandom } from '@axe/testing/fingerprint';
 import {
   legacyCellCenterOf,
@@ -80,11 +81,10 @@ function legacyCellsInBox(grid: CellGrid, minX: number, minY: number, maxX: numb
   return visited;
 }
 
-function recordingSink(log: unknown[]): HexPathSink {
+function recordingSink(log: unknown[]): ShapePathSink {
   return {
     moveTo: (x, y) => log.push(['moveTo', x, y]),
     lineTo: (x, y) => log.push(['lineTo', x, y]),
-    closePath: () => log.push(['closePath']),
   };
 }
 
@@ -135,14 +135,14 @@ describe('hex corners', () => {
     }
   });
 
-  it('traces a hex with the same calls as before', () => {
+  it('traces a hex round those corners and back to the first', () => {
     for (const angle of angles) {
       for (const s of radii) {
         for (const [cx, cy] of centres) {
           const corners = legacyCorners(cx, cy, s, angle);
           const path: unknown[] = [['moveTo', corners[0], corners[1]]];
           for (let i = 1; i < 6; i++) path.push(['lineTo', corners[i * 2], corners[i * 2 + 1]]);
-          path.push(['closePath']);
+          path.push(['lineTo', corners[0], corners[1]]);
 
           const traced: unknown[] = [];
           traceHexPath(recordingSink(traced), cx, cy, s, angle);

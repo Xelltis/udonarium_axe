@@ -925,6 +925,40 @@ describe('rows of seats facing the far end of a room', () => {
     expect(placed.filter((piece) => piece.piece === 'barrel').every((pew) => pew.facing === 180)).toBe(true);
   });
 
+  it('has a class look along its passage, the lead piece before a wide back piece and tables behind them, none in the aisle', () => {
+    const [width, height] = [15, 15];
+    const cells = new Uint8Array(width * height).fill(DungeonCell.Rock);
+    const room = { index: 0, x: 2, y: 2, w: 9, h: 10, role: 'hall' as const };
+    for (let y = room.y; y < room.y + room.h; y++) {
+      for (let x = room.x; x < room.x + room.w; x++) cells[y * width + x] = DungeonCell.Room;
+    }
+    cells[(room.y + room.h) * width + 6] = DungeonCell.Door;
+    const far = { x: -9, y: -9 };
+    const layout = {
+      ...{ width, height, cells, rooms: [room], doors: [], doorLeaves: [], links: [] },
+      ...{ entrance: far, exit: far, mouth: null, keyRoomIndex: -1, seed: 1 },
+    } as DungeonLayout;
+    const placed = furnishRooms(
+      layout,
+      [
+        {
+          ...{ piece: 'scienceTable', arrangement: 'rows', roles: ['hall'], every: 0 },
+          ...{ back: 'blackboard', lead: 'teacherDesk' },
+        },
+      ],
+      seededRandom(1)
+    );
+
+    // Come into from the south, the class looks east: the passage is on its right, and the light comes from its left.
+    expect(placed.find(({ piece }) => piece === 'blackboard')).toMatchObject({ x: 10, y: 6, w: 1, h: 2, facing: 90 });
+    expect(placed.find(({ piece }) => piece === 'teacherDesk')).toMatchObject({ x: 9, y: 7, w: 1, h: 1, facing: 90 });
+    const tables = placed.filter(({ piece }) => piece === 'scienceTable');
+    expect(tables.length).toBeGreaterThan(2);
+    expect(tables.every(({ x, w, h, facing }) => x < 8 && w === 2 && h === 2 && facing === 270)).toBe(true);
+    const aisle = room.y + Math.floor(room.h / 2);
+    expect(tables.some(({ y }) => y <= aisle && y + 2 > aisle - 1)).toBe(false);
+  });
+
   it('stands the back piece against the wall across from the way in facing the room, and rows of seats facing it with an aisle', () => {
     let rooms = 0;
     for (const seed of SEEDS) {
@@ -993,6 +1027,62 @@ describe('what fell from a broken pier', () => {
     };
     const plans = [{ piece: 'fallenPillar', arrangement: 'fallen', roles: ['hall', 'boss'], every: 0 }] as const;
     expect(furnishRooms(standing, plans, seededRandom(1))).toEqual([]);
+  });
+});
+
+describe('a piece that stands before another', () => {
+  const plans = [
+    { piece: 'bellowsForge', arrangement: 'wall', farFirst: true, roles: ['hall'], every: 90, most: 1 },
+    { piece: 'anvil', arrangement: 'before', of: 'bellowsForge', roles: ['hall'], every: 0 },
+  ] as const;
+
+  it('stands a step out from the front of it, a cell of floor between the two, facing as it does', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const [width, height] = [14, 13];
+      const cells = new Uint8Array(width * height).fill(DungeonCell.Rock);
+      const room = { x: 2, y: 2, w: 9, h: 8, index: 0, role: DungeonRoomRole.Hall };
+      for (let y = 2; y < 10; y++) for (let x = 2; x < 11; x++) cells[y * width + x] = DungeonCell.Room;
+      cells[10 * width + 6] = DungeonCell.Door;
+      const off = { x: 0, y: 0 };
+      const layout = {
+        width,
+        height,
+        cells,
+        rooms: [room],
+        doors: [],
+        doorLeaves: [],
+        links: [],
+        entrance: off,
+        exit: off,
+      };
+      const [forge, anvil] = furnishRooms(layout as unknown as DungeonLayout, plans, seededRandom(seed));
+      expect([forge.piece, anvil.piece, anvil.facing]).toEqual(['bellowsForge', 'anvil', forge.facing]);
+      const aside = Math.max(anvil.x - (forge.x + forge.w), forge.x - (anvil.x + 1));
+      const along = Math.max(anvil.y - (forge.y + forge.h), forge.y - (anvil.y + 1));
+      expect(Math.max(aside, along)).toBe(1);
+
+      const [shelf, counter] = furnishRooms(
+        layout as unknown as DungeonLayout,
+        [
+          { ...plans[0], piece: 'cupShelf' },
+          { ...plans[1], piece: 'coffeeCounter', of: 'cupShelf', out: 1 },
+        ],
+        seededRandom(seed)
+      );
+      expect([counter.piece, counter.facing, counter.w, counter.h]).toEqual([
+        ...['coffeeCounter', shelf.facing],
+        ...[shelf.w, shelf.h],
+      ]);
+      expect(Math.abs(counter.x - shelf.x) + Math.abs(counter.y - shelf.y)).toBe(1);
+    }
+  });
+
+  it('stands in the middle of a room that has none to stand before', () => {
+    const layout = generateDungeon({ atmosphere: 'stoneDungeon', roomCount: 6, seed: 3 });
+    const alone = furnishRooms(layout, plans.slice(1), seededRandom(3));
+    const middle = furnishRooms(layout, [{ ...plans[1], arrangement: 'centre' }], seededRandom(3));
+    expect(alone.length).toBeGreaterThan(0);
+    expect(alone).toEqual(middle);
   });
 });
 

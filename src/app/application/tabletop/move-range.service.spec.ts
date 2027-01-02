@@ -5,6 +5,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -18,13 +19,16 @@ import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT, GROUND_CHUNK_SAMPLES } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { ensureGroundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { layTreads } from '@axe/domain/tabletop/ground/tread-laying';
 import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
-import { isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
+import { isSquareGrid, moveGridOf } from '@axe/domain/tabletop/move/move-grid';
 import { stepsFor } from '@axe/domain/tabletop/move/move-steps';
+import { MoveRangeView } from '@axe/domain/tabletop/move/reach-build';
 import { countCells } from '@axe/domain/tabletop/move/reachable-cells';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor, standWall } from '@axe/testing/upper-storey';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const GRID = 50;
@@ -183,6 +187,147 @@ describe('MoveRangeService', () => {
     const view = service.range()!;
     expect(view.cells.get(cellIndexOf(view.grid, 6, 5))).toBe(false);
     expect(view.cells.get(cellIndexOf(view.grid, 4, 5))).toBe(true);
+  });
+
+  describe('in a house of two storeys with a stair between them', () => {
+    const at = (col: number, row: number) => cellIndexOf(moveGridOf(table), col, row);
+
+    beforeEach(() => {
+      const heights = new Int16Array(GROUND_CHUNK_SAMPLE_COUNT);
+      const stair: [number, number][] = [];
+      for (let b = 20; b < 24; b++) for (let a = 16; a < 28; a++) stair.push([a, b]);
+      const step = (a: number) => ({ height: ((28 - a) / 12) * 2, face: 'timber', dressed: true }) as const;
+      const [chunk] = layTreads([{ cx: 0, cy: 0, heights, paint: null }], stair, step);
+      ensureGroundFieldOn(table).writeChunk(chunk);
+      layUpperFloor(table, { col: 2, row: 2, width: 8, height: 3 });
+      layUpperFloor(table, { col: 2, row: 5, width: 2, height: 1 });
+      layUpperFloor(table, { col: 7, row: 5, width: 3, height: 1 });
+      layUpperFloor(table, { col: 2, row: 6, width: 8, height: 2 });
+      standWall(table, { col: 3, row: 3, width: 1, height: 1 });
+      standWall(table, { col: 7, row: 3, width: 1, height: 1 }, 2);
+    });
+
+    /** Whether a reach comes to a cell on the ground, and on the floor over it. */
+    function reaches({ onLevels }: MoveRangeView, col: number, row: number): boolean[] {
+      return [0, 1].map((level) => onLevels![level].get(at(col, row)));
+    }
+
+    it('goes up the stair and about the storey over it, past what is built on the other', () => {
+      service.show(pieceAt(8, 5, 12));
+
+      const view = service.range()!;
+      expect(reaches(view, 3, 5)).toEqual([true, true]);
+      expect(reaches(view, 3, 3)).toEqual([false, true]);
+      expect(reaches(view, 7, 3)).toEqual([true, false]);
+    });
+
+    it('comes down it again, and nowhere else', () => {
+      const piece = pieceAt(2, 5, 2);
+      piece.posZ = 2 * GRID;
+      service.show(piece);
+
+      const near = service.range()!;
+      expect([reaches(near, 3, 6), reaches(near, 2, 7)]).toEqual([
+        [false, true],
+        [false, true],
+      ]);
+
+      const far = pieceAt(2, 5, 12);
+      far.posZ = 2 * GRID;
+      service.show(far);
+      expect(reaches(service.range()!, 8, 5)).toEqual([true, true]);
+    });
+
+    it('is not in the way of whoever stands on another storey', () => {
+      table.piecesShareCells = false;
+      const other = pieceAt(5, 3, 3);
+      other.posZ = 2 * GRID;
+      const piece = pieceAt(5, 2, 1);
+      service.show(piece);
+
+      expect(service.range()!.onLevels![0].get(at(5, 3))).toBe(true);
+      other.posZ = 0;
+      service.show(piece);
+      expect(service.range()!.onLevels![0].get(at(5, 3))).toBe(false);
+    });
+
+    it('is drawn and pointed at on the storey this seat is shown', () => {
+      service.show(pieceAt(8, 5, 12));
+      const view = service.range()!;
+      const storeys = TestBed.inject(StoreyViewService);
+      const heights = () => {
+        const { overGround, overBoard } = service.reachedHeightsOn(view.grid, view.onLevels!);
+        return [overGround[at(3, 6)], overBoard[at(3, 6)]];
+      };
+
+      storeys.choice.set(2);
+      expect([heights(), service.levelPointedAt(view.grid, at(3, 6))]).toEqual([[0, 2 * GRID], 1]);
+      storeys.choice.set(1);
+      expect([heights(), service.levelPointedAt(view.grid, at(3, 6))]).toEqual([[0, 0], 0]);
+      expect(service.levelPointedAt(view.grid, at(11, 11))).toBeUndefined();
+    });
+
+    it('steps by hand from a cell to the next only on the storey it is on', () => {
+      const [below, above] = [pieceAt(4, 3, 3), pieceAt(4, 3, 3)];
+      above.posZ = 2 * GRID;
+
+      expect([service.canStepTo(below, at(3, 3)), service.canStepTo(above, at(3, 3))]).toEqual([false, true]);
+    });
+  });
+
+  describe('over a gorge with a bridge from rim to rim', () => {
+    beforeEach(() => {
+      const heights = new Int16Array(GROUND_CHUNK_SAMPLE_COUNT);
+      const places: [number, number][] = [];
+      for (let b = 0; b < 48; b++) for (let a = 0; a < 48; a++) if (a < 16 || a >= 28) places.push([a, b]);
+      const rock = { height: 2, face: 'rock', dressed: false } as const;
+      const [chunk] = layTreads([{ cx: 0, cy: 0, heights, paint: null }], places, () => rock);
+      ensureGroundFieldOn(table).writeChunk(chunk);
+      const slab = Terrain.create('橋', 3, 1, 0.25, '', '');
+      slab.mode = TerrainViewState.FLOOR;
+      slab.altitude = 1.75;
+      slab.location = { name: 'table', x: 4 * GRID, y: 5 * GRID };
+      table.appendChild(slab);
+    });
+
+    const reaches = (view: MoveRangeView, col: number, row: number) => view.cells.get(cellIndexOf(view.grid, col, row));
+
+    it('goes over from one rim to the other, and not down off the bridge', () => {
+      const piece = pieceAt(3, 5, 5);
+      service.show(piece);
+
+      const view = service.range()!;
+      expect([reaches(view, 5, 5), reaches(view, 7, 5), reaches(view, 5, 7)]).toEqual([true, true, false]);
+      expect(service.canStepTo(piece, cellIndexOf(view.grid, 4, 5))).toBe(true);
+      expect(service.canStepTo(piece, cellIndexOf(view.grid, 4, 6))).toBe(false);
+      expect(view.onLevels![0].get(cellIndexOf(view.grid, 5, 5))).toBe(false);
+      expect(service.groundHeightsOn(view.grid)[cellIndexOf(view.grid, 5, 5)]).toBe(2 * GRID);
+      expect(service.groundHeightsOn(view.grid)[cellIndexOf(view.grid, 3, 5)]).toBe(0);
+    });
+
+    it('goes along the gorge under it, and not up the rock', () => {
+      service.show(pieceAt(5, 7, 5));
+
+      const view = service.range()!;
+      expect([reaches(view, 5, 5), reaches(view, 5, 3), reaches(view, 7, 5), reaches(view, 3, 5)]).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+      // It is drawn on the foot of the gorge, not on the bridge over it.
+      expect(service.reachedHeightsOn(view.grid, view.onLevels!).overGround[cellIndexOf(view.grid, 5, 5)]).toBe(0);
+      expect(view.onLevels![1].isEmpty).toBe(true);
+    });
+
+    it('stands on it once it has walked there, and goes on from there', () => {
+      const piece = pieceAt(5, 5, 3);
+      piece.posZ = 2 * GRID;
+      service.show(piece);
+
+      const view = service.range()!;
+      expect([reaches(view, 3, 5), reaches(view, 7, 5), reaches(view, 5, 6)]).toEqual([true, true, false]);
+    });
   });
 
   it('walks up a rise of the ground of a cell, as a step', () => {
@@ -1109,7 +1254,7 @@ describe('MoveRangeService and the ground an enemy holds', () => {
       platformAt(4, 4, 2, 1);
       platformAt(8, 8, 2, 2);
 
-      const level = service.groundAtHeight(grid, GRID);
+      const level = service.cellsAtHeight(service.groundHeightsOn(grid), GRID);
 
       expect(level).not.toBeNull();
       expect(level!.get(cellIndexOf(grid, 5, 5))).toBe(true);
@@ -1118,14 +1263,16 @@ describe('MoveRangeService and the ground an enemy holds', () => {
     });
 
     it('has no ground above the floor to speak of on a table laid flat', () => {
-      expect(service.groundAtHeight(grid, 0)).toBeNull();
-      expect(service.groundAtHeight(grid, GRID)).toBeNull();
+      expect(service.cellsAtHeight(service.groundHeightsOn(grid), 0)).toBeNull();
+      expect(service.cellsAtHeight(service.groundHeightsOn(grid), GRID)).toBeNull();
     });
 
     it('hands the same set of cells back, so the overlay traces its paths once', () => {
       platformAt(4, 4, 2, 1);
 
-      expect(service.groundAtHeight(grid, GRID)).toBe(service.groundAtHeight(grid, GRID));
+      expect(service.cellsAtHeight(service.groundHeightsOn(grid), GRID)).toBe(
+        service.cellsAtHeight(service.groundHeightsOn(grid), GRID)
+      );
     });
 
     it('reads the ground afresh once a block has moved', () => {

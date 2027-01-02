@@ -8,6 +8,7 @@ import { ProtocolMarksService } from '@axe/application/sync/protocol-marks.servi
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnHooksService } from '@axe/application/turn/turn-hooks.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -41,6 +42,7 @@ import {
   mayMoveByZones,
   metresPerCell,
   snapOn,
+  snapshotAround,
   ZoneInterrupters,
   zoneInterrupters,
   ZoneMoveLimits,
@@ -166,6 +168,7 @@ export class EngagementZoneService {
   private readonly chat = inject(ChatMessageService);
   private readonly snackbar = inject(SnackbarService);
   private readonly vision = inject(VisionService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly links = inject(PieceLinksService);
   private readonly names = inject(PieceNameService);
   private readonly heldPiece = inject(HeldPieceService);
@@ -237,6 +240,7 @@ export class EngagementZoneService {
         one.held,
         one.grabbedBy ?? '',
         one.ridingOn ?? '',
+        one.storey ?? 1,
         piece?.zoneLeaveRound ?? '',
         piece?.unstoppableMove ?? '',
         piece?.unseen ?? '',
@@ -545,16 +549,17 @@ export class EngagementZoneService {
   }
 
   /**
-   * The enemies of a piece on the field standing within reach of where it is that this seat can see,
+   * The enemies of a piece on the field standing within reach of where it is, on the storey it is on, that this seat can see,
    * among those `fit` lets through, each with the name it is shown by.
    */
   private nearFoesOf(
     self: ZonePieceInput,
     here: ZonePoint,
     reach: number,
-    { state, pieces }: ZoneSnapshot,
+    snapshot: ZoneSnapshot,
     fit: (other: ZonePieceInput) => boolean
   ): { id: string; name: string }[] {
+    const { state, pieces } = snapshotAround(snapshot, self.id);
     return pieces
       .filter(
         (other) =>
@@ -838,8 +843,11 @@ export class EngagementZoneService {
     const mounts = new Map(onFloor.map((piece) => [piece.identifier, this.links.bondOf(piece).ridingOn ?? '']));
     const pieces: ZonePieceInput[] = onFloor.map((piece) => {
       const point = pieceCentreOf(piece, gridSize);
+      // One riding goes by what it rides, however high it sits.
+      const storey = this.storeys.storeyOf(this.links.anchorOf(piece));
       return {
         id: piece.identifier,
+        ...(storey > 1 ? { storey } : {}),
         point,
         zone: piece.engagementZone,
         offField: piece.offField === '1',

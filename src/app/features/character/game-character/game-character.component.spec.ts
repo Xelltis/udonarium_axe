@@ -9,7 +9,6 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { GroundService } from '@axe/application/tabletop/ground.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
@@ -61,6 +60,7 @@ import { GameCharacterComponent } from '@axe/features/character/game-character/g
 import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
 import { GameCharacterMenuOpenerService } from '@axe/features/character/game-character/game-character-menu-opener.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { dabGroundInView } from '@axe/testing/dab-ground';
 import { lookBy, setSeatDisplay, setSeatLook } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
@@ -3793,7 +3793,7 @@ describe('GameCharacterComponent', () => {
     table.height = 20;
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
-    TestBed.inject(GroundService).dab({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
     const character = GameCharacter.create('浮く人', 1, '');
     character.location = { name: 'table', x: 100, y: 200 };
     character.isAltitudeIndicate = true;

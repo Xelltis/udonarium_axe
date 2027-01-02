@@ -57,6 +57,8 @@ export type FloorMark =
 /** The marks laid at one height over the ground, which the ground's rise and fall is added to. */
 export interface FloorMarkLayer {
   readonly heightPx: number;
+  /** Whether they lie level at that height over the board instead, as on the floor of an upper storey. */
+  readonly isLevel?: boolean;
   readonly marks: readonly FloorMark[];
 }
 
@@ -65,13 +67,14 @@ export interface FloorMarkLayer {
  * few canvases as there are heights carry them.
  */
 export function floorMarkLayersOf(laid: readonly FloorMarkLayer[]): FloorMarkLayer[] {
-  const byHeight = new Map<number, FloorMark[]>();
-  for (const layer of laid) {
-    const marks = byHeight.get(layer.heightPx) ?? [];
-    marks.push(...layer.marks);
-    byHeight.set(layer.heightPx, marks);
+  const byHeight = new Map<string, FloorMarkLayer & { readonly marks: FloorMark[] }>();
+  for (const { marks, ...where } of laid) {
+    const key = `${where.heightPx}|${where.isLevel === true}`;
+    const held = byHeight.get(key);
+    if (held) held.marks.push(...marks);
+    else byHeight.set(key, { ...where, marks: [...marks] });
   }
-  return [...byHeight].sort(([a], [b]) => a - b).map(([heightPx, marks]) => ({ heightPx, marks }));
+  return [...byHeight.values()].sort((a, b) => a.heightPx - b.heightPx);
 }
 
 /** How far round its marks a canvas reaches, in table pixels, for what blurs at their edges. */
@@ -206,7 +209,7 @@ export function layFloorMarks(id: string, layers: () => readonly FloorMarkLayer[
       for (const layer of drawn) {
         const canvas = (canvases[shown] ??= document.createElement('canvas'));
         if (!paintFloorMarks(canvas, layer.marks)) continue;
-        floors.show(`${id}-${shown}`, canvas, layer.heightPx);
+        floors.show(`${id}-${shown}`, canvas, layer.heightPx, layer.isLevel);
         shown++;
       }
       takeUp(shown);

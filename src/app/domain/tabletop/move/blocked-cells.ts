@@ -16,6 +16,7 @@ import { terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
+import { isInPost, windsUp } from '@axe/domain/tabletop/winding-stair';
 
 /** How near a line a board has to lie to lie on it, in px. */
 const ON_LINE_PX = 1e-3;
@@ -86,6 +87,7 @@ export function blockedByTerrain(
   const bits = new CellBits(cellCount(grid));
   if (grid.sizePx <= 0) return bits;
   for (const terrain of terrains) {
+    if (windsUp(terrain)) markPost(grid, terrain, bits);
     if (!stops(terrain)) continue;
     const box = terrainBoxOf(terrain, grid.sizePx);
     forEachCellInBox(grid, box.minX, box.minY, box.maxX, box.maxY, (cell) => bits.set(cell));
@@ -143,6 +145,20 @@ function wayCrosses(
   outline: readonly Segment[]
 ): boolean {
   return outline.some((side) => segmentsCross(from.x, from.y, to.x, to.y, side.x1, side.y1, side.x2, side.y2));
+}
+
+/**
+ * Marks the cell whose middle the post of a stair that winds stands on, where there is one: its treads are walked up,
+ * and that is walked round.
+ */
+function markPost(grid: CellGrid, stair: Terrain, bits: CellBits): void {
+  const cellPx = cellPxOf(grid);
+  const x = stair.location.x + (stair.width * cellPx) / 2;
+  const y = stair.location.y + (stair.depth * cellPx) / 2;
+  const cell = cellIndexAt(grid, x, y);
+  if (cell < 0) return;
+  const middle = cellCenterOf(grid, cell);
+  if (isInPost(stair, cellPx, middle.x, middle.y)) bits.set(cell);
 }
 
 /** Whether a block is a board, as thin as nothing one way. */

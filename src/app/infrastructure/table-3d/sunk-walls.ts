@@ -1,8 +1,12 @@
+import { CopiesMesh, type SpareMeshes } from '@axe/infrastructure/table-3d/copies-mesh';
 import { SHADOW_CASTERS_LAYER } from '@axe/infrastructure/table-3d/sprite-layer';
 import type { WallStand } from '@axe/infrastructure/table-3d/wall-placement';
-import { InstancedMesh, Matrix4, type Object3D } from 'three/webgpu';
+import { type InstancedMesh, Matrix4, type Object3D } from 'three/webgpu';
 
-/** What draws the copies of one part of a wall that have sunk into the floor: what is seen of them, and the shadow they still throw. */
+/**
+ * What draws the copies of one part of a wall that have sunk into the floor: what is seen of them, and the shadow they
+ * still throw.
+ */
 interface SunkPart {
   readonly shown: InstancedMesh;
   readonly thrown: InstancedMesh | null;
@@ -12,8 +16,8 @@ interface SunkPart {
  * The parts of joined walls that have sunk some of the way into the floor, drawn apart from those
  * standing: each seen where it has sunk to, while a copy of it standing at its full height, which only
  * the lamps see, throws the shadow it always threw, so that lowering a wall lights nothing behind it.
- * What is seen takes no shadow, as it stands within the shadow of its own copy. Nothing is made until a
- * wall first sinks.
+ * What is seen takes no shadow, as it stands within the shadow of its own copy. What draws a part sunk is
+ * made as it first sinks, or before that where it is asked for ({@link ready}).
  */
 export class SunkWalls {
   private readonly made: (SunkPart | null)[];
@@ -24,7 +28,8 @@ export class SunkWalls {
   constructor(
     private readonly group: Object3D,
     private readonly parts: readonly InstancedMesh[],
-    private readonly throwsShadow: boolean
+    private readonly throwsShadow: boolean,
+    private readonly spares: SpareMeshes
   ) {
     this.made = parts.map(() => null);
     this.counts = parts.map(() => ({ shown: 0, thrown: 0 }));
@@ -33,6 +38,14 @@ export class SunkWalls {
   /** Takes every part sunk out, to be added again as each has sunk by now. */
   begin(): void {
     for (const count of this.counts) count.shown = count.thrown = 0;
+  }
+
+  /**
+   * Makes what draws a part sunk before any copy of it sinks: the graphics card takes a moment to be readied for it, in
+   * which nothing is drawn, and a part that first sank as the view turned would have the view stand still.
+   */
+  ready(part: number): void {
+    this.made[part] ??= this.make(part);
   }
 
   /** Draws a copy of a part as far down as it has sunk, from 0 standing to 1 as low as it goes. */
@@ -70,7 +83,7 @@ export class SunkWalls {
   private make(part: number): SunkPart {
     const of = this.parts[part];
     const copy = () => {
-      const mesh = new InstancedMesh(of.geometry, of.material, of.instanceMatrix.count);
+      const mesh = new CopiesMesh(of.geometry, of.material, of.instanceMatrix.count, this.spares);
       mesh.matrixAutoUpdate = false;
       this.group.add(mesh);
       return mesh;

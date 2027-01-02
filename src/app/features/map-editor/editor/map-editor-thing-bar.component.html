@@ -1,0 +1,27 @@
+@if (over(); as place) {
+  @if (!carrying()) {
+    <map-editor-float-bar
+      known="map-editor-thing-bar"
+      deedKnown="map-editor-thing-"
+      [over]="place"
+      [name]="single()?.look?.name || ('feature.mapEditor.things.count' | transloco: { count: things.picked().length })"
+      [deeds]="deeds()"
+      [choices]="variants()"
+      choicesLabelKey="feature.mapEditor.things.variants"
+      [isUnder]="place.isUnder"
+      [room]="room()"
+    />
+  }
+  @if (knob(); as held) {
+    <button
+      type="button"
+      class="bg-ui-accent absolute z-10 size-5 -translate-1/2 cursor-grab touch-none rounded-full border-3 border-solid border-white p-0 shadow-md"
+      data-testid="map-editor-thing-knob"
+      [attr.aria-label]="'feature.mapEditor.things.knob' | transloco"
+      [title]="'feature.mapEditor.things.knob' | transloco"
+      [style.left.px]="held.x"
+      [style.top.px]="held.y"
+      (pointerdown)="knobTaken.emit($event)"
+    ></button>
+  }
+}

@@ -323,6 +323,7 @@ export default defineConfig({
             { text: 'ハンドアウト', link: '/manual/handout' },
             { text: '進行表', link: '/manual/stage-plan' },
             { text: 'マップエディター', link: '/manual/map-editor' },
+            { text: '部屋・庭・船を作る', link: '/manual/map-editor-build' },
             { text: 'マップ生成', link: '/manual/map-generator' },
             { text: 'AI連携（MCP）', link: '/manual/ai-link' },
             { text: 'AI GM', link: '/manual/ai-gm' },
@@ -385,6 +386,7 @@ export default defineConfig({
           text: 'リリースノート',
           items: [
             { text: '一覧', link: '/release-notes/' },
+            { text: 'v1.100.0', link: '/release-notes/v1.100.0' },
             { text: 'v1.99.0', link: '/release-notes/v1.99.0' },
             { text: 'v1.98.1', link: '/release-notes/v1.98.1' },
             { text: 'v1.98.0', link: '/release-notes/v1.98.0' },

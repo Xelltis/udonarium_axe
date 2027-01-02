@@ -3,21 +3,22 @@ import { PointerCoordinate } from '@axe/application/input/pointer-device.service
 import { PartyService } from '@axe/application/party/party.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ArrangeablePiecesService } from '@axe/application/tabletop/arrangeable-pieces.service';
-import { PartySetOutService } from '@axe/application/tabletop/party-set-out.service';
+import { PartySetOutService, type PartySpot } from '@axe/application/tabletop/party-set-out.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
+import { StoreyRoomService } from '@axe/application/tabletop/storey-room.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Config } from '@axe/domain/peer/config';
 import { arrangeGroupsOf } from '@axe/domain/tabletop/arrange/arrange-groups';
-import { ArrangeResult, arrangeSpotsFrom, inBoardOrder } from '@axe/domain/tabletop/arrange/arrange-rows';
+import { arrangeSpotsFrom, inBoardOrder } from '@axe/domain/tabletop/arrange/arrange-rows';
 import { shiftSpotsFor } from '@axe/domain/tabletop/arrange/untangle-pieces';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { blockedByTerrain } from '@axe/domain/tabletop/move/blocked-cells';
 import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
-import { occupiedCells } from '@axe/domain/tabletop/move/occupied-cells';
+import { onGround } from '@axe/domain/tabletop/storeys/storey-tag';
 import { normalizeFactionOrder, UNASSIGNED_SIDE } from '@axe/domain/tabletop/turn-side';
 
 /** What lining pieces up or shifting them apart did. */
@@ -46,11 +47,12 @@ export class PieceArrangeService {
   private readonly partyService = inject(PartyService);
   private readonly setOut = inject(PartySetOutService);
   private readonly links = inject(PieceLinksService);
+  private readonly room = inject(StoreyRoomService);
   private readonly objectChange = inject(ObjectChangeService);
 
   /**
-   * Lines up pieces in rows from the cell under a point, the cell the top left of the first row, in
-   * the order they stand on the table. A piece riding another, or part of one, is lined up as that
+   * Lines up pieces in rows from the cell under a point, the cell the top left of the first row, on the
+   * storey seen there, in the order they stand on the table. A piece riding another, or part of one, is lined up as that
    * one.
    */
   arrangeAt(position: PointerCoordinate, pieces: readonly GameCharacter[]): ArrangeOutcome {
@@ -62,7 +64,7 @@ export class PieceArrangeService {
     const chains = this.setOut.chainsOf(pieces);
     const carriers = this.setOut.carriersOf(chains).filter((carrier) => this.arrangeable.mayMove(carrier));
     const ordered = inBoardOrder(grid, table.gridSize, carriers);
-    return this.lineUp(table, grid, start, [ordered], chains, pieces.length);
+    return this.lineUp(table, grid, start, this.room.storeyAt(position), [ordered], chains, pieces.length);
   }
 
   /**
@@ -88,12 +90,12 @@ export class PieceArrangeService {
     );
     const groups = arrangeGroupsOf(pieces, order, (loose) => inBoardOrder(grid, table.gridSize, loose));
     const chains = this.setOut.chainsOf(pieces);
-    return this.lineUp(table, grid, start, groups, chains, pieces.length);
+    return this.lineUp(table, grid, start, this.room.storeyAt(position), groups, chains, pieces.length);
   }
 
   /**
    * Shifts the pieces standing on others to the nearest cells with room for them, the larger of two
-   * staying where it is; see `piecesToShift`. The master shifts any piece, any other seat those it
+   * staying where it is, each on the storey it stands on; see `piecesToShift`. The master shifts any piece, any other seat those it
    * may move.
    */
   shiftApart(): ArrangeOutcome {
@@ -102,24 +104,33 @@ export class PieceArrangeService {
     if (!table || shifting.length === 0) return NOTHING_DONE;
     const grid = moveGridOf(table);
     const chains = this.setOut.chainsOf(shifting);
-    const taken = this.groundTaken(table, grid, this.setOut.movingWith(shifting, shifting));
-    const result = shiftSpotsFor(grid, table.gridSize, shifting, taken);
-    return this.settle(result, chains, shifting.length);
+    const moving = this.setOut.movingWith(shifting, shifting);
+    const byStorey = new Map<number, GameCharacter[]>();
+    for (const piece of shifting) {
+      const storey = this.room.storeyOf(piece);
+      byStorey.set(storey, [...(byStorey.get(storey) ?? []), piece]);
+    }
+    const spots = [...byStorey].flatMap(([storey, pieces]) => {
+      const taken = this.groundTaken(table, grid, storey, moving);
+      return this.room.spotsOn(storey, table, shiftSpotsFor(grid, table.gridSize, pieces, taken).spots);
+    });
+    return this.settle(spots, chains, shifting.length);
   }
 
   private lineUp(
     table: GameTable,
     grid: CellGrid,
     start: number,
+    storey: number,
     groups: readonly (readonly GameCharacter[])[],
     chains: ReadonlyMap<GameCharacter, readonly GameCharacter[]>,
     asked: number
   ): ArrangeOutcome {
     const carriers = groups.flat();
     if (carriers.length === 0) return NOTHING_DONE;
-    const taken = this.groundTaken(table, grid, this.setOut.movingWith(carriers, [...chains.keys()]));
-    const result = arrangeSpotsFrom(grid, table.gridSize, start, groups, taken);
-    return this.settle(result, chains, asked);
+    const taken = this.groundTaken(table, grid, storey, this.setOut.movingWith(carriers, [...chains.keys()]));
+    const { spots } = arrangeSpotsFrom(grid, table.gridSize, start, groups, taken);
+    return this.settle(this.room.spotsOn(storey, table, spots), chains, asked);
   }
 
   /**
@@ -127,27 +138,24 @@ export class PieceArrangeService {
    * how many found no room.
    */
   private settle(
-    result: ArrangeResult,
+    spots: readonly PartySpot[],
     chains: ReadonlyMap<GameCharacter, readonly GameCharacter[]>,
     asked: number
   ): ArrangeOutcome {
-    if (result.spots.length === 0) return { moved: 0, left: asked };
-    const moved = this.setOut.setOut(
-      result.spots.map((spot) => ({ carrier: spot.character, x: spot.x, y: spot.y })),
-      chains
-    );
+    if (spots.length === 0) return { moved: 0, left: asked };
+    const moved = this.setOut.setOut(spots, chains);
     for (const piece of moved) this.objectChange.notifyChanged(piece.identifier);
     SoundEffect.play(PresetSound.piecePut);
-    const placed = new Set(result.spots.map((spot) => spot.character));
+    const placed = new Set(spots.map((spot) => spot.carrier));
     const movedAsked = [...chains.keys()].filter((piece) => placed.has(chains.get(piece)?.at(-1) ?? piece)).length;
     return { moved: movedAsked, left: Math.max(0, asked - movedAsked) };
   }
 
-  /** The ground pieces may not be put on: under every piece on the floor that does not move, and walls. */
-  private groundTaken(table: GameTable, grid: CellGrid, moving: ReadonlySet<GameCharacter>): CellBits {
+  /** What of a storey pieces may not be put on: under every piece on it that does not move, and walls. */
+  private groundTaken(table: GameTable, grid: CellGrid, storey: number, moving: ReadonlySet<GameCharacter>): CellBits {
     const standing = this.objectStore.getObjects<GameCharacter>(GameCharacter).filter((piece) => !moving.has(piece));
-    const taken = occupiedCells(grid, standing, '');
-    taken.or(blockedByTerrain(grid, table.terrains));
+    const taken = this.room.takenOn(storey, table, grid, standing);
+    if (storey < 2) taken.or(blockedByTerrain(grid, onGround(table.terrains)));
     return taken;
   }
 }

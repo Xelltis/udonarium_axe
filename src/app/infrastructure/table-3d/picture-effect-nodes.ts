@@ -91,7 +91,12 @@ export class PictureEffectValues {
   private readonly edge = uniform(new Vector4(0, 0, 0, 0));
 
   /** The values for a piece whose opacity is `others` without its effects, as for a piece in stealth. */
-  constructor(private readonly others: number) {}
+  constructor(private others: number) {}
+
+  /** Has the piece be as opaque as this without its effects, from the next {@link write} on. */
+  thin(others: number): void {
+    this.others = others;
+  }
 
   /** Writes what the effects do to the piece, as a sample gives it, for the next frame drawn. */
   write(sample: PictureEffectSample): void {

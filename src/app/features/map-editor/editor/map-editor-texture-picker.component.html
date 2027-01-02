@@ -1,42 +1,71 @@
 <input #textureFileInput class="hidden" type="file" accept="image/*" (change)="onTextureFileSelected($event)" />
-<div class="grid grid-cols-3 gap-1.5">
-  @for (id of textureIds; track id) {
+<div class="flex shrink-0 flex-wrap gap-0.5" role="group" data-testid="map-editor-floor-kinds">
+  @for (one of kinds; track one) {
     <button
-      class="rounded-ui-sm relative size-16 overflow-hidden border-2 border-solid bg-cover bg-center"
-      [class.border-ui-accent]="state.textureId() === id"
-      [class.border-ui-border-panel]="state.textureId() !== id"
-      [style.background-image]="'url(' + textureAssetUrls[id] + ')'"
-      [style.background-color]="textureBaseColor[id]"
-      [title]="'common.textures.' + id | transloco"
-      (click)="selectTexture(id)"
+      type="button"
+      class="hover:bg-ui-hover rounded-ui-sm px-1.5 py-0.5 text-[11px] whitespace-nowrap"
+      [class.bg-ui-accent-bg]="kind() === one"
+      [class.text-ui-accent]="kind() === one"
+      [attr.aria-pressed]="kind() === one"
+      (click)="kind.set(one)"
     >
-      <span class="absolute inset-x-0 bottom-0 truncate bg-black/55 px-0.5 text-center text-[10px] text-white">
-        {{ 'common.textures.' + id | transloco }}
-      </span>
+      {{ 'feature.mapEditor.floors.of_' + one | transloco }}
     </button>
   }
-  @for (file of imageTextures(); track file.identifier) {
+</div>
+<div class="grid grid-cols-4 gap-1" data-testid="map-editor-floors">
+  @for (section of sections(); track section.kind) {
+    @if (kind() === 'all') {
+      <span class="text-ui-text col-span-full pt-1 text-[11px] font-semibold">{{
+        'feature.mapEditor.floors.of_' + section.kind | transloco
+      }}</span>
+    }
+    @for (id of section.ids; track id) {
+      <button
+        class="rounded-ui-sm relative aspect-square w-full overflow-hidden border-2 border-solid bg-cover bg-center"
+        [class.border-ui-accent]="state.textureId() === id"
+        [class.border-ui-border-panel]="state.textureId() !== id"
+        [style.background-image]="'url(' + textureAssetUrls[id] + ')'"
+        [style.background-size]="swatchSizeOf(id)"
+        [style.background-color]="textureBaseColor[id]"
+        [title]="'common.textures.' + id | transloco"
+        (click)="selectTexture(id)"
+      >
+        <span class="absolute inset-x-0 bottom-0 truncate bg-black/55 px-0.5 text-center text-[10px] text-white">
+          {{ 'common.textures.' + id | transloco }}
+        </span>
+      </button>
+    }
+  }
+  @if (showsRoom()) {
+    @if (kind() === 'all') {
+      <span class="text-ui-text col-span-full pt-1 text-[11px] font-semibold">{{
+        'feature.mapEditor.floors.of_room' | transloco
+      }}</span>
+    }
+    @for (file of imageTextures(); track file.identifier) {
+      <button
+        class="rounded-ui-sm relative aspect-square w-full overflow-hidden border-2 border-solid bg-cover bg-center"
+        [class.border-ui-accent]="isActiveImageTexture(file)"
+        [class.border-ui-border-panel]="!isActiveImageTexture(file)"
+        [style.background-image]="'url(' + file.url + ')'"
+        [title]="file.name"
+        (click)="selectImageTexture(file)"
+      >
+        <span class="absolute inset-x-0 bottom-0 truncate bg-black/55 px-0.5 text-center text-[10px] text-white">
+          {{ file.name | fileName: file.url }}
+        </span>
+      </button>
+    }
     <button
-      class="rounded-ui-sm relative size-16 overflow-hidden border-2 border-solid bg-cover bg-center"
-      [class.border-ui-accent]="isActiveImageTexture(file)"
-      [class.border-ui-border-panel]="!isActiveImageTexture(file)"
-      [style.background-image]="'url(' + file.url + ')'"
-      [title]="file.name"
-      (click)="selectImageTexture(file)"
+      class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent flex aspect-square w-full flex-col items-center justify-center border-2 border-dashed"
+      [title]="'feature.mapEditor.props.textureAdd' | transloco"
+      (click)="triggerTextureUpload()"
     >
-      <span class="absolute inset-x-0 bottom-0 truncate bg-black/55 px-0.5 text-center text-[10px] text-white">
-        {{ file.name | fileName: file.url }}
-      </span>
+      <i class="material-icons text-[28px]!">add</i>
+      <span class="text-[10px]">{{ 'feature.mapEditor.props.textureAdd' | transloco }}</span>
     </button>
   }
-  <button
-    class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent flex size-16 flex-col items-center justify-center border-2 border-dashed"
-    [title]="'feature.mapEditor.props.textureAdd' | transloco"
-    (click)="triggerTextureUpload()"
-  >
-    <i class="material-icons text-[28px]!">add</i>
-    <span class="text-[10px]">{{ 'feature.mapEditor.props.textureAdd' | transloco }}</span>
-  </button>
 </div>
 <label class="flex items-center justify-between gap-2">
   <span class="text-ui-muted">{{ 'feature.mapEditor.props.textureScale' | transloco }}</span>

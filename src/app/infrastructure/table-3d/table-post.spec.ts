@@ -4,6 +4,7 @@ import { FACING_UP } from '@axe/infrastructure/table-3d/lying-faces';
 import { TABLE_3D_QUALITY } from '@axe/infrastructure/table-3d/table-3d-quality';
 import { TablePost } from '@axe/infrastructure/table-3d/table-post';
 import BloomNode from 'three/addons/tsl/display/BloomNode.js';
+import GTAONode from 'three/addons/tsl/display/GTAONode.js';
 import { uniform, vec3 } from 'three/tsl';
 import {
   type Node,
@@ -119,6 +120,38 @@ describe('TablePost', () => {
     expect(render).toHaveBeenCalledTimes(2);
     expect(update.mock.invocationCallOrder[1]).toBeLessThan(render.mock.invocationCallOrder[1]);
     expect(update.mock.invocationCallOrder[1]).toBeGreaterThan(render.mock.invocationCallOrder[0]);
+  });
+
+  it('lets go of the pictures a finishing drew into once the scene has been drawn without it, and not before', () => {
+    const { renderer, render } = notingRenderer(null);
+    const post = new TablePost(renderer, uniform(vec3(1, 0.5, 0)) as unknown as Node<'vec3'>);
+    const inner = post as unknown as {
+      lay(...args: unknown[]): void;
+      scenePass: PassNode;
+      pipeline: { outputNode: Node; render: () => void };
+    };
+    const full = { ...TABLE_3D_QUALITY.standard, bloom: true, ambientOcclusion: true };
+    inner.lay(scene, camera, full);
+    const order: string[] = [];
+    const drawing = nodesOf(inner.pipeline.outputNode).filter(
+      (node): node is Node & { dispose(): void } => isBloom(node) || node instanceof GTAONode
+    );
+    expect(drawing).toHaveLength(2);
+    for (const node of [inner.scenePass, ...drawing]) {
+      vi.spyOn(node, 'dispose').mockImplementation(() => void order.push('let go of'));
+    }
+
+    inner.lay(scene, camera, { ...full, ambientOcclusion: false });
+    expect(order).toEqual([]);
+    vi.spyOn(inner.pipeline, 'render').mockImplementation(() => void order.push('drawn'));
+    post.render(scene, camera, { ...full, ambientOcclusion: false });
+    post.render(scene, camera, { ...full, ambientOcclusion: false });
+    expect(order).toEqual(['drawn', 'let go of', 'let go of', 'let go of', 'drawn']);
+
+    const last = vi.spyOn(inner.scenePass, 'dispose');
+    post.dispose();
+    expect(last).toHaveBeenCalledOnce();
+    expect(render).not.toHaveBeenCalled();
   });
 
   it('reaches for the count of frames where the library keeps it, which counts on as asked', () => {

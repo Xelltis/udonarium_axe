@@ -53,6 +53,11 @@ export interface MapSettings {
   readonly fieldDensity: number;
   /** How high the ground of a field rises, or the mountains of a battlefield, in cells. */
   readonly fieldRelief: number;
+  /**
+   * Whether what stands on the map is drawn into the picture of its floor rather than built as terrain,
+   * for a table light to show.
+   */
+  readonly isFlat?: boolean;
   /** The season a field or a battlefield is in. */
   readonly fieldSeason: FieldSeason;
   /** What a battlefield is made up of: its land, its towns and forts, and how much of each kind of country. */

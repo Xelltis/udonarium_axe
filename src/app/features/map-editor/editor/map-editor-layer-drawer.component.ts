@@ -1,4 +1,3 @@
-import { NgClass } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +12,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
-import { everyFunctionRole, functionRoleLabelKey } from '@axe/domain/map-editor/function-layer';
+import { functionRoleLabelKey, PAINTED_BY_HAND } from '@axe/domain/map-editor/function-layer';
 import { LayerKind, MapLayer } from '@axe/domain/map-editor/scene';
 import { moveLayer, removeLayer } from '@axe/domain/map-editor/scene-ops';
 import { MapFunctionRole } from '@axe/domain/tabletop/function-paint';
@@ -44,7 +43,6 @@ const LAYER_ICONS: Record<LayerKind, string> = {
     KeyPressDirective,
     TextTooltipDirective,
     FormsModule,
-    NgClass,
     TranslocoModule,
     UiEmptyStateComponent,
     StaysInViewDirective,
@@ -57,11 +55,9 @@ export class MapEditorLayerDrawerComponent {
   private readonly t = inject(TRANSLATE_FN);
 
   readonly thumbnails = input.required<ReadonlyMap<string, string>>();
-  readonly compact = input(false);
-  readonly open = input(true);
 
   protected readonly layerKinds: LayerKind[] = ['cell', 'shape', 'stamp', 'freehand', 'text', 'image', 'relief'];
-  protected readonly functionRoles = everyFunctionRole();
+  protected readonly functionRoles = PAINTED_BY_HAND;
   protected readonly functionRoleLabelKey = functionRoleLabelKey;
   /** Whether the menu of layers to add is open; a press anywhere else, or Escape, closes it. */
   protected readonly addLayerMenuOpen = signal(false);

@@ -1,4 +1,5 @@
 import { segmentClearBetween, segmentsAbove, TallSegment } from '@axe/domain/tabletop/los/segments';
+import { isFloorBetween } from '@axe/domain/tabletop/storeys/floor-between';
 import { clamp01, withinCone } from '@axe/domain/tabletop/vision-scene/light-shape';
 import { SceneBrightness, SceneLight, VisionScene } from '@axe/domain/tabletop/vision-scene/scene-model';
 
@@ -81,6 +82,17 @@ export function occludersOf(scene: VisionScene, light: SceneLight, ignoreShadowC
   return built;
 }
 
+/**
+ * What stands in the way of a look or a light going down from a point to the floor under it: what stands over it hangs
+ * clear of all of that.
+ */
+export function segmentsUnder(segments: readonly TallSegment[], z: number): readonly TallSegment[] {
+  const standing = segmentsAbove(segments, z);
+  return standing.some(({ basePx = 0 }) => basePx >= z && basePx > 0)
+    ? standing.filter(({ basePx = 0 }) => basePx < z || basePx <= 0)
+    : standing;
+}
+
 /** The segments that could possibly cross a box, which is most of them thrown away. */
 export function cullSegments(
   segments: readonly TallSegment[],
@@ -124,6 +136,7 @@ export function lightReaches(
 ): boolean {
   if (Math.hypot(x - light.x, y - light.y, pz - light.z) > light.dimPx) return false;
   if (!withinCone(light, x, y, pz)) return false;
+  if (scene.floors && !light.ignoreOcclusion && isFloorBetween(scene.floors, light, { x, y, z: pz })) return false;
   // The point is inside the light's reach, so nothing outside that reach can stand between.
   const occluders = occludersOf(scene, light, ignoreShadowCasters).near;
   if (occluders.length === 0) return true;

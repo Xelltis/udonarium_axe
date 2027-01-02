@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { createCharacter, revealMenuEntry, rightClickPiece, waitAppReady } from './helpers';
+import { createCharacter, pointerOff, revealMenuEntry, rightClickPiece, waitAppReady } from './helpers';
 
 async function openBuffView(page: Page) {
   await waitAppReady(page);
@@ -9,6 +9,8 @@ async function openBuffView(page: Page) {
   await expect(page.locator('context-menu').locator('li').first()).toBeVisible({ timeout: 5000 });
   await (await revealMenuEntry(page, page.locator('context-menu'), 'バフ編集')).click();
   await expect(page.locator('game-character-buff-view')).toBeVisible({ timeout: 5000 });
+  // The detail of the piece stays open over the view for as long as the mouse rests on it.
+  await pointerOff(page);
 }
 
 test.describe('the buff editing view (game-character-buff-view)', () => {

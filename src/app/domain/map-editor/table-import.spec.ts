@@ -1,20 +1,8 @@
 import { FunctionLayer, ImageLayer, sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
-import { FunctionPaintPlan, planFunctionPaint } from '@axe/domain/map-editor/table-apply';
+import { planFunctionPaint } from '@axe/domain/map-editor/table-apply';
 import { sceneFromTable, TableSnapshot } from '@axe/domain/map-editor/table-import';
-import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
+import { DEFAULT_FUNCTION_SPEC, type TerrainBlock } from '@axe/domain/tabletop/function-paint';
 import { GridType } from '@axe/domain/tabletop/game-table';
-
-function changesNothing(plan: FunctionPaintPlan, table: TableSnapshot): boolean {
-  const sameBlocked =
-    plan.blocked.length === table.blockedCells.length && plan.blocked.every((key) => table.blockedCells.includes(key));
-  return (
-    sameBlocked &&
-    plan.terrain.add.length === 0 &&
-    plan.terrain.remove.length === 0 &&
-    plan.mask.add.length === 0 &&
-    plan.mask.remove.length === 0
-  );
-}
 
 function snapshot(over: Partial<TableSnapshot> = {}): TableSnapshot {
   return {
@@ -84,7 +72,7 @@ describe('sceneFromTable()', () => {
     expect(Object.keys(layer.cells).sort()).toEqual(['1,1', '2,3']);
   });
 
-  it('keeps each kind of painted cell in its own layer', () => {
+  it('keeps each kind of painted cell in its own layer, and what stands on the table out of them', () => {
     const scene = sceneFromTable(
       snapshot({
         blockedCells: ['0,0'],
@@ -94,7 +82,8 @@ describe('sceneFromTable()', () => {
     );
 
     const roles = scene.layers.filter((held) => held.kind === 'function').map((held) => (held as FunctionLayer).role);
-    expect(roles.sort()).toEqual(['mask', 'moveCost', 'terrain']);
+    expect(roles.sort()).toEqual(['mask', 'moveCost']);
+    expect(scene.things!.length).toBe(1);
   });
 
   it('lays the floor under everything it painted', () => {
@@ -112,83 +101,35 @@ describe('sceneFromTable()', () => {
   });
 });
 
-describe('the walls already on the table', () => {
-  function wallBlock(over: Partial<{ col: number; row: number; width: number; height: number }>, wall: string) {
-    return {
-      col: 0,
-      row: 0,
-      width: 1,
-      height: 1,
-      ...over,
-      spec: { ...DEFAULT_FUNCTION_SPEC.terrain, images: { ...DEFAULT_FUNCTION_SPEC.terrain.images, wall } },
-    };
+describe('what stands on the table already', () => {
+  function wall(over: Partial<TerrainBlock> = {}, look: Partial<TerrainBlock['spec']> = {}): TerrainBlock {
+    return { col: 2, row: 3, width: 3, height: 1, spec: { ...DEFAULT_FUNCTION_SPEC.terrain, ...look }, ...over };
   }
 
-  it('comes back as cells the brush can paint over', () => {
-    const scene = sceneFromTable(snapshot({ terrainBlocks: [wallBlock({ col: 1, row: 1, width: 3, height: 1 }, '')] }));
-
-    const layer = scene.layers.find((held) => held.kind === 'function') as FunctionLayer;
-    expect(Object.keys(layer.cells).sort()).toEqual(['1,1', '2,1', '3,1']);
-  });
-
-  it('keeps two walls of different stone on layers of their own', () => {
+  it('comes in as things, one for each block, and as no cells at all', () => {
     const scene = sceneFromTable(
-      snapshot({
-        terrainBlocks: [wallBlock({ col: 0, row: 0 }, 'granite'), wallBlock({ col: 5, row: 5 }, 'timber')],
-      })
+      snapshot({ terrainBlocks: [wall({ identifier: 'a' }, { name: '石' }), wall({ identifier: 'b', row: 4 })] })
     );
 
-    const layers = scene.layers.filter((held): held is FunctionLayer => held.kind === 'function');
-    expect(layers).toHaveLength(2);
-    expect(layers.map((layer) => layer.spec.terrain.images.wall).sort()).toEqual(['granite', 'timber']);
+    expect(scene.layers).toEqual([]);
+    expect(scene.things!.map(({ x, y, width, look }) => [x, y, width, look.name])).toEqual([
+      [3.5, 3.5, 3, '石'],
+      [3.5, 4.5, 3, ''],
+    ]);
+    expect(Object.values(scene.laid!).map(({ identifier }) => identifier)).toEqual(['a', 'b']);
   });
 
-  it('gathers two walls of the same stone onto one layer', () => {
-    const scene = sceneFromTable(
-      snapshot({
-        terrainBlocks: [wallBlock({ col: 0, row: 0 }, 'granite'), wallBlock({ col: 5, row: 5 }, 'granite')],
-      })
-    );
-
-    const layers = scene.layers.filter((held): held is FunctionLayer => held.kind === 'function');
-    expect(layers).toHaveLength(1);
-    expect(Object.keys(layers[0].cells).sort()).toEqual(['0,0', '5,5']);
-  });
-});
-
-describe('a table that already has walls upon walls', () => {
-  function wall(col: number, row: number, altitude: number, height = 1) {
-    return {
-      col,
-      row,
-      width: 1,
-      height: 1,
-      spec: { ...DEFAULT_FUNCTION_SPEC.terrain, altitude, height },
-    };
-  }
-
-  it('leaves a storeyed wall standing where it stands', () => {
-    const table = snapshot({ terrainBlocks: [wall(2, 2, 0), wall(2, 2, 50)] });
+  it.each([
+    ['one over another', [wall({ identifier: 'a' }), wall({ identifier: 'b' }, { altitude: 64 })]],
+    ['two sharing their cells', [wall({ identifier: 'a' }), wall({ identifier: 'b' }, { name: '蔦' })]],
+    ['of one look side by side', [wall({ identifier: 'a', width: 1 }), wall({ identifier: 'b', col: 3, width: 1 })]],
+  ])('is left as it stands when laid again, %s', (_, terrainBlocks) => {
+    const table = snapshot({ terrainBlocks });
 
     const plan = planFunctionPaint(sceneFromTable(table), table)!;
 
-    expect(changesNothing(plan, table)).toBe(true);
-  });
-
-  it('leaves a tall wall carrying a storey where it stands', () => {
-    const table = snapshot({ terrainBlocks: [wall(2, 2, 0, 3), wall(2, 2, 150)] });
-
-    const plan = planFunctionPaint(sceneFromTable(table), table)!;
-
-    expect(changesNothing(plan, table)).toBe(true);
-  });
-
-  it('leaves two walls sharing a cell at one height where they stand', () => {
-    const table = snapshot({ terrainBlocks: [wall(2, 2, 0), wall(2, 2, 0)] });
-
-    const plan = planFunctionPaint(sceneFromTable(table), table)!;
-
-    expect(changesNothing(plan, table)).toBe(true);
+    expect(plan.terrain).toEqual({ add: [], remove: [] });
+    expect(plan.things).toEqual({ add: [], change: [], found: [], remove: [] });
   });
 });
 

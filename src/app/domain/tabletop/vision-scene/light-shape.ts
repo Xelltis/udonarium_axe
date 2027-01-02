@@ -92,7 +92,7 @@ export function computeLightBeam(light: SceneLight): LightBeam | null {
   const tanHalf = Math.tan(half);
   // A beam turned down is cut off where it meets the floor. Turned up or held level it meets
   // nothing, and runs the length the light carries.
-  const toFloor = axis.z < -0.05 ? -light.z / axis.z : Number.POSITIVE_INFINITY;
+  const toFloor = axis.z < -0.05 ? ((light.floorPx ?? 0) - light.z) / axis.z : Number.POSITIVE_INFINITY;
   const slant = Math.min(toFloor, light.dimPx);
   if (slant < 1) return null;
   const height = slant;

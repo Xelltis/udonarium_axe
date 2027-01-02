@@ -11,10 +11,12 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellColRow, CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import {
   AmbienceBlock,
+  ambienceLaid,
   AmbiencePaintSpec,
   blockKey,
   BlockPlacement,
   FunctionPaintPlan,
+  KnownBlocksPlan,
   MaskBlock,
   MaskPaintSpec,
   MoveCostPaintSpec,
@@ -34,6 +36,7 @@ import {
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { ensureGroundFieldOn, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { blockOrigin as gridBlockOrigin } from '@axe/domain/tabletop/map-grid';
 import { ensureMoveBlockMapOn, moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { encodeTerrainPassage, terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
@@ -42,6 +45,7 @@ import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { moveCostsOn, TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableSnapshot } from '@axe/domain/tabletop/table-snapshot';
+import { surfaceKeyOf } from '@axe/domain/tabletop/table-surface';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { Terrain, TERRAIN_FACES } from '@axe/domain/tabletop/terrain';
 import { encodeSlopeSides, parseSlopeSides } from '@axe/domain/tabletop/terrain-slope';
@@ -68,7 +72,7 @@ function masksOn(table: GameTable): GameTableMask[] {
   return laidOn(table).filter((child): child is GameTableMask => child instanceof GameTableMask);
 }
 
-/** Lays one block of terrain wearing everything the block carries. */
+/** Builds one block of terrain wearing everything the block carries. */
 function layTerrainBlock(
   spec: TerrainPaintSpec,
   width: number,
@@ -84,6 +88,52 @@ function layTerrainBlock(
     spec.images.wall,
     spec.images.floor
   );
+  // The height a block was built at is its altitude; posZ is whatever it later came to rest
+  // on, which gravity writes and would overwrite a height kept there.
+  terrain.altitude = gridSize > 0 ? spec.altitude / gridSize : 0;
+  terrain.rotate = placed ? placed.rotate : 0;
+  if (spec.imageIdentifier.length > 0) terrain.setFaceImage('imageIdentifier', spec.imageIdentifier);
+  for (const face of TERRAIN_FACES) {
+    const held = spec.images[face];
+    if (held.length > 0) terrain.setFaceImage(face, held);
+  }
+  wearSettings(terrain, spec);
+  return terrain;
+}
+
+/**
+ * Makes a block standing on the table the one it is to be, where it hangs: what is hidden in it, what
+ * pressing it does and what is written on it all stay with it. Only its height over the floor is left
+ * as gravity keeps it, unless that was changed.
+ */
+function changeTerrainBlock(terrain: Terrain, block: TerrainBlock, grid: CellGrid): void {
+  const { spec } = block;
+  const placed = spec.placement;
+  const was = terrainSpecOf(terrain, null, grid.sizePx);
+  terrain.name = spec.name;
+  terrain.width = placed ? placed.width : block.width;
+  terrain.depth = placed ? placed.depth : block.height;
+  terrain.height = Math.max(0, spec.height);
+  terrain.rotate = placed ? placed.rotate : 0;
+  if (Math.abs(was.altitude - spec.altitude) > LIFT_SLACK_PX) {
+    terrain.altitude = spec.altitude / grid.sizePx;
+    terrain.posZ = 0;
+  }
+  if (was.imageIdentifier !== spec.imageIdentifier) terrain.setFaceImage('imageIdentifier', spec.imageIdentifier);
+  for (const face of TERRAIN_FACE_KEYS) {
+    if (was.images[face] !== spec.images[face]) terrain.setFaceImage(face, spec.images[face]);
+  }
+  wearSettings(terrain, spec);
+  const { x, y } = blockOrigin(placed, block, grid);
+  const { surface: _surface, ...place } = terrain.location;
+  terrain.location = { ...place, x, y, ...(block.surface ? { surface: block.surface } : {}) };
+}
+
+/** How far a block's height over the floor may be off and still be the same, as numbers carried to cells and back are. */
+const LIFT_SLACK_PX = 0.01;
+
+/** Sets everything about a block that is neither its size and place nor its pictures. */
+function wearSettings(terrain: Terrain, spec: TerrainPaintSpec): void {
   terrain.mode = spec.mode;
   terrain.blocksSight = spec.blocksSight;
   terrain.blocksLight = spec.blocksLight;
@@ -96,11 +146,7 @@ function layTerrainBlock(
   terrain.isDropShadow = spec.dropShadow;
   terrain.isSurfaceShading = spec.surfaceShading;
   terrain.isLocked = spec.locked;
-  // The height a block was built at is its altitude; posZ is whatever it later came to rest
-  // on, which gravity writes and would overwrite a height kept there.
-  terrain.altitude = gridSize > 0 ? spec.altitude / gridSize : 0;
   terrain.isAltitudeIndicate = spec.showsAltitude;
-  if (spec.imageIdentifier.length > 0) terrain.setFaceImage('imageIdentifier', spec.imageIdentifier);
   terrain.setDoor(spec.doorStyle, spec.doorOpen);
   terrain.doorMirrored = spec.doorMirrored;
   terrain.isDoorLocked = spec.doorLocked;
@@ -111,7 +157,6 @@ function layTerrainBlock(
   // A brush that names no side the block still has keeps its slope on all the same, which is
   // read as running down to the south wherever the block is drawn.
   terrain.isSlope = spec.slope;
-  terrain.rotate = placed ? placed.rotate : 0;
   terrain.lightEnabled = spec.light.enabled;
   terrain.lightPreset = spec.light.preset;
   terrain.lightBrightRadius = spec.light.brightRadius;
@@ -121,15 +166,17 @@ function layTerrainBlock(
   terrain.lightDirection = spec.light.direction;
   terrain.lightPitch = spec.light.pitch;
   terrain.lightAnimation = spec.light.animation;
-  for (const face of TERRAIN_FACES) {
-    const held = spec.images[face];
-    if (held.length > 0) terrain.setFaceImage(face, held);
-  }
   terrain.modelIdentifier = spec.model;
   terrain.modelScale = spec.modelScale;
   terrain.modelTurn = spec.modelTurn;
+  terrain.modelIdle = spec.modelIdle;
+  terrain.modelWalk = spec.modelWalk;
+  terrain.modelLook = spec.modelLook;
+  terrain.modelMotions = spec.modelMotions;
+  terrain.modelFace = spec.modelFace;
+  terrain.wallLook = spec.wallLook;
   terrain.paintedObject = spec.paintedObject ? '1' : '';
-  return terrain;
+  terrain.storey = spec.storey;
 }
 
 /**
@@ -200,6 +247,7 @@ export function terrainSpecOf(terrain: Terrain, placement: BlockPlacement | null
     name: terrain.name,
     imageIdentifier: terrain.faceImageIdentifier('imageIdentifier'),
     altitude: terrain.altitude * gridSize + terrain.posZ,
+    storey: terrain.storey,
     showsAltitude: terrain.isAltitudeIndicate,
     height: terrain.height,
     mode: terrain.mode,
@@ -236,6 +284,12 @@ export function terrainSpecOf(terrain: Terrain, placement: BlockPlacement | null
     model: `${terrain.modelIdentifier ?? ''}`,
     modelScale: `${terrain.modelScale ?? ''}`,
     modelTurn: `${terrain.modelTurn ?? ''}`,
+    modelIdle: `${terrain.modelIdle ?? ''}`,
+    modelWalk: `${terrain.modelWalk ?? ''}`,
+    modelLook: `${terrain.modelLook ?? ''}`,
+    modelMotions: `${terrain.modelMotions ?? ''}`,
+    modelFace: `${terrain.modelFace ?? ''}`,
+    wallLook: `${terrain.wallLook ?? ''}`,
     paintedObject: terrain.paintedObject === '1',
     placement,
   };
@@ -307,6 +361,7 @@ function triggerSpecOf(trigger: TableTrigger): TriggerPaintSpec {
     warpHeight: trigger.warpHeight,
     tookSay: trigger.tookSay,
     rules: trigger.rules,
+    storey: trigger.storey,
     ...(trigger.pressSwitch ? { once: false, repeat: '', press: trigger.pressSwitch.definition } : { press: '' }),
   };
 }
@@ -322,9 +377,19 @@ function isEditorsOwnLook(area: TableAmbience): boolean {
   return area.name.trim().length < 1;
 }
 
+/**
+ * The cells a look over the ground covers, or null for one standing off them. On hexes it is told from the cell its
+ * corner is at the middle of, as it was laid by, however many it reaches over.
+ */
+function lookRectOf(area: TableAmbience, grid: CellGrid): CellRect | null {
+  if (!isHexGrid(grid.type)) return paintedBlockFootprintOf(area, area.width, area.height, grid)?.rect ?? null;
+  const first = paintedBlockFootprintOf(area, 1, 1, grid);
+  return first && { ...first.rect, width: Math.max(1, area.width), height: Math.max(1, area.height) };
+}
+
 /** What one look laid over the ground is, which is everything the editor put into it. */
 function ambienceSpecOf(area: TableAmbience): AmbiencePaintSpec {
-  return {
+  return ambienceLaid({
     kind: area.ambienceKind,
     color: area.ambienceColor,
     density: area.ambienceDensity,
@@ -336,7 +401,7 @@ function ambienceSpecOf(area: TableAmbience): AmbiencePaintSpec {
     flowSpeed: waterFlowSpeedOf(area.flowSpeed),
     flowDirection: waterFlowDirectionOf(area.flowDirection),
     ice: waterIceOf(area.iceCover),
-  };
+  });
 }
 
 /** What one stretch of dear ground looks like to the editor, which is all of what it is. */
@@ -353,27 +418,67 @@ export class FunctionalPaintService {
   }
 
   /**
-   * Lays what was painted on the table, making and unmaking only the blocks the plan names. It is not
-   * taken back as a hand's doing is: the editor lays it again as it was painted before.
+   * Lays what was painted on the table, making and unmaking only the blocks the plan names. Whether it can
+   * be taken back is for whoever has it done to say (`TableHistoryService`).
+   *
+   * Answers which block each of the things added was made as, by the key it was asked for under, or
+   * null where there is no table to lay anything on.
    */
-  apply(plan: FunctionPaintPlan): boolean {
+  apply(plan: FunctionPaintPlan): ReadonlyMap<string, string> | null {
     const table = this.tableSelecter.viewTable;
-    if (!table) return false;
-    if (table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return false;
+    if (!table) return null;
+    if (table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return null;
+    const made = new Map<string, string>();
     const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
 
-    GameObject.unwatched(() =>
-      GameObject.batch(() => {
-        this.closeCells(table, grid, plan.blocked);
-        this.layTerrain(table, grid, plan);
-        this.layMasks(table, grid, plan);
-        this.layTriggers(table, plan);
-        this.layMoveCosts(table, plan);
-        this.layAmbiences(table, grid, plan);
-        this.layGround(table, plan);
-      })
-    );
-    return true;
+    GameObject.batch(() => {
+      this.closeCells(table, grid, plan.blocked);
+      this.layTerrain(table, grid, plan);
+      this.layThings(table, grid, plan, made);
+      this.layMasks(table, grid, plan);
+      this.layTriggers(table, plan);
+      this.layMoveCosts(table, plan);
+      this.layAmbiences(table, grid, plan);
+      this.layGround(table, plan);
+    });
+    return made;
+  }
+
+  /**
+   * Sets things down on the table in view, and takes others off it, with the rest of it left as it is. Answers which
+   * block each was made as, by the key it was asked for under, or null where there is no table to set them down on.
+   */
+  setDown(things: KnownBlocksPlan): ReadonlyMap<string, string> | null {
+    const table = this.tableSelecter.viewTable;
+    if (!table || table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return null;
+    const made = new Map<string, string>();
+    const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+    GameObject.batch(() => this.layThings(table, grid, { things }, made));
+    return made;
+  }
+
+  /** Builds, changes and takes away the things set down one by one, each known by its block. */
+  private layThings(
+    table: GameTable,
+    grid: CellGrid,
+    plan: Pick<FunctionPaintPlan, 'things'>,
+    made: Map<string, string>
+  ): void {
+    const { things } = plan;
+    if (!things) return;
+    const standing = new Map(terrainsOn(table).map((terrain) => [terrain.identifier, terrain]));
+    for (const identifier of things.remove) standing.get(identifier)?.destroy();
+    for (const { identifier, block } of things.change) {
+      const terrain = standing.get(identifier);
+      if (terrain) changeTerrainBlock(terrain, block, grid);
+    }
+    for (const { key, block } of things.add) {
+      const placed = block.spec.placement;
+      const terrain = layTerrainBlock(block.spec, block.width, block.height, placed, table.gridSize);
+      terrain.location = { ...blockOrigin(placed, block, grid), ...(block.surface ? { surface: block.surface } : {}) };
+      table.appendChild(terrain);
+      made.set(key, terrain.identifier);
+    }
   }
 
   /** Writes the chunks of the raised ground the plan names, each in place of the one kept there. */
@@ -510,6 +615,7 @@ export class FunctionalPaintService {
       trigger.warpHeight = block.spec.warpHeight;
       trigger.tookSay = block.spec.tookSay;
       trigger.rules = block.spec.rules;
+      trigger.storey = block.spec.storey;
       if (isPressMoment(block.spec.moment)) guardPressedGround(trigger);
       trigger.initialize();
       table.appendChild(trigger);
@@ -544,16 +650,16 @@ export class FunctionalPaintService {
   }
 
   /**
-   * Lays the looks that go over dangerous ground.
+   * Lays water and the looks that go over the ground, dangerous or not.
    *
-   * Only the dangerous-ground brush lays these, and a scene that never picks it up asks for
+   * Only the brushes of the editor lay these, and a scene that never picks one up asks for
    * none, so an area a master dropped on the table by hand is left exactly where they put it.
    */
   private layAmbiences(table: GameTable, grid: CellGrid, plan: FunctionPaintPlan): void {
     this.takeAway(
       table.ambiences.filter(isEditorsOwnLook).map((held) => {
-        const stood = paintedBlockFootprintOf(held, held.width, held.height, grid);
-        return { object: held, key: stood ? blockKey(stood.rect, ambienceSpecOf(held)) : null };
+        const rect = lookRectOf(held, grid);
+        return { object: held, key: rect && blockKey(rect, ambienceSpecOf(held)) };
       }),
       plan.ambience.remove
     );
@@ -592,9 +698,16 @@ export class FunctionalPaintService {
       terrainBlocks: terrainsOn(table)
         .map((held) => {
           const stood = paintedBlockFootprintOf(held, held.width, held.depth, grid);
-          return stood ? { ...stood.rect, spec: terrainSpecOf(held, stood.placement, table.gridSize) } : null;
+          if (!stood) return null;
+          const surface = surfaceKeyOf(held);
+          return {
+            ...stood.rect,
+            spec: terrainSpecOf(held, stood.placement, table.gridSize),
+            identifier: held.identifier,
+            ...(surface === 'floor' ? {} : { surface }),
+          };
         })
-        .filter((block): block is TerrainBlock => block !== null),
+        .filter((block): block is NonNullable<typeof block> => block !== null),
       maskBlocks: masksOn(table)
         .map((held) => {
           const stood = paintedBlockFootprintOf(held, held.width, held.height, grid);
@@ -606,8 +719,8 @@ export class FunctionalPaintService {
       ambienceBlocks: table.ambiences
         .filter(isEditorsOwnLook)
         .map((held) => {
-          const stood = paintedBlockFootprintOf(held, held.width, held.height, grid);
-          return stood ? { ...stood.rect, spec: ambienceSpecOf(held) } : null;
+          const rect = lookRectOf(held, grid);
+          return rect && { ...rect, spec: ambienceSpecOf(held) };
         })
         .filter((block): block is AmbienceBlock => block !== null),
       groundChunks: groundFieldOn(table)?.readChunks() ?? [],

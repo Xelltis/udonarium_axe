@@ -40,6 +40,9 @@ export class TabletopObject extends ObjectNode {
   }
 
   private _dataElements: { [name: string]: string | null } = {};
+  /** The elements found, and under what, since an element of anything was last changed at all (see {@link getElement}). */
+  private readonly _found = new Map<string, { readonly from?: DataElement | null; readonly element: DataElement }>();
+  private _foundAt = -1;
 
   // GameDataElement getter/setter
   /**
@@ -145,7 +148,25 @@ export class TabletopObject extends ObjectNode {
     if (!this.detailDataElement) rootEl.appendChild(DataElement.create('detail', '', {}, `detail_${this.identifier}`));
   }
 
-  protected getElement(name: string, from: DataElement | null = this.rootDataElement): DataElement | null {
+  /**
+   * The element of a name among the object's data, or under the element given, and null for none. Where it was found
+   * holds until some element is changed, moved, put in or taken out: a block is asked its size and its faces for every
+   * picture of the table, and to walk the elements for each takes longer than all that is worked out from them.
+   */
+  protected getElement(name: string, from?: DataElement | null): DataElement | null {
+    const changes = ObjectStore.instance.changesOf(DataElement.aliasName);
+    if (this._foundAt !== changes) {
+      this._found.clear();
+      this._foundAt = changes;
+    }
+    const found = this._found.get(name);
+    if (found && found.from === from) return found.element;
+    const element = this.findElement(name, from === undefined ? this.rootDataElement : from);
+    if (element) this._found.set(name, { from, element });
+    return element;
+  }
+
+  private findElement(name: string, from: DataElement | null): DataElement | null {
     if (!from) return null;
     let element: DataElement | null = this._dataElements[name]
       ? ObjectStore.instance.get(this._dataElements[name])

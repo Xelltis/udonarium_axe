@@ -3,6 +3,7 @@ import { CharacterMacroService } from '@axe/application/chat/character-macro.ser
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -37,9 +38,11 @@ import { switchSheetValueOf } from '@axe/domain/tabletop/board-switch/switch-she
 import { cellColRow, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { cellsInSight } from '@axe/domain/tabletop/ground-in-sight';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
+import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import type {
   SwitchActionRunService,
@@ -107,6 +110,8 @@ export interface SwitchHost {
   name: string;
   /** The cells it stands over on the table being looked at (see `switchHostCells`), none where it stands off it. */
   cells: ReadonlySet<number>;
+  /** The storey it is on, counted from the ground up. */
+  storey: number;
 }
 
 /**
@@ -144,6 +149,7 @@ export class SwitchPressService {
   private readonly macro = inject(CharacterMacroService);
   private readonly speaker = inject(ChatSpeakerService);
   private readonly vision = inject(VisionService);
+  private readonly storeys = inject(StoreyViewService);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
@@ -166,10 +172,16 @@ export class SwitchPressService {
   hostOf(target: BoardSwitch): SwitchHost {
     const host: ObjectNode | null = target.parent;
     const grid = this.grid();
-    if (!host) return { name: '', cells: NO_CELLS };
+    if (!host) return { name: '', cells: NO_CELLS, storey: 1 };
     const name = switchHostSaidNameOf(host);
     const placed = host instanceof TableTrigger || host instanceof TabletopObject;
-    return { name, cells: grid && placed ? switchHostCells(host, grid) : NO_CELLS };
+    return { name, cells: grid && placed ? switchHostCells(host, grid) : NO_CELLS, storey: this.storeyOfHost(host) };
+  }
+
+  /** The storey what a switch sits on is of, as it says, or stands on, as a piece does. */
+  private storeyOfHost(host: ObjectNode): number {
+    if (host instanceof TableTrigger || host instanceof Terrain) return storeyOf(host);
+    return host instanceof TabletopObject ? this.storeys.storeyOf(host) : 1;
   }
 
   /** Why this seat may not press the switch just now, or null where it may. */
@@ -253,9 +265,10 @@ export class SwitchPressService {
     const cell = cellIndexAt(grid, x, y);
     if (cell < 0 || !this.vision.isCellShown(grid, cell)) return null;
     const { col, row } = cellColRow(grid, cell);
+    const storey = this.storeys.storeySeenAt(x, y);
     const ground = this.triggers
       .shown()
-      .filter((trigger) => trigger.pressSwitch?.isPressable && trigger.covers(col, row))
+      .filter((trigger) => trigger.pressSwitch?.isPressable && storeyOf(trigger) === storey && trigger.covers(col, row))
       .pop();
     return ground?.pressSwitch ?? null;
   }
@@ -453,6 +466,8 @@ export class SwitchPressService {
     if (!character || character.location.name !== 'table' || !grid || host.cells.size < 1) return 'noPiece';
     const from = pieceCellOf(grid, character, grid.sizePx);
     if (from < 0) return 'noPiece';
+    // A floor lies between one and what is over it or under it, however near it is on the board.
+    if (this.storeys.storeyOf(character) !== host.storey) return 'tooFar';
     return stepsToReach(grid, from, host.cells, range) === null ? 'tooFar' : 'near';
   }
 

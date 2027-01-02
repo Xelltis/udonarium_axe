@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
@@ -62,7 +63,10 @@ describe('JoinedWallsService', () => {
     return terrain;
   }
 
-  /** A room of open ground three cells across and three deep round (7, 7), a door in its east wall and an arch in its south one, and a piece in it. */
+  /**
+   * A room of open ground three cells across and three deep round (7, 7), a door in its east wall and an arch in its
+   * south one, and a piece in it.
+   */
   function room() {
     const east = [block(9, 5, 1, 2), block(9, 8, 1, 2)];
     const south = [block(5, 9, 2, 1), block(8, 9, 1, 1)];
@@ -84,6 +88,36 @@ describe('JoinedWallsService', () => {
     expect(south.map(cells)).toEqual([[6], [8]]);
     expect([north, west, door].map((terrain) => lowered.has(terrain.identifier))).toEqual([false, false, false]);
     expect(lowered.get(arch.identifier)).toMatchObject({ away: true });
+  });
+
+  it('hands on the very blocks and walls it did while no block has changed, whatever else this seat sees has', () => {
+    const { east, door } = room();
+    const change = TestBed.inject(ObjectChangeService);
+    const hidden = vi.spyOn(TestBed.inject(VisionService), 'isTerrainHiddenByFog');
+    const seen = signal(0);
+    const fogged = new Set<string>();
+    hidden.mockImplementation((terrain) => seen() >= 0 && fogged.has(terrain.identifier));
+    const [blocks, joined] = [walls.modelled(), walls.joined()];
+    expect(blocks.length).toBeGreaterThan(5);
+
+    seen.set(1);
+    expect(walls.modelled()).toBe(blocks);
+    expect(walls.joined()).toBe(joined);
+
+    east[0].location = { ...east[0].location, x: 10 * CELL };
+    change.notifyChanged(east[0].identifier);
+    expect(walls.modelled()).not.toBe(blocks);
+    expect(walls.joined()).not.toBe(joined);
+
+    const moved = walls.joined();
+    door.isDoorOpen = true;
+    change.notifyChanged(door.identifier);
+    expect(walls.joined()).not.toBe(moved);
+
+    const before = walls.modelled().length;
+    fogged.add(east[1].identifier);
+    seen.set(2);
+    expect(walls.modelled()).toHaveLength(before - 1);
   });
 
   it.each(['pier', 'stump'])(

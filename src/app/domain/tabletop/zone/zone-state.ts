@@ -38,6 +38,8 @@ export interface ZonePieceInput {
    * zone drawing back from it, or moving off, has not had it carried out.
    */
   readonly stayed?: boolean;
+  /** Which storey of what is built on the table it stands on, counted from the ground up; the ground where left out. */
+  readonly storey?: number;
 }
 
 export interface ZoneWorld {
@@ -72,6 +74,8 @@ export interface ZoneView {
   readonly inside: readonly string[];
   /** The bodies in it by side. */
   readonly sides: ReadonlyMap<string, number>;
+  /** Which storey of what is built on the table it is on, as its pieces are; the ground where left out. */
+  readonly storey?: number;
 }
 
 /** What has to be written for the held values to say what the state says. */
@@ -173,8 +177,86 @@ const MOVED_PX = 1e-3;
  *    in whoever it then covers, 2 to 4 told again each time until nobody more is taken in (see
  *    {@link takeInStanding}).
  * 6. Every other piece standing in a zone is inside it without being in it.
+ *
+ * Where there are pieces on several storeys of what is built on the table, each storey is told by itself: a floor lies
+ * between a piece and a zone right over it, or under it. A zone is on the storey most of those that say they are in it
+ * stand on, and one of them who went to another has left it.
  */
 export function zoneStateOf(world: ZoneWorld): ZoneState {
+  const storeys = [...new Set(world.pieces.map(storeyOf))].sort((a, b) => a - b);
+  if (storeys.every((storey) => storey === 1)) return stateOnOneStorey(world);
+  const storeyOfZone = new Map(world.zones.map(({ id }) => [id, storeyMostStandOn(id, world.pieces)]));
+  const states = storeys.map((storey) => {
+    const state = stateOnOneStorey({
+      ...world,
+      zones: world.zones.filter(({ id }) => storeyOfZone.get(id) === storey),
+      pieces: world.pieces.filter((piece) => storeyOf(piece) === storey),
+    });
+    return storey === 1 ? state : { ...state, ...onStorey(state, storey) };
+  });
+  // One nobody says they are in is over, whatever storeys there are.
+  const empty = world.zones.filter(({ id }) => !storeys.includes(storeyOfZone.get(id)!));
+  const over = stateOnOneStorey({ ...world, zones: empty, pieces: [] });
+  return together([...states, over]);
+}
+
+function storeyOf({ storey = 1 }: { readonly storey?: number }): number {
+  return storey;
+}
+
+/** The storey most of the pieces stand on that say they are in a zone, the lower of two alike; the ground where none does. */
+function storeyMostStandOn(zone: string, pieces: readonly ZonePieceInput[]): number {
+  const counts = new Map<number, number>();
+  for (const piece of pieces) {
+    if (piece.zone === zone) counts.set(storeyOf(piece), (counts.get(storeyOf(piece)) ?? 0) + 1);
+  }
+  const [most] = [...counts].sort(([a, m], [b, n]) => n - m || a - b);
+  return most?.[0] ?? 1;
+}
+
+/** The zones of a storey told as of it, wherever the state names them. */
+function onStorey(state: ZoneState, storey: number): Pick<ZoneState, 'zones' | 'zoneOf' | 'insideOf'> {
+  const told = new Map(state.zones.map((zone) => [zone.id, { ...zone, storey }]));
+  const zoneOf = (pieceId: string) => told.get(state.zoneOf(pieceId)?.id ?? '') ?? null;
+  return {
+    zones: [...told.values()],
+    zoneOf,
+    insideOf: (pieceId) => state.insideOf(pieceId).map(({ id }) => told.get(id)!),
+  };
+}
+
+/** The states of the storeys of a table as one. */
+function together(states: readonly ZoneState[]): ZoneState {
+  const first = <T>(ask: (state: ZoneState) => T | null): T | null => {
+    for (const state of states) {
+      const answer = ask(state);
+      if (answer !== null) return answer;
+    }
+    return null;
+  };
+  return {
+    zones: states.flatMap(({ zones }) => zones),
+    overlaps: states.flatMap(({ overlaps }) => overlaps),
+    writes: {
+      removeZones: states.flatMap(({ writes }) => writes.removeZones).sort(compareIds),
+      updateZones: states.flatMap(({ writes }) => writes.updateZones),
+      setPieceZones: states.flatMap(({ writes }) => writes.setPieceZones).sort((a, b) => compareIds(a.id, b.id)),
+    },
+    entries: states.flatMap(({ entries }) => entries).sort((a, b) => compareIds(a.id, b.id)),
+    zoneOf: (pieceId) => first((state) => state.zoneOf(pieceId)),
+    insideOf: (pieceId) => states.flatMap((state) => state.insideOf(pieceId)),
+    pointOf: (pieceId) => first((state) => state.pointOf(pieceId)),
+    isEmpty: states.every(({ isEmpty }) => isEmpty),
+  };
+}
+
+/** A state with no zones named but those of one storey of the table. */
+export function zonesOnStorey(state: ZoneState, storey: number): ZoneState {
+  return { ...state, zones: state.zones.filter((zone) => storeyOf(zone) === storey) };
+}
+
+/** The state of the zones and the pieces of one storey, as {@link zoneStateOf} tells it. */
+function stateOnOneStorey(world: ZoneWorld): ZoneState {
   const reckoning = reckoningOf(world);
   const { pieces, removeZones } = reckoning;
 

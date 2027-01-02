@@ -10,7 +10,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 
 describe('drawModel', () => {
   const made: GameCharacter[] = [];
-  const look: ModelDrawLook = { gridSize: 50, lookedThrough: '' };
+  const look: ModelDrawLook = { gridSize: 50, lookedThrough: '', followed: '' };
   const held: ModelSources = {
     modelUrlOf: (identifier) => (identifier === 'knight-model' ? 'blob:knight' : ''),
     partFacesOf: () => ({}),
@@ -134,6 +134,15 @@ describe('drawModel', () => {
     one.stealth = '';
     expect(modelOf(one.identifier)).toBe(0.3);
     expect(modelOf(one.identifier)).toBe(pictureOf(one.identifier));
+  });
+
+  it('is drawn as one that may be thinned at any moment while the camera follows it, and no other is', () => {
+    const one = knight();
+    const drawn = (followed: string) => drawModel(one, floorPlace(0, 0), false, { ...look, followed }, held)[0];
+
+    expect(drawn(one.identifier).mayFade).toBe(true);
+    expect(drawn(one.identifier)).not.toHaveProperty('opacity');
+    expect(drawn('another')).not.toHaveProperty('mayFade');
   });
 
   it('draws nothing for a model not held here, for no model, or off the floor', () => {

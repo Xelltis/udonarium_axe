@@ -73,7 +73,7 @@ describe('TerrainBatchService', () => {
     const west = wallAt(3, 3);
     const east = wallAt(4, 3);
     const vision = TestBed.inject(VisionService);
-    vi.spyOn(vision, 'terrainFogCover').mockImplementation((terrain) => ({
+    vi.spyOn(vision, 'terrainFogCut').mockImplementation((terrain) => ({
       cols: 1,
       rows: 1,
       cleared: [terrain !== east],

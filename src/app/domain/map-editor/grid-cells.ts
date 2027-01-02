@@ -86,3 +86,35 @@ export function cellCenter(gridType: GridType, col: number, row: number, cellPx:
   }
   return { x: (col + 0.5) * cellPx, y: (row + 0.5) * cellPx };
 }
+
+/** The widest a brush that paints cells is, in cells across. */
+export const WIDEST_BRUSH = 9;
+
+/**
+ * The cells a brush so many cells across covers with a cell under its middle: a square of them on squares, and on
+ * hexes those within as many steps of it as the brush reaches. Cells outside the scene are included, as with
+ * {@link cellNeighbors}.
+ */
+export function cellsUnderBrush(gridType: GridType, col: number, row: number, across: number): [number, number][] {
+  const wide = Math.max(1, Math.min(WIDEST_BRUSH, Math.round(across)));
+  if (!isHexGrid(gridType)) {
+    const off = Math.floor((wide - 1) / 2);
+    return Array.from({ length: wide * wide }, (_, index) => [
+      col - off + (index % wide),
+      row - off + Math.floor(index / wide),
+    ]);
+  }
+  const reached = new Map<string, [number, number]>([[`${col},${row}`, [col, row]]]);
+  let edge: [number, number][] = [[col, row]];
+  for (let step = 0; step < Math.floor(wide / 2); step++) {
+    edge = edge.flatMap(([c, r]) =>
+      cellNeighbors(gridType, c, r).filter(([nc, nr]) => {
+        const key = `${nc},${nr}`;
+        if (reached.has(key)) return false;
+        reached.set(key, [nc, nr]);
+        return true;
+      })
+    );
+  }
+  return [...reached.values()];
+}

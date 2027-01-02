@@ -210,7 +210,10 @@ describe('cellAreaPath', () => {
   it('traces each marked cell as a closed polygon, and nothing for the rest', () => {
     cellAreaPath(grid, bitsOf(cellCount(grid), [cellIndexOf(grid, 1, 0), cellIndexOf(grid, 0, 1)]));
 
-    expect(drawn).toEqual(['M50,0', 'L100,0', 'L100,50', 'L50,50', 'Z', 'M0,50', 'L50,50', 'L50,100', 'L0,100', 'Z']);
+    expect(drawn).toEqual([
+      ...['M50,0', 'L100,0', 'L100,50', 'L50,50', 'L50,0'],
+      ...['M0,50', 'L50,50', 'L50,100', 'L0,100', 'L0,50'],
+    ]);
   });
 
   it('traces nothing for no cells', () => {

@@ -50,6 +50,48 @@ describe('zoneStateOf', () => {
     expect(state.zones[0].sides.get('npc')).toBe(5);
   });
 
+  describe('on a table built of several storeys', () => {
+    const upstairs = { storey: 2 };
+
+    it('tells each storey by itself: nobody is in a zone right over them, or under them', () => {
+      const state = zoneStateOf(
+        world(
+          [zone('low', 10, 10), zone('high', 10, 10)],
+          [
+            ...[piece('a', 10, 10, { zone: 'low' }), piece('b', 10, 10, { zone: 'low', side: 'npc' })],
+            ...[piece('c', 10, 10, { ...upstairs, zone: 'high' })],
+            ...[piece('d', 10, 10, { ...upstairs, zone: 'high', side: 'npc' }), piece('e', 11, 10, upstairs)],
+          ]
+        )
+      );
+
+      expect(state.zones.map(({ id, storey, members, inside }) => [id, storey, members, inside])).toEqual([
+        ['low', undefined, ['a', 'b'], []],
+        ['high', 2, ['c', 'd'], ['e']],
+      ]);
+      expect(state.overlaps).toEqual([]);
+      expect(state.insideOf('e').map(({ id, storey }) => [id, storey])).toEqual([['high', 2]]);
+      expect([state.zoneOf('a')?.id, state.zoneOf('d')?.id, state.isEmpty]).toEqual(['low', 'high', false]);
+      expect(state.writes).toEqual({ removeZones: [], updateZones: [], setPieceZones: [] });
+    });
+
+    it('takes one who went up out of the zone, which is over where only one side is left in it', () => {
+      const state = zoneStateOf(
+        world(
+          [zone('z1', 10, 10), zone('nobodys', 3, 3)],
+          [
+            ...[piece('a', 10, 10, { zone: 'z1' }), piece('b', 10, 10, { zone: 'z1' })],
+            piece('foe', 10, 10, { ...upstairs, zone: 'z1', side: 'npc' }),
+          ]
+        )
+      );
+
+      expect(state.zones).toEqual([]);
+      expect(state.writes.removeZones).toEqual(['nobodys', 'z1']);
+      expect(state.writes.setPieceZones.map(({ id }) => id)).toEqual(['a', 'b', 'foe']);
+    });
+  });
+
   it('is drawn as a square half its side across when it is square', () => {
     const state = zoneStateOf(
       world(

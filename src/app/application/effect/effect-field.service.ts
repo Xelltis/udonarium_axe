@@ -57,7 +57,7 @@ export class EffectFieldService {
    * game master.
    */
   isShown(field: EffectField): boolean {
-    return field.isVisibleOnTable && !this.vision.isPieceHiddenByFog(field, cellsAcross(field));
+    return field.isVisibleOnTable && !this.vision.isPieceOutOfView(field, cellsAcross(field));
   }
 
   constructor() {

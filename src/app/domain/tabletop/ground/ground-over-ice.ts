@@ -2,10 +2,12 @@ import { type CellGrid, cellIndexAt, cellPolygonOf } from '@axe/domain/tabletop/
 import { GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import {
   type GroundSurface,
-  heightBetweenSamples,
+  type GroundTreadField,
   lowestSampleOneByOne,
   type SampleBox,
+  steppedHeightAt,
 } from '@axe/domain/tabletop/ground/ground-surface';
+import { GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
 import type { WaterCell } from '@axe/domain/tabletop/water/water-cells';
 
 /** How much of the surface of water has to be frozen for what stands on it to stand on the ice. */
@@ -76,16 +78,49 @@ export function groundOverIce(
     box.j0 <= icedBounds.j1 &&
     box.j1 >= icedBounds.j0 &&
     iced.some(([i, j]) => i >= box.i0 && i <= box.i1 && j >= box.j0 && j <= box.j1);
+  const treads = treadsOverIce(ground.treads, frozen, grid);
   return {
     isFlat: false,
     sampleAt,
     paintAt: (i, j) => ground.paintAt(i, j),
-    heightAt: (x, y) => heightBetweenSamples(sampleAt, x * GROUND_SAMPLES_PER_CELL, y * GROUND_SAMPLES_PER_CELL),
+    heightAt: steppedHeightAt(sampleAt, treads),
+    treads,
     extent: extentWithIce(ground.extent, iced),
     lowestSampleIn: (box) =>
       icedIn(box)
         ? lowestSampleOneByOne(sampleAt, box)
         : (ground.lowestSampleIn?.(box) ?? lowestSampleOneByOne(ground.sampleAt, box)),
+  };
+}
+
+/** Levelled ground lifted to the ice over it: a tread whose middle lies in a cell of ice lies no lower than that. */
+function treadsOverIce(
+  treads: GroundTreadField | null | undefined,
+  frozen: ReadonlyMap<number, WaterCell>,
+  grid: CellGrid
+): GroundTreadField | null {
+  if (!treads) return null;
+  const iceAt = (a: number, b: number): number => {
+    const middle = (at: number) => ((at + 0.5) / GROUND_TREADS_PER_CELL) * grid.sizePx;
+    const cell = frozen.get(cellIndexAt(grid, middle(a), middle(b)));
+    return cell && (cell.ice ?? 0) >= ICE_BEARS_AT ? cell.surfacePx / grid.sizePx : -Infinity;
+  };
+  const lifted = (height: number | null, a: number, b: number) =>
+    height === null ? null : Math.max(height, iceAt(a, b));
+  return {
+    extent: treads.extent,
+    heightAt: (a, b) => lifted(treads.heightAt(a, b), a, b),
+    at: (a, b) => {
+      const tread = treads.at(a, b);
+      return tread && { ...tread, height: lifted(tread.height, a, b)! };
+    },
+    cornersAt: (a, b) => {
+      const corners = treads.cornersAt(a, b);
+      if (!corners) return null;
+      const ice = iceAt(a, b);
+      const [topLeft, topRight, bottomRight, bottomLeft] = corners.map((height) => Math.max(height, ice));
+      return [topLeft, topRight, bottomRight, bottomLeft];
+    },
   };
 }
 

@@ -1,0 +1,43 @@
+<p class="text-ui-muted narrow:hidden m-0 shrink-0 text-[12px]">{{ 'feature.mapEditor.sewer.how' | transloco }}</p>
+<div
+  class="bg-ui-elevated border-ui-border-panel rounded-ui-sm narrow:hidden flex shrink-0 flex-col gap-1.5 overflow-hidden border border-solid"
+>
+  <div class="grid grid-cols-4 bg-[radial-gradient(circle_at_50%_42%,#8a94a4,#4b5463)]">
+    @for (picture of pictures; track picture) {
+      <img class="aspect-square w-full object-contain" [src]="picture" alt="" loading="lazy" draggable="false" />
+    }
+  </div>
+  <p class="text-ui-muted m-0 px-2 pb-1.5 text-[11px]/snug">{{ 'feature.mapEditor.sewer.about' | transloco }}</p>
+</div>
+<div
+  class="flex shrink-0 flex-col gap-1 text-[12px]"
+  role="group"
+  [attr.aria-label]="'feature.mapEditor.sewer.width' | transloco"
+>
+  <span class="text-ui-muted">{{ 'feature.mapEditor.sewer.width' | transloco }}</span>
+  <div class="grid grid-cols-3 gap-1" data-own-mobile-layout>
+    @for (width of widths; track width.id) {
+      <button
+        type="button"
+        class="hover:bg-ui-hover border-ui-border-panel rounded-ui-sm m-0 flex cursor-pointer flex-col items-center gap-1 border border-solid px-1 py-1.5 text-[12px]"
+        [class.bg-ui-accent-bg]="sewers.width() === width.id"
+        [class.text-ui-accent]="sewers.width() === width.id"
+        [class.bg-transparent]="sewers.width() !== width.id"
+        [attr.aria-pressed]="sewers.width() === width.id"
+        [attr.data-testid]="'map-editor-sewer-width-' + width.id"
+        (click)="sewers.width.set(width.id)"
+      >
+        <span class="flex h-3" aria-hidden="true">
+          @for (cell of width.across; track cell.at) {
+            <span
+              class="h-3 w-2.5 border border-solid border-black/40"
+              [class.bg-[#4f6b5a]]="cell.isWater"
+              [class.bg-[#a39a8a]]="!cell.isWater"
+            ></span>
+          }
+        </span>
+        <span>{{ 'feature.mapEditor.sewer.width_' + width.id | transloco: { cells: width.wide } }}</span>
+      </button>
+    }
+  </div>
+</div>

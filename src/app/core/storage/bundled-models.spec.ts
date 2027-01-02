@@ -10,6 +10,7 @@ import {
   type BundledModelName,
   bundledModelName,
   isAppModel,
+  isAppModelTold,
   isBundledMapModel,
   isBundledModel,
 } from '@axe/core/storage/bundled-models';
@@ -85,6 +86,12 @@ describe('bundled map models', () => {
     expect(isBundledMapModel(oak)).toBe(false);
     expect(isBundledMapModel(`${oak}${'0'.repeat(47)}`)).toBe(false);
     expect(isAppModel(oak)).toBe(false);
+    expect(['tree_oak', BUNDLED_PIECE_MODELS.goblin, 'oak', oak].map(isAppModelTold)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it('tell a map model by its identifier alone, whatever name it was added under', () => {

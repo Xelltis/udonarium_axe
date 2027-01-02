@@ -36,3 +36,22 @@ export interface TableSnapshot {
   /** The chunks of raised ground the table keeps; none where it is flat. */
   groundChunks?: readonly GroundChunkData[];
 }
+
+/** A table of a size with nothing on it, for what a painting comes to on a table of its own. */
+export function blankTableSnapshot({
+  cols,
+  rows,
+  cellPx,
+  gridType,
+}: Pick<TableSnapshot, 'cols' | 'rows' | 'cellPx' | 'gridType'>): TableSnapshot {
+  return {
+    ...{ cols, rows, cellPx, gridType },
+    floorImageIdentifier: '',
+    blockedCells: [],
+    terrainBlocks: [],
+    maskBlocks: [],
+    triggerBlocks: [],
+    moveCostBlocks: [],
+    ambienceBlocks: [],
+  };
+}

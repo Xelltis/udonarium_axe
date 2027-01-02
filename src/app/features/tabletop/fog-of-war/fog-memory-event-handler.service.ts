@@ -5,11 +5,11 @@ import { LocalModePreferenceService } from '@axe/application/ui/local-mode-prefe
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { fogRules } from '@axe/domain/tabletop/fog/fog-mode';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import type { ByStorey } from '@axe/domain/tabletop/storeys/storey-cells';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { FogRecord, mergeFogRecord } from '@axe/features/tabletop/fog-of-war/fog-record';
 
@@ -41,7 +41,7 @@ export class FogMemoryEventHandlerService {
 
   constructor() {
     effect(() => {
-      const shared = this.vision.sharedVisibleCells();
+      const shared = this.vision.partyCells();
       const table = this.currentTable();
       if (!shared || !table || !table.fogEnabled || !fogRules(table.fogMode).remembersGround) {
         this.forget();
@@ -65,12 +65,12 @@ export class FogMemoryEventHandlerService {
     this.flushLater.cancel();
   }
 
-  private remember(table: GameTable, grid: CellGrid, visible: CellBits, met: ReadonlySet<string>): void {
+  private remember(table: GameTable, grid: CellGrid, visible: ByStorey, met: ReadonlySet<string>): void {
     this.objectChange.collectionOf('fog-memory')();
     const memory = fogMemoryOn(table);
     if (memory) this.objectChange.versionOf(memory.identifier)();
     const stored = memory
-      ? { generation: memory.generation, bits: memory.read(grid), found: memory.readFound() }
+      ? { generation: memory.generation, bits: memory.readStoreys(grid, visible.length), found: memory.readFound() }
       : null;
     this.held = mergeFogRecord(this.held, grid, stored, visible, met);
     if (this.isScribe()) this.flushLater();
@@ -83,12 +83,14 @@ export class FogMemoryEventHandlerService {
     const grid = held.grid;
     const memory = fogMemoryOn(table);
     if (memory && memory.generation !== held.generation) return;
-    const groundKnown = !!memory && memory.matches(grid) && memory.read(grid).covers(held.bits);
+    const storeys = memory?.matches(grid) ? memory.readStoreys(grid, held.bits.length) : null;
+    const groundKnown = storeys?.every((storey, at) => storey.covers(held.bits[at])) ?? false;
     const known = memory?.readFound();
     const metKnown = !known || [...held.found].every((identifier) => known.has(identifier));
     if (groundKnown && metKnown) return;
     const target = memory ?? ensureFogMemoryOn(table);
-    target.write(grid, held.bits);
+    const [ground, ...upper] = held.bits;
+    target.write(grid, ground, ...upper);
     target.writeFound(held.found);
   }
 

@@ -2,11 +2,13 @@ import { computed, inject, Injectable } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { sameList } from '@axe/core/util/same-list';
 import { sameSet } from '@axe/core/util/same-set';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import {
@@ -16,16 +18,15 @@ import {
   type CellPoint,
   sameCellGrid,
 } from '@axe/domain/tabletop/fog/cell-grid';
-import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import type { Doorway } from '@axe/domain/tabletop/pick/doorway-pick';
 import type { LoweredBlock } from '@axe/domain/tabletop/pick/lowered-pick';
-import { type PieceModel, pieceModelOf } from '@axe/domain/tabletop/piece-model';
+import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
-import { blockFootprintOf } from '@axe/domain/tabletop/terrain-footprint';
-import { standsAlone, type WallGap, wallLookOf } from '@axe/domain/tabletop/wall-look';
+import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
+import { standsAlone } from '@axe/domain/tabletop/wall-look';
+import { gapLookOf, joinableBlocksOf, type ModelledBlock, wallGapOf } from '@axe/domain/tabletop/world/block-models';
 import {
   cellsHungOn,
   hidesWhatIsBehind,
@@ -38,22 +39,8 @@ import {
 import type { TableWorldModelGap } from '@axe/domain/tabletop/world/table-models';
 import type { JoinableBlock } from '@axe/domain/tabletop/world/wall-joins';
 
-/** A block drawn as a 3D model, with the model and where it is fetched from. */
-export interface ModelledTerrain {
-  readonly terrain: Terrain;
-  readonly model: PieceModel;
-  readonly url: string;
-}
-
 /** How far a view has to be tilted, in degrees, for a wall to hide anything behind it. */
 const LEAST_ASLANT_DEG = 15;
-
-/**
- * How far inside a block's edges the middle of a cell has to stand, in table pixels, to be one of the
- * cells a block narrower than a cell stands on, and how far the middle of the block may stand from the
- * middle of those.
- */
-const ON_CELLS_PX = 1;
 
 /**
  * The walls on the table in view drawn as models made to be joined, with the doors and the arches they
@@ -69,6 +56,7 @@ export class JoinedWallsService {
   private readonly vision = inject(VisionService);
   private readonly pieces = inject(TablePiecesService);
   private readonly modelFits = inject(ModelFitService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly held = inject(HeldPlacesService);
 
   /**
@@ -76,19 +64,35 @@ export class JoinedWallsService {
    * is fetched from: all the table's blocks are read through once here, and what is worked out of the
    * models afterwards reads these alone. Each model is followed alone (`TablePiecesService.modelUrlOf`),
    * so these are read again as one of them comes, and not as each of the other files does.
+   *
+   * The very list handed back before is handed back for as long as the same blocks are seen and none of them has changed:
+   * what this seat sees is worked out anew with every step a piece takes, and every wall of the table with it.
    */
-  readonly modelled = computed<readonly ModelledTerrain[]>(() => {
-    this.objectChange.collectionOf(Terrain.aliasName)();
-    this.tabletop.currentTableMembers();
-    const drawn: ModelledTerrain[] = [];
-    for (const terrain of this.tabletop.terrains) {
-      this.objectChange.versionOf(terrain.identifier)();
-      const model = pieceModelOf(terrain);
-      const url = model ? this.pieces.modelUrlOf(model.identifier) : '';
-      if (model && url && !this.vision.isTerrainHiddenByFog(terrain)) drawn.push({ terrain, model, url });
+  readonly modelled = computed<readonly ModelledBlock<Terrain>[]>(() => this.modelledNow().map(({ drawn }) => drawn));
+
+  private readonly modelledNow = computed<readonly { drawn: ModelledBlock<Terrain>; version: number }[]>(
+    () => {
+      this.objectChange.collectionOf(Terrain.aliasName)();
+      this.tabletop.currentTableMembers();
+      const seen: { drawn: ModelledBlock<Terrain>; version: number }[] = [];
+      for (const terrain of this.tabletop.terrains) {
+        const version = this.objectChange.versionOf(terrain.identifier)();
+        const model = pieceModelOf(terrain);
+        const url = model ? this.pieces.modelUrlOf(model.identifier) : '';
+        if (!model || !url || !this.storeys.isBlockShown(terrain)) continue;
+        if (!this.vision.isTerrainHiddenByFog(terrain)) seen.push({ drawn: { terrain, model, url }, version });
+      }
+      return seen;
+    },
+    {
+      equal: (a, b) =>
+        sameList(
+          a,
+          b,
+          (x, y) => x.version === y.version && x.drawn.terrain === y.drawn.terrain && x.drawn.url === y.drawn.url
+        ),
     }
-    return drawn;
-  });
+  );
 
   /**
    * The walls on the table drawn as models made to be joined, and the doors and the arches they are
@@ -101,13 +105,24 @@ export class JoinedWallsService {
       .filter(({ url }) => this.modelFits.isJoined(url))
       .map(({ terrain }) => terrain);
     if (walls.length < 1) return null;
-    const gaps = this.tabletop.terrains.filter((terrain) => {
-      this.objectChange.versionOf(terrain.identifier)();
-      return gapLookOf(terrain) !== null && !this.vision.isTerrainHiddenByFog(terrain);
-    });
+    const gaps = this.gapsNow().map(({ terrain }) => terrain);
     const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
     return { grid, blocks: joinableBlocksOf([...walls.filter((wall) => !gapLookOf(wall)), ...gaps], grid) };
   });
+
+  /** The doors and the arches this seat may see, which walls are joined to, handed back as they were as {@link modelled} is. */
+  private readonly gapsNow = computed<readonly { terrain: Terrain; version: number }[]>(
+    () => {
+      this.objectChange.collectionOf(Terrain.aliasName)();
+      this.tabletop.currentTableMembers();
+      return this.tabletop.terrains.flatMap((terrain) => {
+        const version = this.objectChange.versionOf(terrain.identifier)();
+        if (gapLookOf(terrain) === null || !this.storeys.isBlockShown(terrain)) return [];
+        return this.vision.isTerrainHiddenByFog(terrain) ? [] : [{ terrain, version }];
+      });
+    },
+    { equal: (a, b) => sameList(a, b, (x, y) => x.version === y.version && x.terrain === y.terrain) }
+  );
 
   /**
    * The walls drawn low for what stands behind them to be seen, with the doors among them that a piece
@@ -211,7 +226,10 @@ export class JoinedWallsService {
     });
   });
 
-  /** The doors drawn as whole doorways out of the kit the walls round them are, each with where it stands and what is hung in it. */
+  /**
+   * The doors drawn as whole doorways out of the kit the walls round them are, each with where it stands and what is
+   * hung in it.
+   */
   readonly doorways = computed<ReadonlyMap<string, Doorway>>(() => {
     const doorways = new Map<string, Doorway>();
     const cellPx = this.tabletop.currentTableMembers().gridSize;
@@ -269,24 +287,9 @@ export class JoinedWallsService {
     { equal: (a, b) => a?.x === b?.x && a?.y === b?.y }
   );
 
-  /**
-   * The gap a door or an arch drawn out of a wall's parts fills: which way it runs, along the longer
-   * side of its block, or for a block as deep as it is wide the way its model is turned, and over how
-   * many cells. The leaves of a door hang on the side of it to the south or the east as the board lies,
-   * which a table is first looked at from, or on the other for a door that opens the other way. None for a block that is wall, or drawn as a model of its own.
-   */
-  gapOf({ terrain, model, url }: ModelledTerrain): TableWorldModelGap | undefined {
-    const look = gapLookOf(terrain);
-    if (!look || !this.modelFits.isJoined(url)) return undefined;
-    const { width, depth } = terrain;
-    return {
-      look,
-      cells: Math.max(1, Math.round(Math.max(width, depth))),
-      deg:
-        terrain.rotate +
-        (depth > width ? 270 : depth < width ? 0 : model.turnDeg) +
-        (look === 'door' && terrain.doorMirrored ? 180 : 0),
-    };
+  /** The gap a door or an arch drawn out of a wall's parts fills; see `wallGapOf`. */
+  gapOf(drawn: ModelledBlock): TableWorldModelGap | undefined {
+    return wallGapOf(drawn, this.modelFits.isJoined(drawn.url));
   }
 
   /** The cells of a board some characters this seat is shown stand on, on the floor. */
@@ -304,71 +307,4 @@ export class JoinedWallsService {
 
 function sameNumbers(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
-}
-
-/**
- * What a block fills a gap left in a wall with, a door or an arch walked under, or null for one that is wall, as a
- * secret door is until it is opened.
- */
-function gapLookOf(terrain: Terrain): WallGap | null {
-  const look = wallLookOf(terrain.wallLook);
-  if (terrain.isDoor) return look === 'secret' && !terrain.isDoorOpen ? null : 'door';
-  return look === 'arch' ? 'arch' : null;
-}
-
-/**
- * The blocks a wall may be joined to, with the cells each stands on: the walls drawn as a joined
- * model, and the doors whether drawn as one or not. A wall is drawn on the middles of its cells, so
- * only a block lying square on the grid is joined: one whole cells across with its corners on cell
- * corners, or on a board of hexes its middle on a hex's and turned by whole steps of it, stands on
- * the cells of its footprint; one narrower than a cell, as a fence or a door is, on the cells whose
- * middles stand well inside it, so long as it stands over the middle of those. Any other block, set
- * off its cells or turned off the grid's lines, is left out and drawn where it stands.
- */
-function joinableBlocksOf(terrains: readonly Terrain[], grid: CellGrid): JoinableBlock[] {
-  const blocks: JoinableBlock[] = [];
-  for (const terrain of terrains) {
-    const flower = !isHexGrid(grid.type) || terrain.width === terrain.depth;
-    const cells = (flower ? blockFootprintOf(terrain, grid) : null) ?? narrowCellsOf(terrain, grid);
-    if (cells.length < 1) continue;
-    const look = wallLookOf(terrain.wallLook);
-    blocks.push({
-      owner: terrain.identifier,
-      model: pieceModelOf(terrain)?.identifier ?? '',
-      gap: gapLookOf(terrain),
-      cells,
-      ...(look ? { look } : {}),
-    });
-  }
-  return blocks;
-}
-
-/**
- * The cells a block not whole cells across stands on, as {@link joinableBlocksOf} has them: those whose
- * middles stand well inside it, none for a block turned off the grid's lines or not over their middle.
- */
-function narrowCellsOf(terrain: Terrain, grid: CellGrid): number[] {
-  const step = isHexGrid(grid.type) ? 60 : 90;
-  if (terrain.rotate % step !== 0) return [];
-  const box = terrainBoxOf(terrain, grid.sizePx);
-  const cells: number[] = [];
-  let sumX = 0;
-  let sumY = 0;
-  forEachCellUnder(grid, terrain, (index, cx, cy) => {
-    const inside =
-      cx > box.minX + ON_CELLS_PX &&
-      cx < box.maxX - ON_CELLS_PX &&
-      cy > box.minY + ON_CELLS_PX &&
-      cy < box.maxY - ON_CELLS_PX;
-    if (!inside) return;
-    cells.push(index);
-    sumX += cx;
-    sumY += cy;
-  });
-  if (cells.length < 1) return [];
-  const off = Math.hypot(
-    sumX / cells.length - (box.minX + box.maxX) / 2,
-    sumY / cells.length - (box.minY + box.maxY) / 2
-  );
-  return off > ON_CELLS_PX ? [] : cells;
 }

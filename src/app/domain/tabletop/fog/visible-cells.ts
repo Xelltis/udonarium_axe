@@ -9,6 +9,7 @@ import {
   forEachNeighbourCell,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { SegmentIndexes } from '@axe/domain/tabletop/los/segment-index';
+import { isFloorBetween } from '@axe/domain/tabletop/storeys/floor-between';
 import {
   EYE_HEIGHT_CELLS,
   isLit,
@@ -81,6 +82,7 @@ export function computeVisibleCellsFor(source: SceneVisionSource, options: Visib
     if (!scene.darknessEnabled && source.rangePx > 0 && !withinRange) return false;
     if (source.type === VisionType.TRUESIGHT && withinRange) return true;
     if (!index.clearBetween(source.x, source.y, source.z, x, y, z)) return false;
+    if (scene.floors && isFloorBetween(scene.floors, source, { x, y, z })) return false;
     if (!scene.darknessEnabled || isLit(scene, x, y, true, z)) return true;
     return seesInDark(source.type) && withinRange;
   };

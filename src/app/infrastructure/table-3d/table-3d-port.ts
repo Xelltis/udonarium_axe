@@ -81,6 +81,8 @@ export interface Table3dFloorCanvas {
   readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
   readonly heightPx: number;
   readonly revision: number;
+  /** Whether it lies level at its height over the board, as on the floor of an upper storey, rather than over the ground as it is shaped. */
+  readonly isLevel?: boolean;
 }
 
 /**
@@ -336,6 +338,11 @@ export interface Table3dEngine {
   renderIfChanged(): boolean;
   /** Calls back when something the engine was loading, such as a picture, has come and wants drawing. */
   onNeedsFrame(listener: () => void): void;
+  /**
+   * Calls back when a picture read from an address has come and is worn from the next frame on, that of the board among
+   * them, which goes on wearing the one before it until then.
+   */
+  onPictureShown(listener: (url: string) => void): void;
   /** Whether the engine is still loading something it was told to draw, or holds something back to draw a moment later. */
   isLoading(): boolean;
   /**

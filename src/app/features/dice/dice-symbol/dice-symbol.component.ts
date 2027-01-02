@@ -99,7 +99,7 @@ export class DiceSymbolComponent {
     const piece = this.diceSymbol();
     if (!piece) return false;
     this.objectChange.versionOf(piece.identifier)();
-    return this.visionService.isPieceHiddenByFog(piece, this.size());
+    return this.visionService.isPieceOutOfView(piece, this.size());
   });
 
   readonly diceSymbol = input.required<DiceSymbol>();

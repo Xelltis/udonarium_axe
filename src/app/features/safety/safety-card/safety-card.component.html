@@ -1,32 +1,50 @@
 @if (safety.card(); as given) {
-  <div class="fixed inset-0 grid place-items-center bg-black/55 p-4" data-testid="safety-card" [style.zIndex]="zIndex">
+  <div
+    class="fixed inset-0 grid place-items-center overflow-y-auto p-4"
+    data-testid="safety-card"
+    [style]="looks[given].style"
+    [style.background]="ground"
+    [style.zIndex]="zIndex"
+  >
     <section
-      class="flex w-[min(380px,100%)] flex-col items-center gap-3 rounded-2xl bg-[#fff7f0] p-6 text-center text-[#3a1a0c] shadow-[0_10px_40px_rgba(0,0,0,0.5)]"
+      class="bg-ui-elevated text-ui-text flex flex-col items-center rounded-2xl border border-solid border-(--sign-line) px-6 pt-8 pb-5 text-center"
       role="alertdialog"
+      style="width: min(420px, 100%); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65)"
       aria-labelledby="safety-card-words"
+      aria-describedby="safety-card-hint"
     >
-      <strong id="safety-card-words" class="text-[21px]/snug">{{ 'feature.safety.said.' + given | transloco }}</strong>
-      <p class="m-0 text-sm/relaxed">{{ 'feature.safety.saidHint.' + given | transloco }}</p>
-      <div class="flex flex-wrap justify-center gap-2">
+      <safety-mark [look]="looks[given]" [size]="84" [isRound]="true" />
+      <strong id="safety-card-words" class="mt-6 text-[22px]/snug">{{
+        'feature.safety.said.' + given | transloco
+      }}</strong>
+      <p id="safety-card-hint" class="text-ui-muted m-0 mt-2 max-w-[22em] text-sm/relaxed text-balance">
+        {{ 'feature.safety.saidHint.' + given | transloco }}
+      </p>
+      <div class="mt-4 flex flex-wrap justify-center gap-2.5">
         @if (safety.mayResume()) {
           <button
             type="button"
-            class="m-0 min-h-11 cursor-pointer rounded-lg border border-solid border-[#8a3414] bg-[#8a3414] px-5 text-[14px] font-semibold text-white hover:brightness-110"
+            class="bg-ui-accent-solid rounded-ui-lg m-0 inline-flex min-h-11 cursor-pointer items-center gap-1 border-none py-0 pr-6 pl-4 text-[14px] font-semibold text-white shadow-none hover:opacity-85 hover:shadow-none"
             data-testid="safety-resume"
             (click)="safety.resume()"
           >
+            <i class="material-icons w-5 shrink-0 overflow-hidden text-[20px]!" aria-hidden="true">play_arrow</i>
             {{ 'feature.safety.resume' | transloco }}
           </button>
         }
         <button
           type="button"
-          class="m-0 min-h-11 cursor-pointer rounded-lg border border-solid border-[#b98a72] bg-white px-5 text-[14px] text-[#3a1a0c] hover:brightness-95"
+          class="border-ui-border-control text-ui-text hover:bg-ui-hover rounded-ui-lg m-0 min-h-11 cursor-pointer border border-solid bg-transparent px-6 text-[14px] shadow-none hover:shadow-none"
           data-testid="safety-put-away"
           (click)="safety.putAway()"
         >
           {{ 'common.button.close' | transloco }}
         </button>
       </div>
+      <p class="text-ui-dim m-0 mt-4 inline-flex items-center gap-1.5 text-xs">
+        <i class="material-icons w-3.5 shrink-0 overflow-hidden text-[14px]!" aria-hidden="true">visibility_off</i>
+        {{ 'feature.safety.saidByNobody' | transloco }}
+      </p>
     </section>
   </div>
 }

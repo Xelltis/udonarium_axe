@@ -1,0 +1,59 @@
+<div
+  class="pointer-events-none absolute bottom-2 left-2 z-10 flex items-end gap-1"
+  [class]="in3d() ? 'max-w-[calc(100%-9.5rem)]' : 'max-w-[calc(100%-1rem)]'"
+  data-testid="map-editor-hints"
+>
+  <div
+    class="bg-ui-panel border-ui-border-panel rounded-ui flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 border border-solid px-2.5 py-1 text-[12px]"
+  >
+    @for (hint of hints(); track hint.move + hint.deed; let at = $index) {
+      <span class="whitespace-nowrap" [class.narrow:hidden]="at > 1">
+        <kbd class="text-ui-muted font-sans">{{ 'feature.mapEditor.hints.move_' + hint.move | transloco }}</kbd>
+        {{ 'feature.mapEditor.hints.deed_' + hint.deed | transloco }}
+      </span>
+    }
+  </div>
+  <button
+    type="button"
+    class="bg-ui-panel border-ui-border-panel hover:bg-ui-hover rounded-ui pointer-events-auto inline-flex size-7 shrink-0 items-center justify-center border border-solid font-semibold"
+    data-testid="map-editor-hints-all"
+    [attr.aria-expanded]="listed()"
+    [title]="'feature.mapEditor.hints.all' | transloco"
+    (click)="listed.set(!listed())"
+  >
+    ?
+  </button>
+</div>
+@if (listed()) {
+  <div
+    class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-lg absolute bottom-11 left-2 z-20 flex max-h-[calc(100%-3.5rem)] w-84 max-w-[calc(100%-1rem)] flex-col gap-1 overflow-y-auto border border-solid p-3 text-[12px]"
+    data-testid="map-editor-hints-list"
+  >
+    <div class="mb-1 flex items-center justify-between">
+      <span class="font-semibold">{{ 'feature.mapEditor.hints.all' | transloco }}</span>
+      <button
+        type="button"
+        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-6 items-center justify-center bg-transparent p-0"
+        [title]="'common.button.close' | transloco"
+        (click)="listed.set(false)"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+      </button>
+    </div>
+    @for (move of always; track move.id) {
+      <div class="flex gap-2">
+        <span class="text-ui-muted w-30 shrink-0">{{ 'feature.mapEditor.hints.move_' + move.move | transloco }}</span>
+        <span>{{ 'feature.mapEditor.hints.long_' + move.id | transloco }}</span>
+      </div>
+    }
+    <span class="border-ui-border-panel my-1 border-0 border-t border-solid"></span>
+    @for (shortcut of shortcuts; track shortcut.id) {
+      <div class="flex gap-2">
+        <span class="text-ui-muted w-30 shrink-0"
+          >{{ shortcut.keys }}{{ shortcut.pointerKey ? '＋' + (shortcut.pointerKey | transloco) : '' }}</span
+        >
+        <span>{{ shortcut.labelKey | transloco }}</span>
+      </div>
+    }
+  </div>
+}

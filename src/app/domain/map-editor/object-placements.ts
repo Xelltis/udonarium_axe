@@ -7,6 +7,7 @@ import {
   type TerrainPaintSpec,
 } from '@axe/domain/tabletop/function-paint';
 import { cellCentre } from '@axe/domain/tabletop/map-grid';
+import { openingStyleOf } from '@axe/domain/tabletop/opening-models';
 import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
@@ -125,6 +126,7 @@ function objectTerrainSpec(
     passage: !stands && spec.passesThrough ? 'open' : 'auto',
     locked: true,
     model,
+    doorStyle: openingStyleOf(spec.model),
     paintedObject: true,
   };
 }

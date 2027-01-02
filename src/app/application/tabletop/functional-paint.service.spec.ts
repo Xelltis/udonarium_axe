@@ -2,7 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { blockedCellKeysOn, FunctionalPaintService } from '@axe/application/tabletop/functional-paint.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { DataElement } from '@axe/domain/data/data-element';
 import { objectBlocksOf } from '@axe/domain/map-editor/object-placements';
+import { createScene, type FunctionLayer, type MapScene } from '@axe/domain/map-editor/scene';
+import { laidByPlan, thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
+import { planFunctionPaint } from '@axe/domain/map-editor/table-apply';
+import { sceneFromTable } from '@axe/domain/map-editor/table-import';
 import { CellRect, rectKey } from '@axe/domain/tabletop/cell-rectangles';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -715,7 +720,7 @@ describe('FunctionalPaintService', () => {
     it('will not lay anything with no table out', () => {
       table.gridSize = 0;
 
-      expect(service.apply(plan({ terrain: { add: [wall(oneCell)], remove: [] } }))).toBe(false);
+      expect(service.apply(plan({ terrain: { add: [wall(oneCell)], remove: [] } }))).toBeNull();
     });
   });
 
@@ -745,6 +750,34 @@ describe('FunctionalPaintService', () => {
       const after = table.children.filter((child): child is Terrain => child instanceof Terrain)[0];
       expect(after.altitude).toBe(3);
       expect(after.posZ).toBe(0);
+    });
+
+    it('keeps the look of the walls of a place, those side by side in the same look too', () => {
+      for (const [x, look] of [
+        [0, 'window'],
+        [50, 'window'],
+        [100, 'grate'],
+      ] as const) {
+        const wall = Terrain.create('壁', 1, 1, 2, '', '');
+        wall.location = { name: 'table', x, y: 0 };
+        wall.modelIdentifier = 'kit';
+        wall.modelLook = '{"finish":"steel"}';
+        wall.wallLook = look;
+        table.appendChild(wall);
+      }
+
+      const snapshot = service.snapshot()!;
+      service.apply(planFunctionPaint(sceneFromTable(snapshot), snapshot)!);
+
+      const looks = table.children
+        .filter((child): child is Terrain => child instanceof Terrain)
+        .sort((a, b) => a.location.x - b.location.x)
+        .map((wall) => [wall.width, wall.wallLook, wall.modelLook]);
+      expect(looks).toEqual([
+        [1, 'window', '{"finish":"steel"}'],
+        [1, 'window', '{"finish":"steel"}'],
+        [1, 'grate', '{"finish":"steel"}'],
+      ]);
     });
 
     it('returns a wall with everything it had', () => {
@@ -846,10 +879,149 @@ describe('FunctionalPaintService', () => {
     });
   });
 
+  describe('laying the things set down on a map one by one', () => {
+    function terrains(): Terrain[] {
+      return table.children.filter((child): child is Terrain => child instanceof Terrain);
+    }
+
+    /** The map the table is read as with every block a thing of its own. */
+    function readThings(): MapScene {
+      const snapshot = service.snapshot()!;
+      let count = 0;
+      const read = thingsOfBlocks(snapshot.terrainBlocks, grid(), () => `t${++count}`);
+      return { ...createScene(snapshot.cols, snapshot.rows, snapshot.cellPx, snapshot.gridType), ...read };
+    }
+
+    /** Lays a map on the table, and answers the map as it knows its blocks afterwards. */
+    function lay(scene: MapScene): MapScene {
+      const laying = planFunctionPaint(scene, service.snapshot()!)!;
+      const made = service.apply(laying)!;
+      return { ...scene, laid: laidByPlan(scene.things ?? [], scene.laid ?? {}, laying.things!, made) };
+    }
+
+    it('moves a block where it is, with what is written on it, what is in it and how high it rests', () => {
+      const chest = Terrain.create('宝箱', 1, 1, 1, 'wood', 'wood');
+      chest.location = { name: 'table', x: 50, y: 50 };
+      chest.altitude = 1;
+      chest.posZ = 12;
+      chest.wallLook = 'window';
+      table.appendChild(chest);
+      const inside = DataElement.create('中身', '金貨', {});
+      chest.appendChild(inside);
+      const scene = readThings();
+
+      const things = scene.things!.map((thing) => ({
+        ...thing,
+        x: 7.5,
+        turn: 90,
+        look: { ...thing.look, name: '箱' },
+      }));
+      lay({ ...scene, things });
+
+      expect(terrains()).toEqual([chest]);
+      expect(chest.children).toContain(inside);
+      expect([chest.location.x, chest.location.y, chest.rotate, chest.name]).toEqual([350, 50, 90, '箱']);
+      expect([chest.altitude, chest.posZ, chest.wallLook]).toEqual([1, 12, 'window']);
+    });
+
+    it('takes a picture off a face, and gives a new height over the floor in place of where it rested', () => {
+      const wall = Terrain.create('壁', 1, 1, 2, 'stone', 'moss');
+      wall.location = { name: 'table', x: 0, y: 0 };
+      wall.setFaceImage('north', 'poster');
+      wall.posZ = 30;
+      table.appendChild(wall);
+      const scene = readThings();
+      const [thing] = scene.things!;
+
+      const look = { ...thing.look, height: 3, images: { ...thing.look.images, north: '' } };
+      lay({ ...scene, things: [{ ...thing, lift: 2, width: 2, look }] });
+
+      expect([wall.faceImageIdentifier('north'), wall.faceImageIdentifier('wall')]).toEqual(['', 'stone']);
+      expect([wall.width, wall.height, wall.altitude, wall.posZ]).toEqual([2, 3, 2, 0]);
+    });
+
+    it('keeps a block put on a wall of the table on it, and a block out of sight out of sight', () => {
+      const sign = Terrain.create('看板', 1, 1, 1, 'wood', 'wood');
+      sign.location = { name: 'table', x: 100, y: 0, surface: 'north-wall' };
+      table.appendChild(sign);
+      const hidden = Terrain.create('隠し', 1, 1, 1, 'wood', 'wood');
+      hidden.location = { name: 'table', x: 200, y: 200 };
+      table.appendChild(hidden);
+      TestBed.inject(ConcealmentService).conceal(hidden);
+      const parent = hidden.parent;
+      const scene = readThings();
+
+      lay({ ...scene, things: scene.things!.map((thing) => ({ ...thing, x: thing.x + 1 })) });
+
+      expect([sign.location.surface, sign.location.x]).toEqual(['north-wall', 150]);
+      expect([hidden.parent, hidden.location.x]).toEqual([parent, 250]);
+    });
+
+    it('builds what is set down, takes away what is not there any more, and does nothing laid again', () => {
+      const old = Terrain.create('古い壁', 1, 1, 1, 'stone', 'stone');
+      old.location = { name: 'table', x: 0, y: 0 };
+      table.appendChild(old);
+      const scene = readThings();
+      const added = { ...scene.things![0], id: 'new', x: 5.5, look: { ...scene.things![0].look, name: '新しい壁' } };
+
+      const laid = lay({ ...scene, things: [added] });
+
+      expect(terrains().map((terrain) => [terrain.name, terrain.location.x])).toEqual([['新しい壁', 250]]);
+      expect(planFunctionPaint(laid, service.snapshot()!)!.things).toEqual({
+        add: [],
+        change: [],
+        found: [],
+        remove: [],
+      });
+    });
+  });
+
   it('reads nothing at all from a table with no size', () => {
     table.gridSize = 0;
 
     expect(service.snapshot()).toBeNull();
+  });
+
+  it.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
+    'lays water and looks painted over the ground and reads them again as they were painted, on a grid of kind %s',
+    (gridType) => {
+      table.gridType = gridType;
+      const layer = (kind: string, keys: string[]) => ({
+        ...{ id: kind, kind: 'function', name: kind, visible: true, locked: false, opacity: 1, role: 'ambience' },
+        cells: Object.fromEntries(keys.map((key) => [key, true])),
+        spec: { ...DEFAULT_FUNCTION_SPEC, ambience: { ...DEFAULT_FUNCTION_SPEC.ambience, kind, color: '#112233' } },
+      });
+      const circle = [2, 3, 4].flatMap((row) => [2, 3, 4].map((col) => `${col},${row}`));
+      const scene = {
+        ...createScene(10, 8, 50, gridType),
+        layers: [layer('circle', circle), layer('water', ['6,1', '6,2', '7,2'])],
+      } as MapScene;
+
+      service.apply(planFunctionPaint(scene, service.snapshot()!)!);
+      expect(table.ambiences.filter(({ kind }) => kind === 'circle').map(({ width }) => width)).toEqual([3]);
+
+      expect(planFunctionPaint(scene, service.snapshot()!)!.ambience).toEqual({ add: [], remove: [] });
+      const read = sceneFromTable(service.snapshot()!);
+      const looks = read.layers.filter((one) => one.kind === 'function' && one.role === 'ambience');
+      expect(looks.map((one) => Object.keys((one as FunctionLayer).cells).sort())).toEqual([
+        circle.sort(),
+        ['6,1', '6,2', '7,2'],
+      ]);
+      expect(planFunctionPaint(read, service.snapshot()!)!.ambience).toEqual({ add: [], remove: [] });
+
+      service.apply(planFunctionPaint({ ...read, layers: [], paintedRoles: ['ambience'] }, service.snapshot()!)!);
+      expect(table.ambiences).toEqual([]);
+    }
+  );
+
+  it('leaves water another laid where it is, though the map has water of its own', () => {
+    const pond = TableAmbience.create('池', 'water', 2, 2);
+    pond.location = { name: 'table', x: 0, y: 0 };
+    table.appendChild(pond);
+    const scene = { ...createScene(10, 8, 50), paintedRoles: ['ambience'] } as MapScene;
+    service.apply(planFunctionPaint(scene, service.snapshot()!)!);
+    expect(table.ambiences).toEqual([pond]);
+    expect(sceneFromTable(service.snapshot()!).layers.some(({ kind }) => kind === 'function')).toBe(false);
   });
 });
 

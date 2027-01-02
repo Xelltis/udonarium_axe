@@ -1,3 +1,4 @@
+import { storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf, terrainCovers, turnedBoxCovers } from '@axe/domain/tabletop/terrain-box';
 
@@ -45,6 +46,21 @@ describe('terrainCovers', () => {
     terrain.rotate = rotate;
     return terrain;
   }
+
+  it('is no more of a piece of a floor than a stair leaves of its cell, turned as the piece is', () => {
+    const corner = block(1, 1, 0);
+    const cut = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ];
+    corner.storey = storeyTold(2, { cols: 9, rows: 9, cut });
+    const covers = (x: number, y: number) => terrainCovers(corner, 50, 100 + x, 200 + y);
+    expect([covers(10, 10), covers(45, 45), covers(26, 26)]).toEqual([true, false, false]);
+
+    corner.rotate = 180;
+    expect([covers(10, 10), covers(45, 45)]).toEqual([false, true]);
+  });
 
   it('is the block itself while it stands square to the table, sides included', () => {
     const square = block(2, 1, 0);

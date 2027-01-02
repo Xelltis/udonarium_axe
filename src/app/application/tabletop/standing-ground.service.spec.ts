@@ -5,6 +5,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { dabGroundInView } from '@axe/testing/dab-ground';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('StandingGroundService', () => {
@@ -57,7 +58,7 @@ describe('StandingGroundService', () => {
   });
 
   it('stands what is on a frozen lake dug into the ground on the ice, not on its bed', async () => {
-    TestBed.inject(GroundService).dab({ kind: 'lower', x: 2, y: 2, radius: 3, strength: 1 });
+    dabGroundInView({ kind: 'lower', x: 2, y: 2, radius: 3, strength: 1 });
     const water = await pond(1);
     water.surfaceHeight = 0;
     await Promise.resolve();

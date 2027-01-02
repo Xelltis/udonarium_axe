@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { GroundService } from '@axe/application/tabletop/ground.service';
 import { HeldPiece, HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -9,6 +8,7 @@ import { DEFAULT_TABLE_CAMERA_VIEW } from '@axe/domain/tabletop/camera/table-cam
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableAltitudeGuideOverlayComponent } from '@axe/features/tabletop/table-altitude-guide-overlay/table-altitude-guide-overlay.component';
+import { dabGroundInView } from '@axe/testing/dab-ground';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('TableAltitudeGuideOverlayComponent', () => {
@@ -105,7 +105,7 @@ describe('TableAltitudeGuideOverlayComponent', () => {
   });
 
   it('stands the pole on the raised ground the canvas stands the piece on', () => {
-    TestBed.inject(GroundService).dab({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
     guides.take(aloft(2));
     type Laid = { lifted: { height: number }; ground: { height: number } } | null;
 

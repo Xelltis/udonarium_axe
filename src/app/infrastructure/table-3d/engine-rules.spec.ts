@@ -1,3 +1,4 @@
+import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import {
   deepestGroundOf,
@@ -339,9 +340,8 @@ describe('seenOrShadowSeen', () => {
 
 describe('deepestGroundOf', () => {
   it('reads the deepest of the board’s ground, and the table where the ground is flat or there is no board', () => {
-    const ground = { points: new Float32Array([-80, -90, 0, 50, 0, -30, 0, 50, 20]) };
-    expect(deepestGroundOf({ board: { ground } } as unknown as TableWorld)).toBe(-30);
-    expect(deepestGroundOf({ board: { ground: null } } as unknown as TableWorld)).toBe(0);
-    expect(deepestGroundOf({ board: null } as unknown as TableWorld)).toBe(0);
+    const ground = { points: new Float32Array([-80, -90, 0, 50, 0, -30, 0, 50, 20]) } as unknown as GroundMesh;
+    expect(deepestGroundOf(ground)).toBe(-30);
+    expect(deepestGroundOf(null)).toBe(0);
   });
 });

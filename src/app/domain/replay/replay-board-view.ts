@@ -26,6 +26,7 @@ import { syncValueOf } from '@axe/domain/replay/replay-diff';
 import type { ReplayViewer } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { replayPictureLookOf, replayStatusAilmentLookList } from '@axe/domain/replay/replay-picture-look';
+import { replayStoreysOf, replayStoreyTag } from '@axe/domain/replay/replay-storeys';
 import { visibilityOfDisclosure } from '@axe/domain/replay/replay-visibility';
 import {
   isReplayCarriedAway,
@@ -54,6 +55,7 @@ import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceVisibleTo } from '@axe/domain/tabletop/piece-sight';
 import { partBodyOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { stealthOpacityOf } from '@axe/domain/tabletop/stealth-sight';
+import { storeyFloorOf, type StoreyFloorPiece } from '@axe/domain/tabletop/storeys/storey-tag';
 import { benchIdOf, standsInPlay } from '@axe/domain/tabletop/table-surface';
 import { hasTerrainFaceImage } from '@axe/domain/tabletop/terrain-image-slots';
 import { readTileCells } from '@axe/domain/tabletop/terrain-tile';
@@ -117,6 +119,8 @@ export interface ReplayBoardPiece {
    * than stretched over it, as dungeon walls are; null where it is stretched.
    */
   tile: { readonly wide: number; readonly high: number } | null;
+  /** What a piece of the floor of an upper storey is of it: it shows its part of a picture that lies over all of that map. */
+  floorOf?: StoreyFloorPiece;
   /** How many cells tall it stands, for a block of terrain. */
   elevation: number;
   /** Which faces of a block of terrain are shown (`TerrainViewState`): 3 all, 1 the floor, 2 the walls, 0 none. */
@@ -278,7 +282,8 @@ export interface ReplayBoardSceneOptions {
  * are drawn, lowest first, each as its kind is: a figure by the picture its sheet picks, a card by the
  * face it lies on, a die by the face rolled, a pile by its top card. The pictures laid on its floor are
  * kept apart from the pieces, back to front, as large, turned and opaque as each says. What follows a
- * piece that is off the table is off it too. Given a viewer, nothing the live table would keep from them
+ * piece that is off the table is off it too, and so is what is of a storey over those the players' pieces
+ * are on (`replayStoreysOf`). Given a viewer, nothing the live table would keep from them
  * is drawn: a piece kept to others, one in stealth they do not see through, a part of such a body, a
  * figure they could not see in the dark, a block of glass, and anything on ground the fog keeps from
  * them, a picture laid on the floor only where the fog lies over the whole of it; a die
@@ -307,9 +312,10 @@ export function buildReplayBoardScene(
   };
   const pieces: ReplayBoardPiece[] = [];
   const laid: ReplayBoardPiece[] = [];
+  const storeys = replayStoreysOf(board.board, table.identifier, gridSize);
   for (const snapshot of snapshots) {
     const standing = standingOf(board, snapshot);
-    if (!standing) continue;
+    if (!standing || storeys?.isOver(snapshot)) continue;
     const piece = readPiece(snapshot, standing.kind.shape, standing.x, standing.y, reading);
     if (sight && !isShownTo(sight, snapshot, standing.kind, piece)) continue;
     (standing.kind.laidOnFloor ? laid : pieces).push(piece);
@@ -748,8 +754,10 @@ function readPiece(
       return { ...piece, imageIdentifier: image(attribute('face') === 'back' ? 'back' : 'front') };
     case ReplayPieceShape.Terrain: {
       const doorStyle = String(attribute('doorStyle') ?? '');
+      const floorOf = storeyFloorOf(replayStoreyTag(snapshot));
       return {
         ...piece,
+        ...(floorOf ? { floorOf } : {}),
         width: Math.max(0.25, numberOf(common('width'), 1)),
         height: Math.max(0.25, numberOf(common('depth'), 1)),
         imageIdentifier: image('top') || image('floor') || image('imageIdentifier'),

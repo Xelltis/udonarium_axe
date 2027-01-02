@@ -5,6 +5,7 @@ import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-plac
 import { CastPlaceKeeperService } from '@axe/application/tabletop/cast-place/cast-place-keeper.service';
 import { PartySetOutService } from '@axe/application/tabletop/party-set-out.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
+import { StoreyRoomService } from '@axe/application/tabletop/storey-room.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -17,7 +18,6 @@ import { entranceSpots, type FloorPoint } from '@axe/domain/tabletop/cast-place/
 import { pointOffStage } from '@axe/domain/tabletop/cast-place/stage-ground';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
-import { occupiedCells } from '@axe/domain/tabletop/move/occupied-cells';
 import { pieceCentreOf, pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { isOffTheFloor } from '@axe/domain/tabletop/tabletop-object';
@@ -39,6 +39,7 @@ export class CastEntranceService {
   private readonly castPlaces = inject(CastPlaceService);
   private readonly keeper = inject(CastPlaceKeeperService);
   private readonly setOut = inject(PartySetOutService);
+  private readonly room = inject(StoreyRoomService);
   private readonly links = inject(PieceLinksService);
   private readonly tablePick = inject(TablePickService);
   private readonly dock = inject(PanelDockService);
@@ -62,19 +63,24 @@ export class CastEntranceService {
     const staying = this.pieces().filter((piece) => !moving.has(piece));
     const stages = table.boardsShown.filter(isStage);
     const grid = moveGridOf(table);
+    const { storey, ...near } = this.placeToComeIn(table, carriers[0], staying);
     const spots = entranceSpots(
       {
         grid,
         cellPx,
-        taken: occupiedCells(grid, staying, ''),
+        taken: this.room.takenOn(storey, table, grid, staying),
         stages,
         onStages: staying.filter((piece) => this.castPlaces.isInScene(piece)).length,
       },
       carriers,
-      this.placeToComeIn(table, carriers[0], staying)
+      near
     );
     return this.setOut.setOut(
-      spots.map(({ piece, x, y }) => ({ carrier: piece, x, y })),
+      this.room.spotsOn(
+        storey,
+        table,
+        spots.map(({ piece, ...corner }) => ({ character: piece, ...corner }))
+      ),
       chains,
       cellPx
     );
@@ -115,16 +121,27 @@ export class CastEntranceService {
   }
 
   /** The point those coming in are gathered about; see {@link enter}. */
-  private placeToComeIn(table: GameTable, piece: GameCharacter, staying: readonly GameCharacter[]): FloorPoint {
+  private placeToComeIn(
+    table: GameTable,
+    piece: GameCharacter,
+    staying: readonly GameCharacter[]
+  ): FloorPoint & { readonly storey: number } {
     const cellPx = table.gridSize;
     const beside = staying.filter((one) => !isOffTheFloor(one) && this.castPlaces.isInScene(one));
     const own = beside.filter((one) => one.isNpc === piece.isNpc);
-    const middles = (own.length > 0 ? own : beside).map((one) => pieceCentreOf(one, cellPx));
+    const middles = (own.length > 0 ? own : beside).map((one) => ({
+      ...pieceCentreOf(one, cellPx),
+      storey: this.room.storeyOf(one),
+    }));
     if (middles.length > 0) return nearestOf(middles, meanOf(middles));
     const [stage] = table.boardsShown.filter(isStage);
-    if (stage) return pointOffStage(stage, { x: (stage.width * cellPx) / 2, y: (stage.height * cellPx) / 2 }, cellPx);
+    if (stage) {
+      const middle = { x: (stage.width * cellPx) / 2, y: (stage.height * cellPx) / 2 };
+      return { ...pointOffStage(stage, middle, cellPx), storey: 1 };
+    }
     const { x, y } = tableRangeCentre(this.dock.tableRange());
-    return this.tablePick.landingAt(x, y);
+    const landing = this.tablePick.landingAt(x, y);
+    return { ...landing, storey: this.room.storeyAt(landing) };
   }
 
   private tell(moved: readonly GameCharacter[]): GameCharacter[] {
@@ -145,7 +162,7 @@ function meanOf(points: readonly FloorPoint[]): FloorPoint {
 }
 
 /** The one of some points nearest another. */
-function nearestOf(points: readonly FloorPoint[], to: FloorPoint): FloorPoint {
+function nearestOf<T extends FloorPoint>(points: readonly T[], to: FloorPoint): T {
   const apart = (point: FloorPoint) => (point.x - to.x) ** 2 + (point.y - to.y) ** 2;
   return points.reduce((nearest, point) => (apart(point) < apart(nearest) ? point : nearest));
 }

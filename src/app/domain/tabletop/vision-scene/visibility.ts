@@ -1,4 +1,5 @@
 import { segmentClearBetween, segmentsAbove } from '@axe/domain/tabletop/los/segments';
+import { isFloorBetween } from '@axe/domain/tabletop/storeys/floor-between';
 import { isLit, isSnuffed, lightReaches } from '@axe/domain/tabletop/vision-scene/light-reach';
 import { clamp01, distance, lightFloorPool, seesInDark } from '@axe/domain/tabletop/vision-scene/light-shape';
 import { SceneViewer, SceneVisionSource, VisionScene } from '@axe/domain/tabletop/vision-scene/scene-model';
@@ -55,6 +56,7 @@ export function isPointVisibleFrom(
     if (source.type === VisionType.TRUESIGHT && withinRange) return true;
     const between = segmentsAbove(scene.sightSegments, source.z);
     if (!segmentClearBetween(source.x, source.y, source.z, x, y, z, between)) continue;
+    if (scene.floors && isFloorBetween(scene.floors, source, { x, y, z })) continue;
     if (lit) return true;
     if (seesInDark(source.type) && withinRange) return true;
   }

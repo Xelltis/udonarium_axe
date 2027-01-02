@@ -1,7 +1,7 @@
 import { catmullRomSegments } from '@axe/domain/map-editor/curve-geometry';
 import { imageCorners } from '@axe/domain/map-editor/editor-hit-test';
 import type { EditorTool, LineKind, ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
-import { cellCenter, pointToCell } from '@axe/domain/map-editor/grid-cells';
+import { cellCenter, cellsUnderBrush, pointToCell } from '@axe/domain/map-editor/grid-cells';
 import type { ImageItem, MapScene, ShapeItem } from '@axe/domain/map-editor/scene';
 import { shapeBox, strokeBox, textBox } from '@axe/domain/map-editor/scene-geometry';
 import { generateShapePoints } from '@axe/domain/map-editor/shape-points';
@@ -44,6 +44,10 @@ export interface EditorOverlay {
   multiClickLine: boolean;
   /** Where the pointer was last. Null once it has left. */
   hover: OverlayPoint | null;
+  /** How many cells across the brush is that paints and erases cells; one where left out. */
+  brush?: number;
+  /** How far the brush that paints free of the cells reaches, in pixels; left out for one that keeps to them. */
+  softReach?: number;
   panning: boolean;
   vectorErase: boolean;
   eraserSize: number;
@@ -104,11 +108,13 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, scene: MapScene, ov
   ctx.restore();
 }
 
-/** The cell under the pointer while a cell tool is held, filled, and outlined on a square grid. */
+/** The cells under the brush while a cell tool is held, filled, and outlined on a square grid. */
 function drawHoverCell(ctx: CanvasRenderingContext2D, scene: MapScene, overlay: EditorOverlay): void {
   const tool = overlay.tool;
-  const cellTool = tool === 'cellPaint' || tool === 'fill' || (tool === 'cellErase' && !overlay.vectorErase);
-  if (!cellTool || !overlay.hover || overlay.panning) return;
+  const isFunction = tool === 'functionPaint' || tool === 'functionErase';
+  const cellTool =
+    tool === 'cellPaint' || tool === 'fill' || isFunction || (tool === 'cellErase' && !overlay.vectorErase);
+  if (!cellTool || !overlay.hover || overlay.panning || overlay.softReach) return;
   const cellPx = scene.cellPx;
   const cell = pointToCell(scene.gridType, overlay.hover.x, overlay.hover.y, cellPx);
   if (cell.col < 0 || cell.row < 0 || cell.col >= scene.cols || cell.row >= scene.rows) return;
@@ -117,29 +123,36 @@ function drawHoverCell(ctx: CanvasRenderingContext2D, scene: MapScene, overlay: 
   ctx.fillStyle = HOVER_CELL_FILL;
   ctx.strokeStyle = DRAFT_STROKE;
   ctx.lineWidth = 1;
-  if (scene.gridType === GridType.SQUARE) {
-    ctx.fillRect(cell.col * cellPx, cell.row * cellPx, cellPx, cellPx);
-    ctx.strokeRect(cell.col * cellPx + 0.5, cell.row * cellPx + 0.5, cellPx - 1, cellPx - 1);
-  } else {
-    const center = cellCenter(scene.gridType, cell.col, cell.row, cellPx);
+  const under = cellsUnderBrush(scene.gridType, cell.col, cell.row, tool === 'fill' ? 1 : (overlay.brush ?? 1));
+  for (const [col, row] of under) {
+    if (scene.gridType === GridType.SQUARE) {
+      ctx.fillRect(col * cellPx, row * cellPx, cellPx, cellPx);
+      continue;
+    }
+    const center = cellCenter(scene.gridType, col, row, cellPx);
     ctx.beginPath();
     ctx.arc(center.x, center.y, cellPx * 0.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+  }
+  if (scene.gridType === GridType.SQUARE) {
+    const across = Math.sqrt(under.length) * cellPx - 1;
+    ctx.strokeRect(under[0][0] * cellPx + 0.5, under[0][1] * cellPx + 0.5, across, across);
   }
   ctx.restore();
 }
 
 /** How far the eraser reaches round the pointer while it erases by distance. */
 function drawEraserReach(ctx: CanvasRenderingContext2D, overlay: EditorOverlay): void {
-  if (overlay.tool !== 'cellErase' || !overlay.vectorErase || !overlay.hover || overlay.panning) return;
+  const reach = overlay.softReach || (overlay.tool === 'cellErase' && overlay.vectorErase ? overlay.eraserSize : 0);
+  if (!reach || !overlay.hover || overlay.panning) return;
   ctx.save();
   ctx.setLineDash([]);
   ctx.fillStyle = ERASER_FILL;
   ctx.strokeStyle = DRAFT_STROKE;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(overlay.hover.x, overlay.hover.y, overlay.eraserSize, 0, Math.PI * 2);
+  ctx.arc(overlay.hover.x, overlay.hover.y, reach, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.restore();

@@ -1,10 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { answersHand } from '@axe/domain/tabletop/board-switch/switch-approach';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { triggerEffectLine } from '@axe/domain/tabletop/table-trigger';
 import { cellAreaPath } from '@axe/features/tabletop/table-move-range-overlay/move-range-render';
 import { fitCanvasToGrid } from '@axe/ui/tabletop/fit-canvas-to-grid';
@@ -45,13 +56,20 @@ export class TableTriggerOverlayComponent {
   private readonly t = inject(TRANSLATE_FN);
   private readonly tabletopService = inject(TabletopService);
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('triggerCanvas');
+  private readonly storeys = inject(StoreyViewService);
+
+  /** Which storey of what is built on the table it draws the ground of. */
+  readonly storey = input(1);
+
+  private readonly heightPx = computed(() => this.storeys.floorPxOf(this.storey()) + Z_OFFSET_MASK_PX);
   private readonly painted = laidOnCanvasFloor({
-    id: () => 'trigger',
+    id: () => (this.storey() > 1 ? `trigger-${this.storey()}` : 'trigger'),
     canvas: () => this.canvasRef()?.nativeElement,
-    heightPx: () => Z_OFFSET_MASK_PX,
+    heightPx: () => this.heightPx(),
+    isLevel: () => this.storey() > 1,
   });
 
-  protected readonly zTransform = computed(() => translateZCss(Z_OFFSET_MASK_PX));
+  protected readonly zTransform = computed(() => translateZCss(this.heightPx()));
 
   private readonly board = computed<CellGrid | null>(() => {
     const table = this.tabletopService.currentTableFields();
@@ -64,6 +82,7 @@ export class TableTriggerOverlayComponent {
     if (!grid) return [];
     const patches: TriggerPatch[] = [];
     for (const trigger of this.triggers.shown()) {
+      if (storeyOf(trigger) !== this.storey()) continue;
       const rect = trigger.rect;
       const cells = new CellBits(grid.cols * grid.rows);
       for (let row = 0; row < rect.height; row++) {
@@ -108,6 +127,7 @@ export class TableTriggerOverlayComponent {
       const grid = this.board();
       const canvas = this.canvasRef()?.nativeElement;
       if (!grid || !canvas || patches.length < 1) return;
+      this.heightPx();
       this.paint(canvas, grid, patches);
       this.painted();
     });

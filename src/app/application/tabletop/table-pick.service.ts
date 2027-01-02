@@ -12,6 +12,7 @@ import { PlacedRulerService } from '@axe/application/tabletop/placed-ruler.servi
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { SolidRangeService } from '@axe/application/tabletop/solid-range.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -28,7 +29,7 @@ import {
 } from '@axe/domain/tabletop/camera/table-camera';
 import { castPlaceOf } from '@axe/domain/tabletop/cast-place/cast-place';
 import { FloorPicture, FloorPictureBox, floorPictureBoxOf } from '@axe/domain/tabletop/floor-picture';
-import { groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
+import { groundLiftOfBlock, groundRangeOver, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { ambiencePickTarget } from '@axe/domain/tabletop/pick/ambience-pick';
 import { doorwayPickTarget } from '@axe/domain/tabletop/pick/doorway-pick';
 import { faceTarget } from '@axe/domain/tabletop/pick/face-pick';
@@ -99,6 +100,7 @@ export class TablePickService {
   private readonly ground = inject(StandingGroundService);
   private readonly tabletop = inject(TabletopService);
   private readonly vision = inject(VisionService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly camera = inject(TableCameraService);
   private readonly surfaces = inject(TableSurfaceService);
@@ -467,22 +469,17 @@ export class TablePickService {
     rotateDeg: number
   ): FloorPictureGround {
     const corners = floorPictureCorners(box, rotateDeg);
-    const sample = gridSize / 2;
-    const xs = corners.map((corner) => corner.x);
-    const ys = corners.map((corner) => corner.y);
-    let lowest = Infinity;
-    let highest = -Infinity;
-    for (let i = Math.floor(Math.min(...xs) / sample); i <= Math.ceil(Math.max(...xs) / sample); i++) {
-      for (let j = Math.floor(Math.min(...ys) / sample); j <= Math.ceil(Math.max(...ys) / sample); j++) {
-        const height = ground.sampleAt(i, j) * gridSize;
-        lowest = Math.min(lowest, height);
-        highest = Math.max(highest, height);
-      }
-    }
+    const xs = corners.map((corner) => corner.x / gridSize);
+    const ys = corners.map((corner) => corner.y / gridSize);
+    const { lowest, highest } = groundRangeOver(
+      ground,
+      { x: Math.min(...xs), y: Math.min(...ys) },
+      { x: Math.max(...xs), y: Math.max(...ys) }
+    );
     return {
       heightAt: (x, y) => ground.heightAt(x / gridSize, y / gridSize) * gridSize,
-      low: lowest - 1,
-      high: highest + 1,
+      low: lowest * gridSize - 1,
+      high: highest * gridSize + 1,
     };
   }
 
@@ -562,7 +559,8 @@ export class TablePickService {
   }
 
   /**
-   * Makes the target of a block as the table stands now, or null for one the fog lies over whole for this seat:
+   * Makes the target of a block as the table stands now, or null for one the fog lies over whole for this seat and for
+   * one on a storey over the one it is shown:
    * made anew as the block changes, and as the table's grid, its size and its walls do, which say
    * where a block put on a wall stands. A wall drawn low, for what stands behind it to be seen, is
    * pressed as low as it is drawn, and a door drawn as a doorway on all that is drawn of it.
@@ -580,7 +578,7 @@ export class TablePickService {
     const walls = joined.lowered();
     const doorways = joined.doorways();
     return (terrain) => {
-      if (this.vision.isTerrainHiddenByFog(terrain)) return null;
+      if (!this.storeys.isBlockShown(terrain) || this.vision.isTerrainHiddenByFog(terrain)) return null;
       const onFloor = surfaceOf(terrain) === 'floor';
       const board = boardSurfaceOf(terrain);
       const boardFrame = board ? this.surfaces.frameOf(board) : null;
@@ -736,22 +734,17 @@ export class TablePickService {
       width: sprite.widthPx,
       height: sprite.heightPx,
     };
-    const sample = gridSize / 2;
-    let lowest = Infinity;
-    let highest = -Infinity;
-    for (let i = Math.floor(box.x / sample); i <= Math.ceil((box.x + box.width) / sample); i++) {
-      for (let j = Math.floor(box.y / sample); j <= Math.ceil((box.y + box.height) / sample); j++) {
-        const height = ground.sampleAt(i, j) * gridSize;
-        lowest = Math.min(lowest, height);
-        highest = Math.max(highest, height);
-      }
-    }
+    const { lowest, highest } = groundRangeOver(
+      ground,
+      { x: box.x / gridSize, y: box.y / gridSize },
+      { x: (box.x + box.width) / gridSize, y: (box.y + box.height) / gridSize }
+    );
     return {
       kind: 'draped',
       box,
       heightAt: (x, y) => ground.heightAt(x / gridSize, y / gridSize) * gridSize + lift,
-      low: lowest + lift - 1,
-      high: highest + lift + 1,
+      low: lowest * gridSize + lift - 1,
+      high: highest * gridSize + lift + 1,
     };
   }
 

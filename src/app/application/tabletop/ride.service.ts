@@ -9,6 +9,7 @@ import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -126,6 +127,7 @@ export class RideService {
     return TableSelecter.instance;
   }
   private readonly zones = inject(EngagementZoneService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly links = inject(PieceLinksService);
   private readonly parts = inject(PiecePartsService);
   private readonly injector = inject(Injector);
@@ -629,7 +631,7 @@ export class RideService {
   }
 
   /**
-   * The mounts a piece stands on, with the seats free on each and why it may not take each. A piece
+   * The mounts a piece stands on, on the storey it is on, with the seats free on each and why it may not take each. A piece
    * down, held where it stands or lying where it fell, or on a mount down, lying where it fell or
    * held, is shown the seats it may not take; one lying where it fell may take a seat once it gets
    * up. A mount, a piece out of the fight or waiting on a bench, and a mount out of the fight or riding
@@ -641,8 +643,8 @@ export class RideService {
     if (this.aboard(piece).length > 0) return [];
     const own = this.stateRefusal(piece);
     const getsUpFirst = own === 'prone' && this.proneRefusal(piece) === null;
-    return this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
+    return this.storeys
+      .onStorey(this.objectStore.getObjects<GameCharacter>(GameCharacter), this.storeys.storeyOf(piece))
       .filter((mount) => mount !== piece && mount.mountable === '1' && mount.isVisibleOnTable && standsInPlay(mount))
       .filter((mount) => mount.offField !== '1' && !this.mountOf(mount))
       .filter((mount) => this.isOn(piece, mount))

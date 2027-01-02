@@ -1,6 +1,8 @@
 import { clamp } from '@axe/core/util/clamp';
 import { MAP_FUNCTION_ROLES, MapFunctionRole, sanitizeFunctionLayerLook } from '@axe/domain/map-editor/function-layer';
+import { RAISED_CELLS } from '@axe/domain/map-editor/raised-floor';
 import {
+  CellLayer,
   DEFAULT_SCENE_BACKGROUND,
   DEFAULT_SCENE_GRID_COLOR,
   FillStyle,
@@ -11,19 +13,26 @@ import {
   SceneGuideLine,
   ShapeItem,
   ShapeShadow,
+  SoftStroke,
   StrokeDash,
   StrokeStyle,
 } from '@axe/domain/map-editor/scene';
+import { sanitizeLaid, sanitizeThings, writeLaid } from '@axe/domain/map-editor/scene-things';
+import { LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS } from '@axe/domain/map-editor/soft-paint';
+import { STOREY_CELLS } from '@axe/domain/map-editor/storeys';
 import { normalizeTextureId } from '@axe/domain/map-editor/textures';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { decodeGroundHeights, decodeGroundPaint } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { decodeGroundTreads } from '@axe/domain/tabletop/ground/ground-treads';
+import { MOST_STOREYS } from '@axe/domain/tabletop/storeys/storey-tag';
 
 /**
  * The JSON text of a scene, stamped with the current scene version, as map files and whiteboards
  * store it.
  */
 export function serializeScene(scene: MapScene): string {
-  return JSON.stringify({ ...scene, version: MAP_SCENE_VERSION });
+  const laid = scene.laid && writeLaid(scene.things ?? [], scene.laid);
+  return JSON.stringify({ ...scene, version: MAP_SCENE_VERSION, ...(laid ? { laid } : {}) });
 }
 
 function isFiniteNumber(v: unknown): v is number {
@@ -70,11 +79,14 @@ function sanitizeFill(value: unknown): FillStyle | null {
     return { type: 'solid', color: typeof v['color'] === 'string' ? v['color'] : '#000000' };
   }
   if (v['type'] === 'texture' && typeof v['textureId'] === 'string') {
+    const from = v['from'] as Record<string, unknown> | undefined;
+    const [x, y] = [from?.['x'], from?.['y']];
     return {
       type: 'texture',
       textureId: normalizeTextureId(v['textureId']),
       scale: isFiniteNumber(v['scale']) ? (v['scale'] as number) : 1,
       rotation: isFiniteNumber(v['rotation']) ? (v['rotation'] as number) : 0,
+      ...(isFiniteNumber(x) && isFiniteNumber(y) ? { from: { x: x as number, y: y as number } } : {}),
     };
   }
   return null;
@@ -199,7 +211,7 @@ function sanitizeFunctionCells(value: unknown): Record<string, true> {
 
 /**
  * The chunks of a relief layer that read as chunks: a place of two whole numbers, and text that
- * decodes as what the chunk keeps, its heights or its paint.
+ * decodes as what the chunk keeps, its heights, its paint or its treads.
  */
 function sanitizeReliefChunks(value: unknown, decodes: (text: string) => unknown): Record<string, string> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
@@ -209,6 +221,50 @@ function sanitizeReliefChunks(value: unknown, decodes: (text: string) => unknown
     chunks[key] = held;
   }
   return chunks;
+}
+
+/** The ground a relief layer levels, left out where it levels none, as a layer made before any was levelled does. */
+function levelledIn(value: unknown): { treads?: Record<string, string> } {
+  const treads = sanitizeReliefChunks(value, decodeGroundTreads);
+  return Object.keys(treads).length > 0 ? { treads } : {};
+}
+
+/** The cells whose floors are laid on posts, as kept: those told of by a height a floor may have. */
+function sanitizeRaised(value: unknown): Pick<CellLayer, 'raised'> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const { least, most } = RAISED_CELLS;
+  const told = Object.entries(value as Record<string, unknown>).flatMap(([key, rise]) =>
+    isFiniteNumber(rise) && rise >= least ? [[key, Math.min(most, rise)] as const] : []
+  );
+  return told.length > 0 ? { raised: Object.fromEntries(told) } : {};
+}
+
+/** What is painted free of the cells of a layer, and which cells lie over how much of it; nothing where it holds none. */
+function sanitizeStrokes(value: unknown, after: unknown): Pick<CellLayer, 'strokes' | 'after'> {
+  if (!Array.isArray(value) || value.length < 1) return {};
+  const strokes = value.map((raw: Record<string, unknown> | null, index): SoftStroke => {
+    const points = Array.isArray(raw?.['points']) ? (raw['points'] as unknown[]) : [];
+    const radius = raw?.['radius'];
+    const rough = raw?.['rough'];
+    const fill = sanitizeFill(raw?.['fill']);
+    const isRead = (fill !== null || raw?.['fill'] === null) && points.every(isFiniteNumber);
+    return {
+      id: typeof raw?.['id'] === 'string' ? raw['id'] : `stroke-${index}`,
+      fill,
+      radius: clamp(isFiniteNumber(radius) ? radius : 1, LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS),
+      rough: clamp(isFiniteNumber(rough) ? rough : 0, 0, 1),
+      // A stroke that cannot be read keeps its place with nothing painted, as the cells are told apart by the count of them.
+      points: isRead ? (points as number[]).slice(0, points.length - (points.length % 2)) : [],
+    };
+  });
+  const told = typeof after === 'object' && after !== null ? Object.entries(after as Record<string, unknown>) : [];
+  const over = told.filter((one): one is [string, number] => isFiniteNumber(one[1]) && one[1] > 0);
+  return {
+    strokes,
+    ...(over.length > 0
+      ? { after: Object.fromEntries(over.map(([key, n]) => [key, Math.min(n, strokes.length)])) }
+      : {}),
+  };
 }
 
 function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
@@ -230,6 +286,10 @@ function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
         cells: (typeof raw['cells'] === 'object' && raw['cells'] !== null && !Array.isArray(raw['cells'])
           ? raw['cells']
           : {}) as Record<string, never>,
+        ...(raw['rooms'] === true ? { rooms: true as const } : {}),
+        ...(raw['gardens'] === true ? { gardens: true as const } : {}),
+        ...sanitizeRaised(raw['raised']),
+        ...sanitizeStrokes(raw['strokes'], raw['after']),
       };
     case 'function': {
       const look = sanitizeFunctionLayerLook(raw['role'], raw['spec']);
@@ -239,6 +299,7 @@ function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
         role: look.role,
         cells: sanitizeFunctionCells(raw['cells']),
         spec: look.spec,
+        ...(raw['sewers'] === true ? { sewers: true as const } : {}),
       };
     }
     case 'relief':
@@ -247,6 +308,7 @@ function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
         kind: 'relief',
         chunks: sanitizeReliefChunks(raw['chunks'], decodeGroundHeights),
         paint: sanitizeReliefChunks(raw['paint'], decodeGroundPaint),
+        ...levelledIn(raw['treads']),
       };
     case 'shape':
       return {
@@ -290,6 +352,11 @@ export function deserializeScene(json: string): MapScene | null {
     return null;
   }
 
+  return readScene(parsed);
+}
+
+/** Reads a scene from loose saved data, the storeys over the ground each as one of its own on the same cells. */
+function readScene(parsed: unknown): MapScene | null {
   if (typeof parsed !== 'object' || parsed === null) return null;
   const raw = parsed as Record<string, unknown>;
 
@@ -302,6 +369,9 @@ export function deserializeScene(json: string): MapScene | null {
   const filtered = { ...raw, layers: rawLayers };
   if (!isMapScene(filtered)) return null;
 
+  const things = sanitizeThings(raw['things']);
+  const laid = sanitizeLaid(raw['laid'], things ?? []);
+  const upper = readUpper(raw);
   return {
     version: MAP_SCENE_VERSION,
     cols: raw['cols'] as number,
@@ -315,7 +385,35 @@ export function deserializeScene(json: string): MapScene | null {
     guides: sanitizeGuides(raw['guides']),
     paintedRoles: sanitizePaintedRoles(raw['paintedRoles']),
     paintedRelief: raw['paintedRelief'] === true ? true : undefined,
+    ...(things ? { things } : {}),
+    ...(laid ? { laid } : {}),
+    ...(upper.length > 0 ? { upper } : {}),
   };
+}
+
+/** The storeys over the ground of a saved scene, from the second up, each on the cells of the whole and over the one under it. */
+function readUpper(raw: Record<string, unknown>): MapScene[] {
+  if (!Array.isArray(raw['upper'])) return [];
+  const upper: MapScene[] = [];
+  let below = 0;
+  for (const held of (raw['upper'] as unknown[]).slice(0, MOST_STOREYS - 1)) {
+    const { cols, rows, cellPx, gridType } = raw;
+    const read = readScene({
+      ...(typeof held === 'object' ? held : {}),
+      cols,
+      rows,
+      cellPx,
+      gridType,
+      upper: undefined,
+    });
+    if (!read) continue;
+    const told = (held as Record<string, unknown>)['floorAt'];
+    const rise = (isFiniteNumber(told) ? told : below + STOREY_CELLS.least) - below;
+    below += clamp(rise, STOREY_CELLS.least, STOREY_CELLS.most);
+    const { laid: _laid, ...storey } = read;
+    upper.push({ ...storey, floorAt: below });
+  }
+  return upper;
 }
 
 /**

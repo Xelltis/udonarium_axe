@@ -1,7 +1,8 @@
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { keptOfBlocks } from '@axe/domain/adventure/kept-blocks';
 import { readRunWorn } from '@axe/domain/adventure/run-records';
 import { listOf, parsed, recordOf, whole } from '@axe/domain/adventure/run-text';
-import { blockOf, isOpenable, readRunThings, type RunThing } from '@axe/domain/adventure/run-things';
+import { blocksByThing, isOpenable, readRunThings, type RunThing } from '@axe/domain/adventure/run-things';
 import { barsOf, cellsUnder, modelNameOf, spaceOfTerrain } from '@axe/domain/adventure/table-ground';
 import { fixtureIdOf } from '@axe/domain/rules5e/fixture-ids';
 import { looseMade, type ObjectAbout } from '@axe/domain/rules5e/loose-objects';
@@ -38,6 +39,23 @@ function kindOfBlock(block: Terrain): string | undefined {
   return looseMade(kind) ? kind : undefined;
 }
 
+/** The blocks of a floor that stand loose about it, with what each is before anything has worn it. */
+const looseBlocksOf = keptOfBlocks((grid, terrains) =>
+  terrains.flatMap((block) => {
+    const kind = isOffTheFloor(block) ? undefined : kindOfBlock(block);
+    const space = kind && spaceOfTerrain(grid, block);
+    if (!kind || !space) return [];
+    const about: ObjectAbout = {
+      id: block.identifier,
+      kind,
+      cells: cellsUnder(grid, block),
+      ...space,
+      bars: barsOf(block),
+    };
+    return [{ block, about }];
+  })
+);
+
 /** What stands loose about a floor for magic to put life into, with what it has been worn by. */
 export function objectsOfTable(
   run: Pick<DungeonRun, 'things' | 'worn' | 'roused'>,
@@ -47,24 +65,11 @@ export function objectsOfTable(
   const { harm } = readRoused(run.roused);
   const worn = readRunWorn(run.worn);
   const held = thingsByBlock(run.things, grid, terrains);
-  return terrains.flatMap((block): ObjectAbout[] => {
-    const kind = isOffTheFloor(block) ? undefined : kindOfBlock(block);
-    const space = kind && spaceOfTerrain(grid, block);
-    if (!kind || !space) return [];
+  return looseBlocksOf(grid, terrains).map(({ block, about }) => {
     const thing = held.get(block);
     const struckAs = thing && fixtureIdOf('thing', `${thing.kind}:${thing.id}`);
     const lost = (struckAs ? worn[struckAs] : harm[block.identifier]) ?? 0;
-    return [
-      {
-        id: block.identifier,
-        kind,
-        cells: cellsUnder(grid, block),
-        ...space,
-        bars: barsOf(block),
-        ...(struckAs ? { struckAs } : {}),
-        ...(lost > 0 ? { harm: lost } : {}),
-      },
-    ];
+    return { ...about, ...(struckAs ? { struckAs } : {}), ...(lost > 0 ? { harm: lost } : {}) };
   });
 }
 
@@ -75,9 +80,10 @@ export function thingsByBlock(
   terrains: readonly Terrain[]
 ): ReadonlyMap<Terrain, RunThing> {
   const things = readRunThings(raw).filter((one) => isOpenable(one) && !one.done);
+  const standsAs = blocksByThing(terrains, sizePx);
   return new Map(
     things.flatMap((one) => {
-      const block = blockOf(terrains, one, sizePx);
+      const block = standsAs(one);
       return block ? [[block, one] as const] : [];
     })
   );

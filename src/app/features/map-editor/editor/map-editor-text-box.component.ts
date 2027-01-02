@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
   inject,
@@ -35,6 +36,12 @@ export class MapEditorTextBoxComponent {
 
   /** The edit under way. A new one puts its text in the box and the caret at the end of it. */
   readonly editing = input.required<MapEditorTextBoxEdit>();
+  /** Where the box shows and how large, for a map not drawn from straight above. */
+  readonly seenAt = input<{ readonly x: number; readonly y: number; readonly scale: number } | null>(null);
+  protected readonly place = computed(() => {
+    const scale = this.state.zoom();
+    return this.seenAt() ?? { x: this.editing().x * scale, y: this.editing().y * scale, scale };
+  });
   /** What is typed in the box, told on every change. */
   readonly drafted = output<string>();
   /** Asked for with Ctrl+Enter or Cmd+Enter: keep what is typed. */

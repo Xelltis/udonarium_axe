@@ -15,9 +15,9 @@ export class FloorCanvasesService {
 
   /**
    * Lays a canvas on the floor at a height over it, or takes it up again with what the page has just
-   * painted on it.
+   * painted on it. One laid level lies at its height over the board, however the ground is shaped.
    */
-  show(id: string, canvas: HTMLCanvasElement, heightPx: number): void {
+  show(id: string, canvas: HTMLCanvasElement, heightPx: number, isLevel = false): void {
     const was = this.laid().get(id);
     const box = {
       x: parseFloat(canvas.style.left) || 0,
@@ -26,7 +26,10 @@ export class FloorCanvasesService {
       height: parseFloat(canvas.style.height) || canvas.height,
     };
     this.laid.update((laid) =>
-      new Map(laid).set(id, { id, canvas, box, heightPx, revision: (was?.revision ?? 0) + 1 })
+      new Map(laid).set(id, {
+        ...{ id, canvas, box, heightPx, revision: (was?.revision ?? 0) + 1 },
+        ...(isLevel ? { isLevel } : {}),
+      })
     );
   }
 

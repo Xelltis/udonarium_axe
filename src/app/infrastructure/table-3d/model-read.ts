@@ -5,6 +5,7 @@ import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { type ModelEffectNodes, modelShownOf } from '@axe/infrastructure/table-3d/model-effect-nodes';
 import { type MadeMaterial, madeMaterialOf } from '@axe/infrastructure/table-3d/model-materials';
 import { type ModelPart, modelPartsOf, standingBoxOf } from '@axe/infrastructure/table-3d/model-placement';
+import { postsOf, type WallKit } from '@axe/infrastructure/table-3d/wall-placement';
 import { disposeObject } from '@axe/infrastructure/three-kit/dispose';
 import { meshesOf } from '@axe/infrastructure/three-kit/model-faces';
 import type { VrmRig } from '@axe/infrastructure/three-kit/vrm-rig';
@@ -70,6 +71,15 @@ export interface LoadedModel {
   readonly joined?: boolean;
   /** How many stretches of wall a joined wall's kit deals its plain pictures out over (see `KitPart.of`). */
   readonly bays?: number;
+  /**
+   * How tall a joined wall's kit was made, in cells, for one with parts that hold to its foot or its top (see
+   * `KitPart.holds`).
+   */
+  readonly tall?: number;
+  /** How far apart a joined wall's posts stand in a run of wall of a look, for one that has them so (see `WallKit.posts`). */
+  readonly posts?: WallKit['posts'];
+  /** How long its door takes to open or to shut, in milliseconds, where its scene says, as `{ "opensMs": 900 }` in its extras. */
+  readonly opensMs?: number;
   /** Its meshes, each where it stands within the model measured from the model's foot. */
   readonly parts: readonly ModelPart[];
   /**
@@ -193,7 +203,15 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
   const middle = box.getCenter(new Vector3());
   const foot = new Vector3(middle.x, box.min.y, middle.z);
   const fromFoot = new Matrix4().makeTranslation(-foot.x, -foot.y, -foot.z);
-  const extras = gltf.scene.userData as { fit?: unknown; height?: unknown; bays?: unknown; round?: unknown };
+  const extras = gltf.scene.userData as {
+    fit?: unknown;
+    height?: unknown;
+    bays?: unknown;
+    tall?: unknown;
+    posts?: unknown;
+    round?: unknown;
+    opensMs?: unknown;
+  };
   const fit = extras.fit;
   const facade = fit === 'facade';
   const tile = fit === 'tile';
@@ -201,6 +219,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
   const joined = fit === 'joined';
   const { parts, spouts } = modelPartsOf(gltf.scene, fromFoot, fit);
   const stretch = fit === 'stretch';
+  const posts = joined ? postsOf(extras.posts) : undefined;
   return {
     gltf,
     size,
@@ -215,6 +234,9 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
     madeHeight,
     joined,
     ...(joined && Number.isInteger(extras.bays) ? { bays: extras.bays as number } : {}),
+    ...(joined && typeof extras.tall === 'number' && extras.tall > 0 ? { tall: extras.tall } : {}),
+    ...(posts ? { posts } : {}),
+    ...(Number.isFinite(extras.opensMs) ? { opensMs: extras.opensMs as number } : {}),
     ...(spouts.length ? { spouts } : {}),
   };
 }
@@ -239,11 +261,14 @@ export function motionsOfModel(model: TableWorldModel): readonly ModelMotionFile
  * What a read model is kept by: where its bytes are, for a piece apart from a block, since the two
  * are made over differently for the moonlight (see `moonlitFor`) and one model may be drawn as both,
  * by how its piece has its materials drawn, where that is not as it was made, and by the effects on
- * its piece's picture and how opaque it is drawn, where it is drawn with any or less than whole.
+ * its piece's picture and how opaque it is drawn, where it is drawn with any or less than whole. One that
+ * may be thinned at any moment is kept as such, however opaque it is now.
  */
 export function modelReadKeyOf(model: TableWorldModel): string {
   const shown = modelShownOf(model);
-  return `${modelBaseKeyOf(model)}${shown ? `${SHOWN_READ}${shown.code}|${shown.others}${shown.rimOnly ? '|rim' : ''}` : ''}`;
+  if (!shown) return modelBaseKeyOf(model);
+  const opacity = shown.mayFade ? 'any' : shown.others;
+  return `${modelBaseKeyOf(model)}${SHOWN_READ}${shown.code}|${opacity}${shown.rimOnly ? '|rim' : ''}`;
 }
 
 /** The key a model read is kept by but for what is added for the effects it is drawn with and how opaque. */

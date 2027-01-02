@@ -31,10 +31,10 @@
   >
     <div
       data-part="top"
-      [class.pointer-events-auto]="!isLocked() || reachesDoor() || pressable()"
+      [class.pointer-events-auto]="!isInert()"
       [class.cursor-grab]="!isLocked()"
       [class.cursor-pointer]="(reachesDoor() || pressable()) && isLocked()"
-      [appHudPlace]="{ owner: id, part: 'top' }"
+      [appHudPlace]="{ owner: id, part: 'top', inert: isInert(), unseen: true }"
     ></div>
     @if (!isLocked()) {
       @defer (on immediate) {

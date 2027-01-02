@@ -5,7 +5,7 @@ import { PickTarget } from '@axe/domain/tabletop/pick/pick-index';
 import { SurfaceDims, SurfaceFrame, surfaceWorldBox } from '@axe/domain/tabletop/surface-space';
 import { surfaceKeyOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { terrainSlopeRoofOf, terrainTopOutline, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
+import { hasLevelTop, terrainTopOutline, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
 
 /** The layer terrain is picked on. */
 export const TERRAIN_PICK_LAYER = 'terrain';
@@ -40,13 +40,14 @@ export function terrainPickShape(terrain: Terrain, gridSize: number, gridType: G
   const outline = terrainTopOutline(terrain, gridSize, gridType).map((point) =>
     placed(terrain, gridSize, door ? movedByDoor(door, point.x, point.y) : point)
   );
-  const slopes = terrainSlopeRoofOf(terrain, gridSize, gridType) !== null;
   return {
     kind: 'prism',
     outline,
     base,
     top,
-    roofAt: slopes ? (x, y) => terrainTopPxAt(terrain, gridSize, gridType, x, y) + groundLiftPx : undefined,
+    roofAt: hasLevelTop(terrain, gridSize, gridType)
+      ? undefined
+      : (x, y) => terrainTopPxAt(terrain, gridSize, gridType, x, y) + groundLiftPx,
   };
 }
 

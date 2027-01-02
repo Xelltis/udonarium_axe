@@ -1,8 +1,8 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { computeLitCells } from '@axe/domain/tabletop/lit-cells';
-import { Point, segmentClear, segmentsAbove } from '@axe/domain/tabletop/los/segments';
+import { Point, segmentClear } from '@axe/domain/tabletop/los/segments';
 import { computeVisibilityPolygon } from '@axe/domain/tabletop/los/visibility-polygon';
-import { cullSegments, occludersOf } from '@axe/domain/tabletop/vision-scene/light-reach';
+import { cullSegments, occludersOf, segmentsUnder } from '@axe/domain/tabletop/vision-scene/light-reach';
 import {
   clamp01,
   floorRadii,
@@ -11,6 +11,7 @@ import {
   withinCone,
 } from '@axe/domain/tabletop/vision-scene/light-shape';
 import {
+  LightSegment,
   OverlayPlan,
   OverlayShape,
   OverlayVision,
@@ -31,7 +32,7 @@ const SHADOW_SPREAD = 2.2;
 const TWO_PI = Math.PI * 2;
 
 function lightClipPolygon(scene: VisionScene, light: SceneLight, radius: number = light.dimPx): Point[] | undefined {
-  const occluders = occludersOf(scene, light, true).overhead;
+  const occluders = segmentsUnder(occludersOf(scene, light, true).overhead, light.z);
   if (occluders.length === 0) return undefined;
   return computeVisibilityPolygon(light.x, light.y, occluders, radius, LIGHT_SAMPLE_COUNT);
 }
@@ -40,12 +41,13 @@ function coneFloorFootprint(
   scene: VisionScene,
   light: SceneLight
 ): { cx: number; cy: number; maxR: number; points: Point[] } | null {
-  const pool = lightFloorPool(light);
+  const floorPx = light.floorPx ?? 0;
+  const pool = lightFloorPool(light, floorPx);
   if (!pool) return null;
   const { cx, cy } = pool;
   // The pool can sit off to one side of the light, so the box has to hold both.
   const occluders = cullSegments(
-    occludersOf(scene, light, true).overhead,
+    segmentsUnder(occludersOf(scene, light, true).overhead, light.z),
     Math.min(light.x, cx - light.dimPx),
     Math.min(light.y, cy - light.dimPx),
     Math.max(light.x, cx + light.dimPx),
@@ -63,8 +65,8 @@ function coneFloorFootprint(
       const mid = (lo + hi) / 2;
       const px = cx + dx * mid;
       const py = cy + dy * mid;
-      const inCone = withinCone(light, px, py, 0);
-      const inReach = Math.hypot(px - light.x, py - light.y, light.z) <= light.dimPx;
+      const inCone = withinCone(light, px, py, floorPx);
+      const inReach = Math.hypot(px - light.x, py - light.y, light.z - floorPx) <= light.dimPx;
       const clear = occluders.length === 0 || segmentClear(light.x, light.y, px, py, occluders);
       if (inCone && inReach && clear) lo = mid;
       else hi = mid;
@@ -76,7 +78,36 @@ function coneFloorFootprint(
   return { cx, cy, maxR, points };
 }
 
+/**
+ * How many shapes of lights are kept among one lot of walls: those of a table of lamps, and of the last places of one
+ * carried.
+ */
+const SHAPES_KEPT = 256;
+
+/**
+ * The shapes of the lights worked out among each lot of walls, by all that is told of the light; null for one that
+ * lights no floor.
+ */
+const keptShapes = new WeakMap<readonly LightSegment[], Map<string, OverlayShape | null>>();
+
+/**
+ * The pool a light lays on the floor, as it was worked out before for the very same light among the very same walls. A
+ * table is looked at anew with every step of a piece on it, while hardly any of its lamps has moved, and to feel for the
+ * edge of a pool is the dearest part of it. Nothing else of the scene has a say in it, the pieces' shadows being laid over it.
+ */
 function lightOverlayShape(scene: VisionScene, light: SceneLight): OverlayShape | null {
+  let shapes = keptShapes.get(scene.lightSegments);
+  if (!shapes) keptShapes.set(scene.lightSegments, (shapes = new Map()));
+  const told = JSON.stringify(light);
+  const known = shapes.get(told);
+  shapes.delete(told);
+  const shape = known === undefined ? shapeOfLight(scene, light) : known;
+  shapes.set(told, shape);
+  if (shapes.size > SHAPES_KEPT) shapes.delete(shapes.keys().next().value!);
+  return shape;
+}
+
+function shapeOfLight(scene: VisionScene, light: SceneLight): OverlayShape | null {
   if (light.angle < 360) {
     const fp = coneFloorFootprint(scene, light);
     if (!fp) return null;
@@ -94,7 +125,7 @@ function lightOverlayShape(scene: VisionScene, light: SceneLight): OverlayShape 
       animation: light.animation,
     };
   }
-  const { brightFloor, dimFloor } = floorRadii(light);
+  const { brightFloor, dimFloor } = floorRadii(light, light.floorPx);
   if (dimFloor < 1) return null;
   return {
     x: light.x,
@@ -185,7 +216,7 @@ export function computeOverlayPlan(scene: VisionScene, viewer: SceneViewer, visi
           : computeVisibilityPolygon(
               source.x,
               source.y,
-              segmentsAbove(scene.sightSegments, source.z),
+              segmentsUnder(scene.sightSegments, source.z),
               reach,
               VISION_SAMPLE_COUNT
             );

@@ -1048,6 +1048,7 @@ describe('DungeonBuildService', () => {
         expect(built!.altitude).toBeGreaterThan(0);
         expect(built!.lightColor).toBe(planned.color);
         expect(built!.imageFile.identifier).toContain('light_fluorescent');
+        expect(built!.lightAnimation).toBe('none');
       }
     });
 

@@ -12,6 +12,8 @@ export interface PlacingThing {
   readonly make: (position: PointerCoordinate) => void;
   /** Where the table puts it, behind it or beside it, for a thing that does not stand at the point it is made at. */
   readonly standsByItself?: 'behind' | 'beside';
+  /** Whether it stays held ready once it is put down, for another to be put down with the next press. */
+  readonly staysHeld?: boolean;
 }
 
 /** How somebody took a thing up to place it, which decides where the next step is offered. */
@@ -71,11 +73,11 @@ export class PlacingService {
     thing.make(this.tablePick.landingAt(pageX, pageY));
   }
 
-  /** Puts the thing held ready down under a place on the screen, and lets go of it. */
+  /** Puts the thing held ready down under a place on the screen, and lets go of it, but for one that stays held. */
   putDown(pageX: number, pageY: number): void {
     const thing = this.held();
     if (!thing) return;
-    this.disarm();
+    if (!thing.staysHeld) this.disarm();
     this.place(thing, pageX, pageY);
   }
 

@@ -21,6 +21,7 @@ import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -93,6 +94,7 @@ export class FreeMovePlanService {
   private readonly history = inject(TableHistoryService);
   private readonly zones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly interrupts = inject(MoveInterruptService);
   private readonly ride = inject(RideService);
   private readonly objectChange = inject(ObjectChangeService);
@@ -430,7 +432,7 @@ export class FreeMovePlanService {
     return {
       budgetPx,
       start: zones?.startPoint ?? pieceCentreOf(character, table.gridSize),
-      blocks: terrainMoveBlocks(table.terrains, table.gridSize, character.size),
+      blocks: terrainMoveBlocks(this.storeys.builtAround(character, table.terrains), table.gridSize, character.size),
       zones,
       ground: surface.isFlat ? null : { surface, gridSize: table.gridSize },
     };

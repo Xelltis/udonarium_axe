@@ -1,11 +1,13 @@
+import { IMAGE_TILE_CELLS } from '@axe/domain/map-editor/textures';
+
 const MIN_TILE = 128;
 
 /**
  * Makes a repeating fill from a texture picture.
  *
  * One tile of the picture spans as many cells as `tileCells` says before the fill's own scale, two
- * where it is left out, and the rotation is in degrees. Null where the canvas cannot make a pattern from
- * the picture.
+ * where it is left out, and the rotation is in degrees. It is laid from the corner of the map, or from the
+ * point `from` says, in cells. Null where the canvas cannot make a pattern from the picture.
  */
 export function createImageTexturePattern(
   ctx: CanvasRenderingContext2D,
@@ -13,7 +15,8 @@ export function createImageTexturePattern(
   cellPx: number,
   scale = 1,
   rotation = 0,
-  tileCells = 2
+  tileCells = IMAGE_TILE_CELLS,
+  from: { readonly x: number; readonly y: number } = { x: 0, y: 0 }
 ): CanvasPattern | null {
   if (!ctx || typeof ctx.createPattern !== 'function' || !image) return null;
   let pattern: CanvasPattern | null;
@@ -29,7 +32,12 @@ export function createImageTexturePattern(
     const span = tileCells * (cellPx > 0 ? cellPx : MIN_TILE);
     const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
     const safeRotation = Number.isFinite(rotation) ? rotation : 0;
-    pattern.setTransform(new DOMMatrix().rotate(safeRotation).scale((safeScale * span) / imageWidth));
+    pattern.setTransform(
+      new DOMMatrix()
+        .translate(from.x * cellPx, from.y * cellPx)
+        .rotate(safeRotation)
+        .scale((safeScale * span) / imageWidth)
+    );
   }
   return pattern;
 }

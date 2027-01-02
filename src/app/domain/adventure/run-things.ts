@@ -1,3 +1,4 @@
+import { keptOfBlocks } from '@axe/domain/adventure/kept-blocks';
 import { listOf, parsed, recordOf, whole } from '@axe/domain/adventure/run-text';
 import { type BattleGround, hasLine } from '@axe/domain/rules5e/battle-ground';
 import type { DungeonLayout, FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
@@ -88,16 +89,49 @@ export function thingsOfLayout({
   return [...(hasStairs ? [stairs] : []), ...touched];
 }
 
-/** The block a thing stands as, the one nearest the floor about its middle, or null where it is gone. */
+/** Where the middle of each of some blocks is, by how many pixels a cell is, and by the half of a cell that is nearest. */
+const byMiddles = keptOfBlocks((cellPx: number, blocks) => {
+  const found = new Map<string, { block: Terrain; x: number; y: number }[]>();
+  for (const block of blocks) {
+    const x = block.location.x + (block.width * cellPx) / 2;
+    const y = block.location.y + (block.depth * cellPx) / 2;
+    const key = nearestHalf(x / cellPx, y / cellPx);
+    const there = found.get(key);
+    if (there) there.push({ block, x, y });
+    else found.set(key, [{ block, x, y }]);
+  }
+  return found;
+});
+
+/** The half of a cell nearest a point told in cells, as the middle of anything as wide as so many whole cells is on one. */
+function nearestHalf(x: number, y: number): string {
+  return `${Math.round(x * 2)}:${Math.round(y * 2)}`;
+}
+
+/**
+ * What tells the block each thing stands as among those of a floor, the one nearest the floor about its middle, or null
+ * where it is gone. Where the blocks stand is read once for all the things asked about.
+ */
+export function blocksByThing(
+  blocks: readonly Terrain[],
+  cellPx: number
+): (thing: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>) => Terrain | null {
+  const stood = byMiddles(cellPx, blocks);
+  return ({ x, y, w, h }) => {
+    const [midX, midY] = [(x + w / 2) * cellPx, (y + h / 2) * cellPx];
+    const near = stood.get(nearestHalf(x + w / 2, y + h / 2)) ?? [];
+    const there = near.filter((one) => Math.abs(one.x - midX) < cellPx / 4 && Math.abs(one.y - midY) < cellPx / 4);
+    return there.map(({ block }) => block).sort((a, b) => a.altitude - b.altitude)[0] ?? null;
+  };
+}
+
+/** The block one thing stands as (see {@link blocksByThing}). */
 export function blockOf(
   blocks: readonly Terrain[],
-  { x, y, w, h }: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>,
+  thing: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>,
   cellPx: number
 ): Terrain | null {
-  const isInMiddle = ({ location, width, depth }: Terrain): boolean =>
-    Math.abs(location.x + (width * cellPx) / 2 - (x + w / 2) * cellPx) < cellPx / 4 &&
-    Math.abs(location.y + (depth * cellPx) / 2 - (y + h / 2) * cellPx) < cellPx / 4;
-  return blocks.filter(isInMiddle).sort((a, b) => a.altitude - b.altitude)[0] ?? null;
+  return blocksByThing(blocks, cellPx)(thing);
 }
 
 /** Reads the things of a floor, one that names no kind this version knows left out. */

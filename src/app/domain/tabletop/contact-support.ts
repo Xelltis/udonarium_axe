@@ -27,6 +27,8 @@ export interface ContactFootprint {
   topAt?: (x: number, y: number) => number;
   /** What this footprint belongs to, so a piece can keep to the surface it is already on. */
   identifier?: string;
+  /** How far the raised ground lifts what this is of, in pixels; its heights are told without it. */
+  liftPx?: number;
 }
 
 export interface ContactRider {
@@ -38,9 +40,13 @@ export interface ContactRider {
   restingOn?: string;
 }
 
-/** Where a dragged piece rests, and what it is resting on. */
+/**
+ * Where a dragged piece rests, over the ground under it, and what it is resting on. `kept` is the height it is kept at
+ * there: over what lifts the thing it rests on, which is the same but where the ground lifts that by more or by less.
+ */
 export interface ContactSupport {
   z: number;
+  kept: number;
   on?: string;
 }
 
@@ -54,14 +60,19 @@ const FLAT_ON_THE_FLOOR: ContactRider = { altitudePx: 0, thicknessPx: 0, ridesUp
  *
  * The floor counts, as does the top of each climbable footprint under the centre. A level is
  * left out when the piece, at its own thickness, would push into something hanging above it.
+ * Every height is told over the ground at the point, which stands `groundPx` over the board.
  */
 export function contactRestLevels(
   footprints: readonly ContactFootprint[],
   centerX: number,
   centerY: number,
-  rider: ContactRider = FLAT_ON_THE_FLOOR
+  rider: ContactRider = FLAT_ON_THE_FLOOR,
+  groundPx = 0
 ): number[] {
-  const under = footprintsUnder(footprints, centerX, centerY);
+  return restLevelsOf(footprintsUnder(footprints, centerX, centerY, groundPx), rider);
+}
+
+function restLevelsOf(under: readonly ContactFootprint[], rider: ContactRider): number[] {
   const levels = new Set<number>();
   for (const level of contactLevels(under)) {
     if (riderFits(under, rider, level)) levels.add(level);
@@ -110,15 +121,17 @@ export function findContactSupportZ(
  *
  * A piece already resting on something keeps to that thing's surface while it is still under
  * it, rising as well as falling, so one dragged along a ramp walks up and down the ramp rather
- * than stepping off it into the air or onto the floor.
+ * than stepping off it into the air or onto the floor. The rider's height is told over the ground at
+ * the point, as the answer is, which stands `groundPx` over the board.
  */
 export function findContactSupport(
   footprints: readonly ContactFootprint[],
   centerX: number,
   centerY: number,
-  rider: ContactRider = FLAT_ON_THE_FLOOR
+  rider: ContactRider = FLAT_ON_THE_FLOOR,
+  groundPx = 0
 ): ContactSupport {
-  const under = footprintsUnder(footprints, centerX, centerY);
+  const under = footprintsUnder(footprints, centerX, centerY, groundPx);
   const stayingOn = under.find(
     (footprint) =>
       footprint.climbable !== false &&
@@ -126,9 +139,9 @@ export function findContactSupport(
       footprint.identifier === rider.restingOn &&
       riderFits(under, rider, footprint.topZ)
   );
-  if (stayingOn) return { z: stayingOn.topZ, on: stayingOn.identifier };
+  if (stayingOn) return supportOn(stayingOn, stayingOn.topZ, groundPx);
 
-  const levels = contactRestLevels(footprints, centerX, centerY, rider);
+  const levels = restLevelsOf(under, rider);
   const standingAt = contactBottomAt(rider, rider.restingZ);
   // A piece held above the ground reads that height as clearance rather than as a step it has
   // taken, so what it flies over is not something to come to rest on top of.
@@ -142,34 +155,47 @@ export function findContactSupport(
       nearest = level;
     }
   }
-  if (nearest !== null) return { z: nearest, on: restingOnAt(under, nearest) };
+  if (nearest !== null) return supportOn(restingOnAt(under, nearest), nearest, groundPx);
 
   let highest = 0;
   for (const footprint of under) {
     if (footprint.climbable === false) continue;
     if (footprint.topZ > highest) highest = footprint.topZ;
   }
-  return { z: highest, on: restingOnAt(under, highest) };
+  return supportOn(restingOnAt(under, highest), highest, groundPx);
+}
+
+function supportOn(footprint: ContactFootprint | undefined, z: number, groundPx: number): ContactSupport {
+  const kept = footprint ? z + groundPx - (footprint.liftPx ?? groundPx) : z;
+  return { z, kept, on: footprint?.identifier };
 }
 
 /** What holds a piece up at this height, of the things under it. */
-function restingOnAt(under: readonly ContactFootprint[], level: number): string | undefined {
+function restingOnAt(under: readonly ContactFootprint[], level: number): ContactFootprint | undefined {
   for (const footprint of under) {
     if (footprint.climbable === false) continue;
-    if (Math.abs(footprint.topZ - level) <= CONTACT_EPSILON_PX) return footprint.identifier;
+    if (Math.abs(footprint.topZ - level) <= CONTACT_EPSILON_PX) return footprint;
   }
   return undefined;
 }
 
+/** What lies under a point, its heights told over the ground there. */
 function footprintsUnder(
   footprints: readonly ContactFootprint[],
   centerX: number,
-  centerY: number
+  centerY: number,
+  groundPx: number
 ): ContactFootprint[] {
   const under: ContactFootprint[] = [];
   for (const footprint of footprints) {
     if (!footprintCovers(footprint, centerX, centerY)) continue;
-    under.push(footprint.topAt ? { ...footprint, topZ: footprint.topAt(centerX, centerY) } : footprint);
+    const over = (footprint.liftPx ?? groundPx) - groundPx;
+    const topZ = footprint.topAt?.(centerX, centerY) ?? footprint.topZ;
+    under.push(
+      over === 0 && topZ === footprint.topZ
+        ? footprint
+        : { ...footprint, topZ: topZ + over, bottomZ: footprint.bottomZ + over }
+    );
   }
   return under;
 }

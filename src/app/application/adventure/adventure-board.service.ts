@@ -31,7 +31,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME, saidNameOf } from '@axe/domain/character/hidden-name';
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { homeOf } from '@axe/domain/rules5e/battle';
-import { footprintOf } from '@axe/domain/rules5e/battle-ground';
+import { footprintOf, shareLines } from '@axe/domain/rules5e/battle-ground';
 import { canSee, mindsLight } from '@axe/domain/rules5e/conditions';
 import { withSeals } from '@axe/domain/rules5e/door-spells';
 import { isNightAt } from '@axe/domain/rules5e/item-charges';
@@ -154,11 +154,15 @@ export class AdventureBoardService {
       land,
       isKnown: (cell) => this.isExploredAt(table, cell),
     });
-    battle.remains = [...remainsOf(run, pieces, grid, shelf), ...bonesOfTable(grid, terrains)];
+    battle.remains = [
+      ...remainsOf(run, pieces, grid, shelf),
+      ...bonesOfTable(grid, terrains).map((one) => ({ ...one })),
+    ];
     battle.carcasses = carcassesOf(run, pieces, shelf);
     battle.objects = objectsOfTable(run, grid, terrains);
     battle.isNight = isNightAt(readRunTime(run.storyTime).now);
     battle.asking = this.deeds.askedOn(cast);
+    shareLines(battle.ground);
     const seen = new Set<string>();
     const board = { run, table, grid, shelf, words, cast, battle, seen };
     this.shade(
@@ -220,6 +224,7 @@ export class AdventureBoardService {
       return level < SEEN_BY ? 'dark' : level < BRIGHT_FROM ? 'dim' : 'bright';
     };
     battle.ground = darkenGround(battle.ground, lightOn, cells);
+    shareLines(battle.ground);
   }
 
   /**

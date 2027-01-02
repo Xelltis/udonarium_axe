@@ -8,6 +8,7 @@ import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { SurfaceLean, terrainLeanAt, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
+import { treadThickPx, windsUp } from '@axe/domain/tabletop/winding-stair';
 
 /**
  * Whether a block is something a piece walked at ends up standing on top of: never one that lets
@@ -87,14 +88,34 @@ function highestTopAt(
 }
 
 /** How much room, in cells, a piece has to have over its head to walk under something. */
-const HEAD_ROOM_CELLS = 1;
+export const HEAD_ROOM_CELLS = 1;
 
 /**
- * How high a piece walking at a point from a height stands there, with no ground raised.
+ * Where a piece sets out from, for how high it comes to stand: the height it is kept at, over the ground or over what
+ * lifts the block it stands on, and how far the raised ground lifts it there (`pieceGroundLiftAt`), in table pixels.
+ */
+export interface StandingFrom {
+  readonly ground: GroundSurface;
+  readonly liftPx: number;
+}
+
+const ON_FLAT_GROUND: StandingFrom = { ground: FLAT_GROUND, liftPx: 0 };
+
+/** What a piece may stand on at a point: how high over the board it is, and the height a piece on it is kept at. */
+interface Footing {
+  readonly over: number;
+  readonly kept: number;
+}
+
+/**
+ * How high a piece walking at a point from a height is kept there: how high it stands over the ground, or over what
+ * lifts the block it stands on.
  *
  * The same as {@link landingHeightAt}, but that what hangs over the way, its top out of reach of one
  * step and room enough under it, as an arch or a bridge, is walked under rather than got up onto. One
- * already up there, or coming up to it by steps, walks on along the top of it.
+ * already up there, or coming up to it by steps, walks on along the top of it. On raised ground the heights
+ * are held against one another over the board, so that a bridge from cliff to cliff is walked onto from the
+ * top of one, and under from the foot of it.
  */
 export function walkedHeightAt(
   terrains: readonly Terrain[],
@@ -102,23 +123,27 @@ export function walkedHeightAt(
   x: number,
   y: number,
   gridType: GridType,
-  fromPx: number
+  fromPx: number,
+  from: StandingFrom = ON_FLAT_GROUND
 ): number {
-  let standing = 0;
-  const overhead: { readonly foot: number; readonly top: number }[] = [];
+  const setOut = fromPx + from.liftPx;
+  let standing = floorAt(from.ground, gridSize, x, y);
+  const overhead: { readonly foot: number; readonly top: Footing }[] = [];
   for (const terrain of terrains) {
     if (!canBeStoodOn(terrain) || !terrainCovers(terrain, gridSize, x, y)) continue;
-    const top = terrainTopPxAt(terrain, gridSize, gridType, x, y);
-    const isOutOfReach = top > fromPx && !isWalkableStep(top, fromPx, gridSize);
-    if (isOutOfReach && terrain.altitude >= HEAD_ROOM_CELLS) overhead.push({ foot: terrain.altitude * gridSize, top });
-    else standing = Math.max(standing, top);
+    const top = topAt(from.ground, terrain, gridSize, gridType, x, y);
+    const isOutOfReach = top.over > setOut && !isWalkableStep(top.over, setOut, gridSize);
+    const under = undersideOf(terrain, top.kept, gridSize);
+    const foot = under + (top.over - top.kept);
+    if (isOutOfReach && under >= HEAD_ROOM_CELLS * gridSize - LEVEL_TOLERANCE_PX) overhead.push({ foot, top });
+    else standing = higherOf(standing, top);
   }
-  const hasRoom = overhead.every(({ foot }) => foot - standing >= HEAD_ROOM_CELLS * gridSize - LEVEL_TOLERANCE_PX);
-  return hasRoom ? standing : Math.max(standing, ...overhead.map(({ top }) => top));
+  const hasRoom = overhead.every(({ foot }) => foot - standing.over >= HEAD_ROOM_CELLS * gridSize - LEVEL_TOLERANCE_PX);
+  return (hasRoom ? standing : overhead.map(({ top }) => top).reduce(higherOf, standing)).kept;
 }
 
 /**
- * How high a piece carried over a point from a height stands on what it could get onto there: the
+ * How high a piece carried over a point from a height is kept on what it could get onto there: the
  * highest top no higher than one step up from that height, or the floor. What stands too high to step
  * onto, as a wall, it stands at the foot of rather than on top of, and what hangs out of reach overhead
  * it stands under.
@@ -129,15 +154,47 @@ export function footingHeightAt(
   x: number,
   y: number,
   gridType: GridType,
-  fromPx: number
+  fromPx: number,
+  from: StandingFrom = ON_FLAT_GROUND
 ): number {
-  let standing = 0;
+  const setOut = fromPx + from.liftPx;
+  let standing = floorAt(from.ground, gridSize, x, y);
   for (const terrain of terrains) {
     if (!canBeStoodOn(terrain) || !terrainCovers(terrain, gridSize, x, y)) continue;
-    const top = terrainTopPxAt(terrain, gridSize, gridType, x, y);
-    if (top <= fromPx || isWalkableStep(top, fromPx, gridSize)) standing = Math.max(standing, top);
+    const top = topAt(from.ground, terrain, gridSize, gridType, x, y);
+    if (top.over <= setOut || isWalkableStep(top.over, setOut, gridSize)) standing = higherOf(standing, top);
   }
-  return standing;
+  return standing.kept;
+}
+
+/**
+ * How high the underside of a block is at a point its top stands so high at, as both are kept: that of the tread there
+ * for a stair that winds.
+ */
+function undersideOf(terrain: Terrain, topPx: number, gridSize: number): number {
+  return windsUp(terrain) ? topPx - treadThickPx(terrain, gridSize) : terrain.altitude * gridSize;
+}
+
+/** The ground at a point, as something to stand on. */
+function floorAt(ground: GroundSurface, gridSize: number, x: number, y: number): Footing {
+  return { over: ground.isFlat ? 0 : ground.heightAt(x / gridSize, y / gridSize) * gridSize, kept: 0 };
+}
+
+/** The top of a block at a point, as something to stand on. */
+function topAt(
+  ground: GroundSurface,
+  terrain: Terrain,
+  gridSize: number,
+  gridType: GridType,
+  x: number,
+  y: number
+): Footing {
+  const kept = terrainTopPxAt(terrain, gridSize, gridType, x, y);
+  return { over: kept + groundLiftOfBlock(ground, gridSize, terrain), kept };
+}
+
+function higherOf(a: Footing, b: Footing): Footing {
+  return b.over > a.over ? b : a;
 }
 
 /**

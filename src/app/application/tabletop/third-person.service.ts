@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
@@ -65,6 +66,7 @@ export class ThirdPersonService {
   private readonly pick = inject(TablePickService);
   private readonly ground = inject(StandingGroundService);
   private readonly motion = inject(MotionService);
+  private readonly storeys = inject(StoreyViewService);
 
   private readonly followed = signal(readLocal(STORAGE_KEYS.tableFollow) ?? '');
   private readonly orbitNow = signal<ThirdPersonOrbit>(DEFAULT_THIRD_PERSON_ORBIT);
@@ -86,7 +88,7 @@ export class ThirdPersonService {
 
   readonly following = computed(() => this.piece() !== null);
 
-  /** Where the camera looks now and which way: over the middle of the piece, the way it faces, turned as far as the camera is turned round it. */
+  /** Where the camera looks now and which way, before it is turned round: over the middle of the piece, the way it faces. */
   private readonly aim = computed<Aim | null>(
     () => {
       const piece = this.piece();
@@ -97,7 +99,7 @@ export class ThirdPersonService {
       const foot = piece.posZ + piece.altitude * g + Math.max(0, this.ground.heightPxAt(middle.x, middle.y));
       return {
         point: { x: middle.x, y: middle.y, z: foot + AIM_HEIGHT_CELLS * g },
-        yawDeg: piece.rotate + this.orbitNow().turnDeg,
+        yawDeg: piece.rotate,
       };
     },
     { equal: sameAim }
@@ -111,27 +113,36 @@ export class ThirdPersonService {
     return !roof || !grid ? NO_CEILINGS : firstPersonCeilings(roof, grid, -Infinity);
   });
 
+  /**
+   * Where the camera looks as it is shown, turned round the piece as far as it is turned. The piece is glided after as it
+   * walks and turns; how far the camera is turned round it is not, for it to go as the hand that turns it does.
+   */
+  private readonly looked = computed<Aim | null>(() => {
+    const shown = this.shown();
+    return shown && { point: shown.point, yawDeg: shown.yawDeg + this.orbitNow().turnDeg };
+  });
+
   /** How far back the camera stands now, in table pixels, or null while no piece is followed. */
   private readonly boom = computed<number | null>(() => {
-    const shown = this.shown();
+    const looked = this.looked();
     const table = this.firstPerson.table();
-    if (!shown || !table || table.gridSize <= 0) return null;
-    return this.boomFor(shown, this.orbitNow(), table.gridSize);
+    if (!looked || !table || table.gridSize <= 0) return null;
+    return this.boomFor(looked, this.orbitNow(), table.gridSize);
   });
 
   /** The table's camera, standing back from the piece, or null while no piece is followed. */
   readonly view = computed<TableCameraView | null>(
     () => {
-      const shown = this.shown();
+      const looked = this.looked();
       const boom = this.boom();
       this.camera.layoutVersion();
       const layout = this.camera.layout;
-      if (!shown || boom === null || !layout) return null;
+      if (!looked || boom === null || !layout) return null;
       const orbit = this.orbitNow();
-      const eye = eyeBackFrom(shown.point, shown.yawDeg, orbit.downDeg, boom);
+      const eye = eyeBackFrom(looked.point, looked.yawDeg, orbit.downDeg, boom);
       return thirdPersonCameraView(
         eye,
-        shown.yawDeg,
+        looked.yawDeg,
         orbit.downDeg,
         layout,
         perspectiveForFov(layout.height, THIRD_PERSON_FOV_DEG)
@@ -141,6 +152,7 @@ export class ThirdPersonService {
   );
 
   constructor() {
+    effect(() => this.storeys.follows.set(this.piece()?.identifier ?? null));
     effect(() => {
       const aim = this.aim();
       untracked(() => this.glideTo(aim));

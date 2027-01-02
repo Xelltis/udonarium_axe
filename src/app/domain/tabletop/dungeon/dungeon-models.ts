@@ -14,6 +14,7 @@ export const DUNGEON_KIT_IDS = [
   'wall_sandTomb',
   'wall_illegalBar',
   'wall_neonBar',
+  'wall_starship',
   'wall_abandonedBuilding',
   'wall_containerWarehouse',
   'wall_sewer',
@@ -52,6 +53,38 @@ export const AGED_FURNISHINGS = [
   'wardrobe',
   'weaponRack',
   'writingDesk',
+  'grandStair',
+  'mirrorMantel',
+  'chandelier',
+  'tallClock',
+  'longTable',
+  'highChair',
+  'landscapePicture',
+  'billiardTable',
+  'portico',
+  'kitchenRange',
+  'parlourPalm',
+  'tansu',
+  'zataku',
+  'byobu',
+  'tokonoma',
+  'futon',
+  'irori',
+  'kamado',
+  'schoolDesk',
+  'teacherDesk',
+  'blackboard',
+  'shoeLockers',
+  'scienceTable',
+  'grandPiano',
+  'vaultingBox',
+  'ballCart',
+  'canopyBed',
+  'chestWood',
+  'cupboard',
+  'shelfGoods',
+  'flourSacks',
+  'handWash',
 ] as const satisfies readonly FurnishingId[];
 
 export type AgedFurnishing = (typeof AGED_FURNISHINGS)[number];
@@ -60,6 +93,9 @@ export type AgedFurnishing = (typeof AGED_FURNISHINGS)[number];
 export const DUNGEON_STAIR_IDS = ['stone_stairsUp', 'stone_stairsDown'] as const;
 
 export type DungeonStairId = (typeof DUNGEON_STAIR_IDS)[number];
+
+/** How tall the model of each stair stands, in cells: a flight up, and the kerb round a well in the floor. */
+export const STAIR_HEIGHTS: Readonly<Record<DungeonStairId, number>> = { stone_stairsUp: 1.12, stone_stairsDown: 0.2 };
 
 /** The furniture of an old dark place that is bundled again as it is once somebody has been at it. */
 export const OPENED_FURNISHINGS = [

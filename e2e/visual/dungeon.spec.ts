@@ -14,6 +14,12 @@ import {
   snap,
 } from './fixtures';
 
+/**
+ * What the page's randomness is started over from as a map is generated: not what it was started from as the page was
+ * opened, whose numbers would come again. The scene tells its parts apart by numbers drawn from it, and two of the
+ * same number were taken for one, the board being left without its picture.
+ */
+const GENERATED_FROM = 0x51ed270b;
 /** The same dungeon every run: the generator lays rooms and walls out from the seed alone. */
 const SEED = '1278372739';
 /** Few rooms, so a board a software rasteriser has to draw stays small enough to settle. */
@@ -70,7 +76,7 @@ async function buildDungeon(page: Page, gridLabel: string, atmosphere?: string, 
   }
   await typeInto(page, panel.locator('input[name="room-count-number"]'), rooms);
   await typeInto(page, panel.locator('#seed'), SEED);
-  await clickSeeded(panel.getByRole('button', { name: '生成する' }));
+  await clickSeeded(panel.getByRole('button', { name: '生成する' }), GENERATED_FROM);
   const goTo = panel.getByRole('button', { name: 'このテーブルへ移動' });
   await settleUntilVisible(page, goTo, 120000);
   await goTo.click();
@@ -188,7 +194,7 @@ async function buildSettlement(page: Page, mood: string, seed: string, gridLabel
   await panel.getByRole('button', { name: mood, exact: true }).click();
   await settle(page);
   await typeInto(page, panel.locator('#seed'), seed);
-  await clickSeeded(panel.getByRole('button', { name: '生成する' }));
+  await clickSeeded(panel.getByRole('button', { name: '生成する' }), GENERATED_FROM);
   const goTo = panel.getByRole('button', { name: 'このテーブルへ移動' });
   await settleUntilVisible(page, goTo, 120000);
   await goTo.click();

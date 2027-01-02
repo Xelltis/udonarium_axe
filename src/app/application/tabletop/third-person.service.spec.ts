@@ -119,6 +119,24 @@ describe('ThirdPersonService', () => {
     expect(service.view()!.rotateZ).toBeCloseTo(before.rotateZ - 90, 3);
   });
 
+  it('goes round the piece as it is turned by hand, and glides only after the piece itself', async () => {
+    const { service, piece } = following();
+    vi.mocked(TestBed.inject(MotionService).enabled).mockReturnValue(true);
+    const before = service.view()!.rotateZ;
+
+    service.turnBy(30, 0);
+    TestBed.tick();
+    expect(service.view()!.rotateZ).toBeCloseTo(before - 30, 6);
+
+    piece.rotate = 90;
+    TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+    TestBed.tick();
+    service.turnBy(10, 0);
+    TestBed.tick();
+    expect(service.view()!.rotateZ).toBeCloseTo(before - 40, 6);
+    await vi.waitFor(() => expect(service.view()!.rotateZ).toBeCloseTo(before - 130, 6));
+  });
+
   it('leaves the camera out where a block stands ahead of the piece rather than behind it', () => {
     const wall = Terrain.create('壁', 12, 1, 3, 'stone', 'slab');
     wall.location = { name: 'table', x: 0, y: 3 * GRID };

@@ -12,6 +12,7 @@ import {
   hasSight,
   openGround,
   reachOf,
+  shareLines,
   wayTo,
 } from '@axe/domain/rules5e/battle-ground';
 
@@ -116,6 +117,30 @@ describe('the ground of a fight', () => {
     const ground = drawn('..#..', '..#..', '.....');
     expect(hasLine(ground, one(0), one(4))).toBe(false);
     expect(hasLine(ground, one(10), one(14))).toBe(true);
+  });
+
+  it('draws no line anew on a board read again with its walls as they were, and every one where they are not', () => {
+    const looksAt = (row: string, more: Partial<BattleGround> = {}, isShared = true): [boolean, boolean] => {
+      const ground = { ...drawn('.....', row, '.....'), ...more };
+      if (isShared) shareLines(ground);
+      const drawnOn = vi.spyOn(Math, 'sign');
+      const sees = hasSight(ground, one(2), one(12));
+      const isDrawn = drawnOn.mock.calls.length > 0;
+      drawnOn.mockRestore();
+      return [sees, isDrawn];
+    };
+    expect(looksAt('~.#~.')).toEqual([false, true]);
+    expect(looksAt('..#.~')).toEqual([false, false]);
+    expect(looksAt('.#..~')).toEqual([true, true]);
+    expect(looksAt('..+..')).toEqual([false, true]);
+    expect(looksAt('~.#~.')).toEqual([false, false]);
+    expect(looksAt('..#..', { shells: [] })).toEqual([false, true]);
+    expect(looksAt('..#..', {}, false)).toEqual([false, true]);
+
+    const across = drawn('..#..', '.....', '.....');
+    const down = { ...openGround(3, 5), cells: across.cells.slice() };
+    for (const ground of [across, down]) shareLines(ground);
+    expect([hasSight(across, one(0), one(4)), hasSight(down, one(0), one(4))]).toEqual([false, true]);
   });
 
   it('counts cover by how much of somebody a corner hides, and bars as much as any', () => {

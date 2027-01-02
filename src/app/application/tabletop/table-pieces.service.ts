@@ -33,6 +33,7 @@ import {
   type PiecePictures,
 } from '@axe/application/tabletop/piece-drawings/piece-drawing';
 import { drawTextNote } from '@axe/application/tabletop/piece-drawings/text-note-drawing';
+import { PieceGlideService } from '@axe/application/tabletop/piece-glide.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceMotionsService, type PlayingPose } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePartPicturesService } from '@axe/application/tabletop/piece-part-pictures.service';
@@ -40,6 +41,7 @@ import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.s
 import { pointedLookOf, PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -128,9 +130,10 @@ interface StandingPiece<T> {
   readonly parts: readonly T[];
   /**
    * Draws the piece again where this seat moves it, or, given null, where it stands on a board this
-   * seat moves, which takes it along.
+   * seat moves, which takes it along. One a hand moves is drawn walking; one shown on its way from cell to cell is
+   * not, going as its object does.
    */
-  readonly again: (moving: TransientPlacement | null) => readonly T[];
+  readonly again: (moving: TransientPlacement | null, isInHand: boolean) => readonly T[];
 }
 
 /**
@@ -198,6 +201,7 @@ export class TablePiecesService {
   private readonly pictureSizes = inject(PictureSizeService);
   private readonly surfaces = inject(TableSurfaceService);
   private readonly vision = inject(VisionService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly links = inject(PieceLinksService);
   private readonly partPictures = inject(PiecePartPicturesService);
   private readonly pictureLooks = inject(PictureLookService);
@@ -206,6 +210,7 @@ export class TablePiecesService {
   private readonly topDownLook = inject(TopDownLookService);
   private readonly ground = inject(StandingGroundService);
   private readonly transient = inject(TransientPlacementService);
+  private readonly glides = inject(PieceGlideService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly theme = inject(ThemeService);
   private readonly objectStore = inject(ObjectStore);
@@ -266,6 +271,7 @@ export class TablePiecesService {
       return {
         gridSize: this.gridLook().gridSize,
         lookedThrough: followed?.near ? followed.owner : '',
+        followed: followed?.owner ?? '',
         bare: this.topDownLook.bare(),
       };
     },
@@ -485,16 +491,16 @@ export class TablePiecesService {
   }
 
   /**
-   * Whether this seat is shown a block, as the canvas draws it for this seat: not where the fog lies
-   * over the whole of it, and then drawn as its model where that is held here, or by its faces where
-   * any of them was given a picture or the seat sees what is kept back. A block given neither is glass,
-   * which stops what it stops while showing nothing, for the game master to wall a room in unseen: a
-   * seat it is not shown to does not press it, take it in, list it or open it, though a piece that seat
-   * moves is stopped by it and put on it all the same.
+   * Whether this seat is shown a block, as the canvas draws it for this seat: not over the storey of its building it is
+   * shown, nor where the fog lies over the whole of it, and then drawn as its model where that is held here, or by its
+   * faces where any of them was given a picture or the seat sees what is kept back. A block given neither is glass,
+   * which stops what it stops while showing nothing, for the game master to wall a room in unseen: a seat it is not
+   * shown to does not press it, take it in, list it or open it, though a piece that seat moves is stopped by it and put
+   * on it all the same.
    */
   isBlockShown(terrain: Terrain): boolean {
     const shows = !this.isGlass(terrain) || this.rolePermission.canSeeHidden();
-    return shows && !this.vision.isTerrainHiddenByFog(terrain);
+    return shows && this.storeys.isBlockShown(terrain) && !this.vision.isTerrainHiddenByFog(terrain);
   }
 
   /**
@@ -518,39 +524,44 @@ export class TablePiecesService {
     return !this.vision.isFloorBoxHiddenByFog(box, Number(picture.rotate) || 0);
   }
 
+  /** Whether a thing stands on a storey of its building this seat is shown (see `StoreyViewService`). */
+  private isOnStoreyShown(thing: TabletopObject): boolean {
+    return this.storeys.isPieceShown(thing);
+  }
+
   /** Whether this seat is shown a character: one it can see, drawn as itself rather than as part of a body. */
   private characterShown(character: GameCharacter): boolean {
-    return this.vision.isTokenVisible(character) && this.drawnAsItself(character);
+    return this.isOnStoreyShown(character) && this.vision.isTokenVisible(character) && this.drawnAsItself(character);
   }
 
   /** Whether this seat is shown a die, which is not on ground the fog keeps from it. */
   private dieShown(die: DiceSymbol): boolean {
-    return !this.vision.isPieceHiddenByFog(die, Math.max(0, die.size));
+    return this.isOnStoreyShown(die) && !this.vision.isPieceHiddenByFog(die, Math.max(0, die.size));
   }
 
   /** Whether this seat is shown a card, which is not on ground the fog keeps from it. */
   private cardShown(card: Card): boolean {
-    return !this.vision.isPieceHiddenByFog(card, Math.max(0, card.size));
+    return this.isOnStoreyShown(card) && !this.vision.isPieceHiddenByFog(card, Math.max(0, card.size));
   }
 
   /** Whether this seat is shown a stack of cards, which is not on ground the fog keeps from it. */
   private stackShown(stack: CardStack): boolean {
-    return !this.vision.isPieceHiddenByFog(stack, stackSizeOf(stack));
+    return this.isOnStoreyShown(stack) && !this.vision.isPieceHiddenByFog(stack, stackSizeOf(stack));
   }
 
   /** Whether this seat is shown a note, which is not on ground the fog keeps from it. */
   private noteShown(note: TextNote): boolean {
-    return !this.vision.isPieceHiddenByFog(note, 1);
+    return this.isOnStoreyShown(note) && !this.vision.isPieceHiddenByFog(note, 1);
   }
 
   /** Whether this seat is shown a coin, which is not on ground the fog keeps from it. */
   private coinShown(coin: Coin): boolean {
-    return !this.vision.isPieceHiddenByFog(coin, coinSizeOf(coin));
+    return this.isOnStoreyShown(coin) && !this.vision.isPieceHiddenByFog(coin, coinSizeOf(coin));
   }
 
   /** Whether this seat is shown a light standing on the table, which is not on ground the fog keeps from it. */
   private lightShown(light: LightSource): boolean {
-    return !this.vision.isPieceHiddenByFog(light, 1);
+    return this.isOnStoreyShown(light) && !this.vision.isPieceHiddenByFog(light, 1);
   }
 
   /**
@@ -1172,9 +1183,9 @@ export class TablePiecesService {
       return {
         surface,
         parts: drawing.draw(piece, place, false, look),
-        again: (moving) => {
+        again: (moving, isInHand) => {
           const moved = this.placeOf(piece, moving);
-          return moved ? drawing.draw(piece, moved, moving !== null, look) : [];
+          return moved ? drawing.draw(piece, moved, isInHand, look) : [];
         },
       };
     });
@@ -1194,22 +1205,26 @@ export class TablePiecesService {
 
   /**
    * The parts of a kind of piece as this seat draws them: where each stands, but each piece this seat
-   * is moving drawn again where it moves it, and each standing on a board it moves drawn again on the
-   * board where it is. Where it moves none of them, the parts as they stand.
+   * is moving drawn again where it moves it, each on its way from cell to cell where it has come to, and each
+   * standing on a board it moves drawn again on the board where it is. Where none of them moves, the parts as they
+   * stand.
    */
   private drawnNow<T>(standing: StandingParts<T>): readonly T[] {
     const placed = this.transient.placed();
+    const gliding = this.glides.placed();
     const again = new Set<string>();
     for (const owner of placed.keys()) {
       if (standing.pieces.has(owner)) again.add(owner);
       for (const riding of standing.riders.get(owner) ?? []) again.add(riding);
     }
+    for (const owner of gliding.keys()) if (standing.pieces.has(owner)) again.add(owner);
     if (again.size === 0) return standing.all;
     const drawn: T[] = [];
     for (const owner of standing.owners) {
       const piece = standing.pieces.get(owner);
       if (!piece) continue;
-      drawn.push(...(again.has(owner) ? piece.again(placed.get(owner) ?? null) : piece.parts));
+      const held = placed.get(owner) ?? null;
+      drawn.push(...(again.has(owner) ? piece.again(held ?? gliding.get(owner) ?? null, held !== null) : piece.parts));
     }
     return drawn;
   }

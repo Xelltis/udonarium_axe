@@ -1,5 +1,6 @@
 import { DungeonPropId, TextureId } from '@axe/domain/media/texture-catalog';
 import { type Side, TURN_TO_FACE } from '@axe/domain/tabletop/cell-steps';
+import { leavesHungWhole } from '@axe/domain/tabletop/dungeon/door-hanging';
 import { DungeonAtmosphere, WaterwayPlan } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import {
   cellAt,
@@ -13,12 +14,18 @@ import {
   maskOfKind,
   WaterwayKind,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import { AGED_MODELS, type DungeonKitId, type DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import {
+  AGED_MODELS,
+  type DungeonKitId,
+  type DungeonStairId,
+  STAIR_HEIGHTS,
+} from '@axe/domain/tabletop/dungeon/dungeon-models';
 import {
   DOOR_KIND_STYLES,
   DOOR_MODELS,
   type DoorKind,
   doorModelTurn,
+  DOORS_HUNG_WHOLE,
   DOORS_SEEN_OVER,
   FURNISHING_MODELS,
   FURNISHING_SEGMENT_MODELS,
@@ -57,9 +64,6 @@ const SPOUT_HEIGHT_SHARE = 0.6;
 const SPOUT_DEPTH = 0.4;
 /** How tall the bundled model of a pipe was made, in cells, which its block is made as tall as so that the model fills its cell. */
 const SPOUT_MODEL_HEIGHT = 2.005;
-
-/** How tall the model of each stair stands, in cells: a flight up, and the kerb round a well in the floor. */
-const STAIR_HEIGHTS: Readonly<Record<DungeonStairId, number>> = { stone_stairsUp: 1.12, stone_stairsDown: 0.2 };
 
 /** How high over the floor the foot of an arch hangs, in cells, which leaves what stands on a cell room to pass under. */
 const ARCH_FOOT = 1.1;
@@ -617,7 +621,8 @@ export function layoutToBlocks(
   if (options.placeDoors) {
     const prop = options.door ?? doorPropFor(atmosphere);
     const doorStyle = options.door ? DOOR_KIND_STYLES[options.door] : atmosphere.doorStyle;
-    for (const leaf of layout.doorLeaves) {
+    const leaves = DOORS_HUNG_WHOLE.includes(prop) ? leavesHungWhole(layout.doorLeaves) : layout.doorLeaves;
+    for (const leaf of leaves) {
       const hung = { x: leaf.x, y: leaf.y, w: leaf.w, h: leaf.h };
       // A door dressed as its wall is drawn as that wall too: a model of a door would give it away.
       const gate = kit && !options.door && !atmosphere.ownDoors && !isHexGrid(gridType) ? kit : undefined;

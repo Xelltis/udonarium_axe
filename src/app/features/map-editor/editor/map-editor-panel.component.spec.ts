@@ -7,7 +7,6 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
-import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { sceneReliefChunks } from '@axe/domain/map-editor/relief';
@@ -26,6 +25,7 @@ import {
 } from '@axe/features/map-editor/editor/map-editor-panel.component';
 import { MapEditorPointer } from '@axe/features/map-editor/editor/map-editor-pointer';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import type { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 import { exportSceneToBlob } from '@axe/infrastructure/map-editor/export-image';
 import { loadRasterImage } from '@axe/infrastructure/map-editor/raster-image';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -77,7 +77,9 @@ describe('MapEditorPanelComponent', () => {
     }).compileComponents();
     TestBed.overrideProvider(PanelService, { useValue: { title: '' } });
     TestBed.overrideProvider(ImageStorage, { useValue: imageStorage });
-    TestBed.overrideProvider(TabletopService, { useValue: { currentTable: table } });
+    TestBed.overrideProvider(TabletopService, {
+      useValue: { currentTable: table, currentTableFields: () => table, currentTableMembers: () => table },
+    });
     TestBed.overrideProvider(ModalService, { useValue: modalService });
     exportStub = vi.fn(exportSceneToBlob);
     loadImage = vi.fn(loadRasterImage);
@@ -187,6 +189,25 @@ describe('MapEditorPanelComponent', () => {
     await (component as unknown as { saveImage: () => Promise<void> }).saveImage();
 
     expect(imageStorage.addAsync).toHaveBeenCalledWith(blob, { putBack: true });
+  });
+
+  it('draws what stands on the map into the picture saved of it, until it is told not to', async () => {
+    exportStub.mockResolvedValue(new Blob([new Uint8Array([1])], { type: 'image/webp' }));
+    imageStorage.addAsync.mockResolvedValue({ identifier: 'img-3' });
+    const panel = component as unknown as {
+      saveImage: () => Promise<void>;
+      setAsTable: () => Promise<void>;
+      exportsThings: { set: (draws: boolean) => void };
+    };
+    const drawn = () => exportStub.mock.lastCall![2]!.asSeen;
+
+    await panel.saveImage();
+    expect(drawn()).toBe(true);
+    await panel.setAsTable();
+    expect(drawn()).toBe(false);
+    panel.exportsThings.set(false);
+    await panel.saveImage();
+    expect(drawn()).toBe(false);
   });
 
   it('starts with the select tool', () => {
@@ -499,6 +520,67 @@ describe('MapEditorPanelComponent', () => {
     expect(component['state'].current.layers.some((layer) => layer.kind === 'relief')).toBe(false);
   });
 
+  it('sets a thing carried off the shelf down where it is let go of, and nowhere where it is taken away from the hand', () => {
+    const { things } = component as unknown as { things: MapEditorThings };
+    const setDown = vi.spyOn(things, 'setDown').mockReturnValue(true as never);
+    (component as unknown as { stage: () => unknown }).stage = () => ({ nativeElement: document.body });
+    const press = { button: 0, pointerId: 1, clientX: 0, clientY: 0 } as PointerEvent;
+    const send = (type: string) => {
+      const event = new PointerEvent(type, { bubbles: true, pointerId: 1 });
+      Object.defineProperty(event, 'clientX', { value: 90 });
+      document.body.dispatchEvent(event);
+    };
+    for (const [end, times] of [
+      ['pointercancel', 0],
+      ['pointerup', 1],
+    ] as const) {
+      component['carryFromShelf'](press);
+      send('pointermove');
+      send(end);
+      expect(setDown).toHaveBeenCalledTimes(times);
+    }
+  });
+
+  describe('as something else is taken up in the middle of a drag', () => {
+    const at = (x: number, y: number) =>
+      ({ button: 0, buttons: 1, pointerId: 1, clientX: x, clientY: y, preventDefault: () => {} }) as PointerEvent;
+
+    /** Draws a terrace as far as a corner, without letting go of it. */
+    function drawsTerrace(): void {
+      const { cellPx } = component['state'].current;
+      (component as unknown as { board: () => unknown }).board = () => boardAtTopLeft();
+      component['setTool']('steps');
+      TestBed.tick();
+      component['onPointerDown'](at(1.5 * cellPx, 1.5 * cellPx));
+      component['onPointerMove'](at(7.5 * cellPx, 7.5 * cellPx));
+      expect(component['handling']()).toBe(true);
+    }
+    const raised = () => component['state'].whole.layers.filter(({ kind }) => kind === 'relief').length;
+
+    it('has the hand let go of it first, whatever it is that is taken up', () => {
+      const { state } = component as unknown as { state: MapEditorState };
+      state.addStorey();
+      state.toStorey(1);
+      for (const takeUp of [() => state.toStorey(2), () => component['see3d'](true)]) {
+        drawsTerrace();
+        takeUp();
+        expect([component['handling'](), component['steps'].move({ x: 9, y: 9 }), raised()]).toEqual([false, false, 1]);
+        component['see3d'](false);
+        state.toStorey(1);
+        state.undo();
+        expect(raised()).toBe(0);
+      }
+    });
+
+    it('takes back what was being drawn, and nothing before it, with a step taken back', () => {
+      const { state } = component as unknown as { state: MapEditorState };
+      state.applyCommitted((scene) => void (scene.gridVisible = false));
+      drawsTerrace();
+      state.undo();
+      expect([raised(), state.current.gridVisible, component['handling']()]).toEqual([0, false, false]);
+    });
+  });
+
   it('names the same cell while the pointer crosses one, and another when it leaves', () => {
     // The stamp tool is the shortest way through the move: it marks a draft and comes back.
     component['state'].tool.set('stamp');
@@ -722,23 +804,21 @@ describe('MapEditorPanelComponent', () => {
 });
 
 describe('MapEditorPanelComponent in the panel it is drawn in', () => {
-  it.each([
-    { screen: 'a phone, where the settings and the layers are drawers', compact: true, asked: 0 },
-    { screen: 'a wider screen, as wide as its columns stand side by side', compact: false, asked: 810 },
-  ])('asks for its columns to be stacked below the width of $screen', async ({ compact, asked }) => {
-    const askNarrowBelow = vi.fn(() => () => {});
+  it('asks for the shelf to stand under the map where it has no room beside it, as on a phone', async () => {
+    const askNarrowBelow = vi.fn((_width: number) => () => {});
     await TestBed.configureTestingModule({
       imports: [MapEditorPanelComponent],
       providers: [
         ...TEST_PROVIDERS,
         { provide: PanelBody, useValue: { fit: signal({ narrow: false, low: false }), askNarrowBelow } },
-        { provide: ViewportService, useValue: { isCompact: signal(compact) } },
       ],
     }).compileComponents();
 
     TestBed.createComponent(MapEditorPanelComponent).detectChanges();
 
-    expect(askNarrowBelow.mock.calls).toEqual([[asked]]);
+    const [[below]] = askNarrowBelow.mock.calls;
+    expect(below).toBeGreaterThan(430);
+    expect(below).toBeLessThan(1000);
   });
 });
 

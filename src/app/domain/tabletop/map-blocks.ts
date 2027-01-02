@@ -145,6 +145,9 @@ export interface MapTrap extends MapPoint {
 export type MapLightKind =
   'sconce' | 'campfire' | 'brazier' | 'stand' | 'lantern' | 'neon' | 'streetlamp' | 'fluorescent' | 'neonpole';
 
+/** The lamps that burn one steady colour unless asked to move: a tube is no sign, which goes from one colour to the next. */
+export const STEADY_LIGHTS: readonly MapLightKind[] = ['fluorescent'];
+
 export interface MapLight extends MapPoint {
   kind: MapLightKind;
   room: number;

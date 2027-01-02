@@ -1,7 +1,7 @@
 import { imageTypeOf } from '@axe/core/storage/image-sniff';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { MapScene } from '@axe/domain/map-editor/scene';
-import { forEachSceneFill } from '@axe/domain/map-editor/scene-fills';
+import { everyLayerOf, forEachSceneFill } from '@axe/domain/map-editor/scene-fills';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
 import { imageTextureIdentifier, isImageTextureId } from '@axe/domain/map-editor/textures';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
@@ -26,7 +26,7 @@ export function collectSceneImageIds(scene: MapScene): { textureIds: Set<string>
       textureIds.add(imageTextureIdentifier(fill.textureId));
     }
   });
-  for (const layer of scene.layers) {
+  for (const layer of everyLayerOf(scene)) {
     if (layer.kind === 'image') {
       for (const item of layer.items) imageIds.add(item.imageIdentifier);
     }
@@ -75,6 +75,31 @@ async function registerImages(
     if (asTexture) fileUntaggedImage(imageFile.identifier, TEXTURE_IMAGE_TAG);
   }
   return registered;
+}
+
+/**
+ * Puts the pictures a map uses back where the room no longer holds them, `held` being those kept with it by
+ * identifier, and has the map name each as the room holds it now.
+ */
+export async function putBackSceneImages(
+  scene: MapScene,
+  imageStorage: ImageStorage,
+  held: ReadonlyMap<string, Blob>,
+  onTexturesAdded?: () => void
+): Promise<void> {
+  const { textureIds, imageIds } = collectSceneImageIds(scene);
+  const missing = async (ids: ReadonlySet<string>) => {
+    const out: Record<string, Uint8Array> = {};
+    for (const id of ids) {
+      const blob = imageStorage.get(id) ? null : held.get(id);
+      if (blob) out[id] = new Uint8Array(await blob.arrayBuffer());
+    }
+    return out;
+  };
+  const textures = await registerImages(imageStorage, await missing(textureIds), true);
+  const images = await registerImages(imageStorage, await missing(imageIds), false);
+  if (textures.size > 0) onTexturesAdded?.();
+  remapSceneImageIdentifiers(scene, new Map([...textures, ...images]));
 }
 
 /**

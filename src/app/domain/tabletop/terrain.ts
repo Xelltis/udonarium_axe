@@ -239,6 +239,13 @@ export class Terrain extends TabletopObject {
    * objects alone answers for; empty for every other block, a generated field's trees among them.
    */
   @SyncVar() paintedObject: string = '';
+  /**
+   * Which storey of the map it was laid out of the block is of, counted from the ground up: `'2'` and more for what
+   * stands over the ground, and `'2 floor 24x16'` for a piece of the floor it stands on, that of a map of so many cells.
+   * By it a seat is shown the storey its piece is on and not those over it. Empty for every other block. Read it through
+   * `storeyOf` and `storeyFloorOf`.
+   */
+  @SyncVar() storey: string = '';
 
   /**
    * The terrain's light settings gathered into the shape the vision scene reads, with the direction

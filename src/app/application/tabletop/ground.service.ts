@@ -3,9 +3,8 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ProtocolMarksService } from '@axe/application/sync/protocol-marks.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { applyGroundDab, GroundDab } from '@axe/domain/tabletop/ground/ground-brush';
-import { GROUND_SAMPLES_PER_CELL, GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
-import { ensureGroundFieldOn, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
 import {
   FLAT_GROUND,
   GroundSurface,
@@ -38,7 +37,10 @@ export class GroundService {
     return groundSurfaceOf(field.readChunks());
   });
 
-  /** Made here so this seat says it knows the ground from the moment its cursor is here, and a master shaping it knows whom it reaches. */
+  /**
+   * Made here so this seat says it knows the ground from the moment its cursor is here, and a master shaping it knows
+   * whom it reaches.
+   */
   private readonly protocolMarks = inject(ProtocolMarksService);
 
   /**
@@ -72,18 +74,5 @@ export class GroundService {
   lowestPxIn(x: number, y: number, width: number, height: number): number {
     const gridSize = this.tabletop.currentTable.gridSize;
     return lowestGroundPxIn(untracked(this.surface), gridSize, x, y, width, height);
-  }
-
-  /**
-   * Lays a dab of the brush on the ground of the table in view, keeping the chunks it changes on the
-   * table, and hands them back. The change syncs to every peer.
-   */
-  dab(dab: GroundDab): GroundChunkData[] {
-    const table = this.tabletop.currentTable;
-    if (!table.identifier) return [];
-    const field = ensureGroundFieldOn(table);
-    const changed = applyGroundDab(field.readChunks(), dab);
-    for (const chunk of changed) field.writeChunk(chunk);
-    return changed;
   }
 }

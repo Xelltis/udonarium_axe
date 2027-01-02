@@ -1,14 +1,13 @@
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { firstPersonWorldOf } from '@axe/domain/tabletop/first-person/first-person-world';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND, groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
-import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { beamFacesOf } from '@axe/domain/tabletop/world/beam-faces';
 import { blockFacesOf } from '@axe/domain/tabletop/world/block-faces';
 import { boardShapeOf, type TableWorldBoardShape, type TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
-import { GroundMesh, hexGroundMesh, squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import type { TableWorldBackdrop, TableWorldLayer } from '@axe/domain/tabletop/world/table-layers';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
@@ -32,14 +31,15 @@ export interface TableWorldBoard {
    * floor shows through them; how the board is drawn only.
    */
   readonly seesUnder: boolean;
-  /** The board laid over the table's raised and sunk ground, or null where the ground is flat. */
-  readonly ground: GroundMesh | null;
+  /**
+   * The ground the board lies over, flat or not. What it comes to as a mesh is worked out as it is drawn (see
+   * `boardGroundOf`).
+   */
+  readonly groundSurface: GroundSurface;
   /**
    * The ground what is laid on the floor lies over, as where a piece may move: the board's own ground,
-   * lifted to the ice wherever water is frozen over it; null where that is flat.
+   * lifted to the ice wherever water is frozen over it (see `floorGroundOf`).
    */
-  readonly floorGround: GroundMesh | null;
-  /** The ground what is laid on the floor lies over, as {@link floorGround} is drawn from, flat or not. */
   readonly floorSurface: GroundSurface;
 }
 
@@ -100,7 +100,10 @@ export interface TableWorldWall {
   readonly gridUvs?: readonly [TableWorldPoint, TableWorldPoint, TableWorldPoint, TableWorldPoint];
   /** How the face is drawn where its block has no thickness; see {@link TableWorldSheet}. */
   readonly sheet?: TableWorldSheet;
-  /** Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see `faintFaces`. */
+  /**
+   * Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see
+   * `faintFaces`.
+   */
   readonly faint?: boolean;
 }
 
@@ -138,7 +141,10 @@ export interface TableWorldCap {
    * the floor up to its top does, for a renderer to draw it over the floor there.
    */
   readonly onFloor?: boolean;
-  /** Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see `faintFaces`. */
+  /**
+   * Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see
+   * `faintFaces`.
+   */
   readonly faint?: boolean;
 }
 
@@ -179,7 +185,7 @@ export function sameTableWorld(a: TableWorld, b: TableWorld): boolean {
     a === b ||
     (sameParts(a.walls, b.walls) &&
       sameParts(a.caps, b.caps) &&
-      sameValue(a.board, b.board) &&
+      sameBoard(a.board, b.board) &&
       sameValue(a.sprites, b.sprites) &&
       sameValue(a.coins, b.coins) &&
       sameValue(a.models, b.models) &&
@@ -192,8 +198,24 @@ export function sameTableWorld(a: TableWorld, b: TableWorld): boolean {
   );
 }
 
+/** Whether two boards are drawn the same: over the very same ground, and the same in every other value. */
+function sameBoard(a: TableWorldBoard | null, b: TableWorldBoard | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.groundSurface !== b.groundSurface || a.floorSurface !== b.floorSurface) return false;
+  const bare = { groundSurface: null, floorSurface: null };
+  return sameValue({ ...a, ...bare }, { ...b, ...bare });
+}
+
 function sameParts<T>(a: readonly T[], b: readonly T[]): boolean {
   return a === b || (a.length === b.length && a.every((part, index) => part === b[index]));
+}
+
+/**
+ * Whether what throws a shadow in two lots of things drawn is the same, whatever else may have come or gone: as the lamp on
+ * a wall that is drawn low, which goes with it while the view turns.
+ */
+export function sameThrowers<T>(a: readonly T[], b: readonly T[], throwsShadow: (one: T) => boolean): boolean {
+  return a === b || sameValue(a.filter(throwsShadow), b.filter(throwsShadow));
 }
 
 /**
@@ -224,12 +246,32 @@ export const EMPTY_TABLE_WORLD: TableWorld = {
   guides: [],
 };
 
+/** How large a board is, in cells and in pixels to the cell, and which grid it is marked with. */
+export type BoardSize = Pick<GameTable, 'width' | 'height' | 'gridSize' | 'gridType'>;
+
 /**
- * The mesh of the board last laid over each surface, with the board it was laid for. A surface is not
- * changed once read, so the same board over the same ground has the same mesh, which the canvas does
- * not build again.
+ * A board of a size as it is drawn, wearing the picture read from a URL, lying over `ground`, and with
+ * what is laid on its floor lying over `standing`.
  */
-const meshesLaid = new WeakMap<GroundSurface, { readonly board: string; readonly mesh: GroundMesh }>();
+export function boardOfSize(
+  size: BoardSize,
+  wears: Pick<TableWorldBoard, 'pictureUrl' | 'veiled' | 'seesUnder'>,
+  ground: GroundSurface = FLAT_GROUND,
+  standing: GroundSurface = ground
+): TableWorldBoard {
+  const gridSize = size.gridSize > 0 ? size.gridSize : 50;
+  const shape = boardShapeOf(size.width, size.height, gridSize, size.gridType);
+  return {
+    widthPx: size.width * gridSize,
+    depthPx: size.height * gridSize,
+    gridSize,
+    gridType: size.gridType,
+    shape,
+    ...wears,
+    groundSurface: ground,
+    floorSurface: standing,
+  };
+}
 
 /**
  * The scene of a table, or the empty scene where there is none in view, with the blocks given
@@ -244,46 +286,25 @@ const meshesLaid = new WeakMap<GroundSurface, { readonly board: string; readonly
  * Only what the seat may see is to be given: a block left out is not in the scene at all, and of a
  * block the fog lies over in part, `coverOf` says which of its cells the seat has reached.
  */
-export function tableWorldOf(
+export function tableWorldOf<Block extends DrawnBlock>(
   table: GameTable | null | undefined,
   pictureOf: (identifier: string) => string = () => '',
-  terrains: readonly Terrain[] = [],
-  coverOf: (terrain: Terrain) => TerrainFogCover | null = () => null,
+  terrains: readonly Block[] = [],
+  coverOf: (terrain: Block) => TerrainFogCover | null = () => null,
   ground: GroundSurface = FLAT_GROUND,
   standing: GroundSurface = ground
 ): TableWorld {
   if (!table) return EMPTY_TABLE_WORLD;
-  const gridSize = table.gridSize > 0 ? table.gridSize : 50;
-  const shape = boardShapeOf(table.width, table.height, gridSize, table.gridType);
-  const boardKey = `${table.width}|${table.height}|${gridSize}|${table.gridType}`;
-  const meshOf = (surface: GroundSurface) => {
-    if (surface.isFlat) return null;
-    const laid = meshesLaid.get(surface);
-    if (laid?.board === boardKey) return laid.mesh;
-    const mesh = shape.hexes
-      ? hexGroundMesh(shape.hexes, shape.box, surface, gridSize)
-      : squareGroundMesh(shape.box, surface, gridSize);
-    meshesLaid.set(surface, { board: boardKey, mesh });
-    return mesh;
-  };
-  const groundMesh = meshOf(ground);
   const laidUnder = table.backgroundLayers.some(
     (layer) => !layer.placedOver && !layer.placedBackdrop && pictureOf(layer.imageIdentifier) !== ''
   );
   return {
-    board: {
-      widthPx: table.width * gridSize,
-      depthPx: table.height * gridSize,
-      gridSize,
-      gridType: table.gridType,
-      shape,
-      pictureUrl: pictureOf(table.imageIdentifier),
-      veiled: !laidUnder,
-      seesUnder: table.seesUnderFloor,
-      ground: groundMesh,
-      floorGround: standing === ground ? groundMesh : meshOf(standing),
-      floorSurface: standing,
-    },
+    board: boardOfSize(
+      table,
+      { pictureUrl: pictureOf(table.imageIdentifier), veiled: !laidUnder, seesUnder: table.seesUnderFloor },
+      ground,
+      standing
+    ),
     ...facesOf(table, terrains, pictureOf, coverOf, standing),
     sprites: [],
     coins: [],
@@ -302,11 +323,11 @@ export function tableWorldOf(
  * walls. A wall of the table is drawn only with a picture, as the page draws it, and so are the
  * blocks put on it.
  */
-function facesOf(
+function facesOf<Block extends DrawnBlock>(
   table: GameTable,
-  terrains: readonly Terrain[],
+  terrains: readonly Block[],
   pictureOf: (identifier: string) => string,
-  coverOf: (terrain: Terrain) => TerrainFogCover | null,
+  coverOf: (terrain: Block) => TerrainFogCover | null,
   ground: GroundSurface
 ): Pick<TableWorld, 'walls' | 'caps'> {
   const blocks = blockFacesOn(table, terrains, pictureOf, coverOf, ground);
@@ -333,11 +354,11 @@ function facesOf(
  * sight are drawn faint where they stood. A block put on a wall the table draws no picture on is not
  * drawn, as the page does not draw it.
  */
-export function blockFacesOn(
+export function blockFacesOn<Block extends DrawnBlock>(
   table: GameTable,
-  terrains: readonly Terrain[],
+  terrains: readonly Block[],
   pictureOf: (identifier: string) => string,
-  coverOf: (terrain: Terrain) => TerrainFogCover | null,
+  coverOf: (terrain: Block) => TerrainFogCover | null,
   ground: GroundSurface
 ): Pick<TableWorld, 'walls' | 'caps'> {
   const gridSize = table.gridSize > 0 ? table.gridSize : 50;

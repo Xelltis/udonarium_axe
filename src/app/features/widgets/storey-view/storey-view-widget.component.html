@@ -1,0 +1,40 @@
+<div
+  class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 box-border flex cursor-grab gap-0.5 border border-solid p-1 text-[13px] [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+  [class]="isPhone() ? 'max-w-[80vw] flex-row flex-wrap items-center' : 'min-w-28 flex-col'"
+  appDraggable
+  data-window-stack
+  role="group"
+  [appWidgetPlace]="widgetName"
+  [widgetFallback]="fallback"
+  [draggable.unhandle]="'button'"
+  [attr.aria-label]="'feature.storeyView.title' | transloco"
+  data-testid="storey-view-widget"
+>
+  @if (!isPhone()) {
+    <span class="text-ui-muted px-2 pt-0.5 text-[11px]">{{ 'feature.storeyView.title' | transloco }}</span>
+  }
+  @for (choice of choices(); track choice) {
+    <button
+      type="button"
+      class="hover:bg-ui-hover rounded-ui-sm m-0 flex min-h-7 cursor-pointer items-baseline justify-between gap-2 border border-solid px-2 py-1 text-left shadow-none [@media(hover:none)]:min-h-10"
+      [class.border-ui-accent]="view.choice() === choice"
+      [class.bg-ui-accent-bg]="view.choice() === choice"
+      [class.text-ui-accent]="view.choice() === choice"
+      [class.border-transparent]="view.choice() !== choice"
+      [class.bg-transparent]="view.choice() !== choice"
+      [attr.aria-pressed]="view.choice() === choice"
+      [title]="(choice === 'auto' ? 'feature.storeyView.autoHint' : 'feature.storeyView.storeyHint') | transloco"
+      [attr.data-testid]="'storey-view-' + choice"
+      (click)="view.choice.set(choice)"
+    >
+      @if (choice === 'auto') {
+        {{ 'feature.storeyView.auto' | transloco }}
+        <span class="text-ui-muted text-[11px]" data-testid="storey-view-now">{{
+          'feature.mapEditor.storeys.name' | transloco: { n: view.shown() }
+        }}</span>
+      } @else {
+        {{ 'feature.mapEditor.storeys.name' | transloco: { n: choice } }}
+      }
+    </button>
+  }
+</div>

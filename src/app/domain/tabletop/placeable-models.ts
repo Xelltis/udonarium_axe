@@ -1,4 +1,8 @@
+import { BUNDLED_LIGHT_MODELS } from '@axe/core/storage/bundled-models';
 import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
+import { DUNGEON_KIT_IDS, DUNGEON_MODEL_IDS } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import { DOOR_KINDS } from '@axe/domain/tabletop/dungeon/furnishing-models';
+import { OUTFIT_MODELS } from '@axe/domain/tabletop/outfit-models';
 
 /** The shelves the bundled models that may be painted onto a map are kept on, in the order offered. */
 export const PLACEABLE_MODEL_GROUPS = ['nature', 'furnishing', 'settlement', 'town', 'battlefield'] as const;
@@ -187,6 +191,140 @@ const FURNISHING: readonly Row[] = [
   ['prop_hangingChains', 0.958, 0.431, 2.16, 0.96, true, false],
   ['prop_bloodSigil', 7.0, 7.0, 0.03, 7.0, false, false],
   ['prop_throneSigil', 5.0, 5.0, 0.03, 5.0, false, false],
+  ['prop_cryoPod', 1.01, 2.13, 0.835, 1, true, true],
+  ['prop_controlConsole', 2.516, 1.371, 1.08, 2.5, true, false],
+  ['prop_pilotSeat', 1, 1, 1.24, 1.24, true, false],
+  ['prop_holoTable', 1.6, 1.6, 1.52, 1.6, true, false],
+  ['prop_serverRacks', 1.25, 0.75, 1.894, 1.25, true, true],
+  ['prop_reactorCore', 2, 2.027, 2.23, 2, true, true],
+  ['prop_specimenTank', 0.9, 0.957, 2.009, 0.96, true, false],
+  ['prop_cargoPod', 1, 1.033, 0.87, 1, true, false],
+  ['prop_fuelCanisters', 1.15, 0.6, 1.56, 1.15, true, false],
+  ['prop_robotArm', 1, 1.4, 1.66, 1.4, true, false],
+  ['prop_labBench', 1.8, 0.85, 1.32, 1.8, true, false],
+  ['prop_hydroponics', 1.85, 0.65, 1.742, 1.85, true, false],
+  ['prop_crewBunks', 1.15, 2, 1.78, 2, true, false],
+  ['prop_shipTerminal', 0.62, 0.553, 1.362, 0.62, true, false],
+  ['prop_tansu', 1.204, 0.6, 1.26, 1.2, true, false],
+  ['prop_zataku', 2, 1.6, 0.4, 2, true, false],
+  ['prop_byobu', 2, 0.3, 1.24, 2, true, true],
+  ['prop_tokonoma', 2, 0.9, 1.88, 2, true, true],
+  ['prop_futon', 1.067, 1.94, 0.25, 1.94, false, false],
+  ['prop_irori', 2, 2, 0.483, 2, true, false],
+  ['prop_kamado', 2, 0.9, 0.827, 2, true, false],
+  ['prop_andon', 0.36, 0.36, 0.67, 0.36, true, false],
+  ['prop_schoolDesk', 1, 1, 0.69, 1, true, false],
+  ['prop_teacherDesk', 1, 0.6, 1.04, 1, true, false],
+  ['prop_blackboard', 2, 0.5, 1.45, 2, true, true],
+  ['prop_shoeLockers', 2, 0.7, 1.16, 2, true, false],
+  ['prop_scienceTable', 2, 1.6, 0.904, 2, true, false],
+  ['prop_vaultingBox', 1, 1.7, 0.93, 1.7, true, false],
+  ['prop_ballCart', 1, 0.7, 0.77, 1, true, false],
+  ['prop_grandPiano', 1.2, 2, 1.36, 2, true, false],
+  ['prop_handWash', 2, 0.746, 1, 2, true, false],
+  ['prop_cannon', 1.183, 2.026, 0.9, 2.03, true, false],
+  ['prop_hammock', 1.98, 0.62, 1.42, 1.98, true, false],
+  ['prop_sternBench', 2, 0.501, 0.72, 2, true, false],
+  ['prop_chartTable', 1.7, 1.75, 0.74, 1.75, true, false],
+  ['prop_netsBarrels', 1.158, 1.195, 0.68, 1.2, true, false],
+  ['prop_divan', 2, 0.62, 0.56, 2, true, false],
+  ['prop_brassTray', 2.073, 1.62, 0.54, 2.06, true, false],
+  ['prop_rugStack', 1, 0.66, 0.66, 1, true, false],
+  ['prop_waterJars', 1.34, 0.6, 0.965, 1.34, true, false],
+  ['prop_clayOven', 1.26, 1.342, 0.86, 1.34, true, false],
+  ['prop_whiteStove', 1.98, 1.006, 1.57, 1.98, true, false],
+  ['prop_wallBench', 2, 0.44, 0.48, 2, true, false],
+  ['prop_woodRack', 1.9, 0.56, 1.2, 1.9, true, false],
+  ['prop_sledge', 2.321, 0.62, 0.844, 2.3, true, false],
+  ['prop_bambooBed', 1.98, 0.96, 0.52, 1.98, true, false],
+  ['prop_bambooTable', 1.78, 1.6, 0.74, 1.78, true, false],
+  ['prop_clayStove', 1.32, 0.92, 1.04, 1.32, true, false],
+  ['prop_drawerWall', 2, 0.467, 1.86, 2, true, true],
+  ['prop_scaleCounter', 1.98, 0.7, 1.34, 1.98, true, false],
+  ['prop_paperCounter', 1.98, 0.72, 1.38, 1.98, true, false],
+  ['prop_openTubs', 1.318, 0.98, 0.66, 1.32, true, false],
+  ['prop_clothShelf', 1.68, 0.4, 1.7, 1.68, true, true],
+  ['prop_hangingMeat', 1.8, 0.617, 1.64, 1.8, true, false],
+  ['prop_plateDresser', 1.62, 0.52, 1.64, 1.62, true, true],
+  ['prop_bellowsForge', 2.215, 1.189, 2.1, 2.21, true, true],
+  ['prop_slackTub', 1.14, 0.727, 1.04, 1.14, true, false],
+  ['prop_joinersBench', 2.405, 0.94, 0.86, 2.4, true, false],
+  ['prop_pottersWheel', 1.16, 1.22, 0.8, 1.22, true, false],
+  ['prop_potteryKiln', 1.576, 1.635, 1.6, 1.64, true, true],
+  ['prop_potteryShelf', 1.84, 0.42, 1.7, 1.84, true, false],
+  ['prop_printingPress', 1.188, 2.17, 1.7, 2.17, true, true],
+  ['prop_typeCase', 1.16, 0.62, 1.06, 1.16, true, false],
+  ['prop_dryingSheets', 2, 0.52, 1.74, 2, true, false],
+  ['prop_glassFurnace', 2.079, 1.726, 1.66, 2.08, true, true],
+  ['prop_tailorsTable', 1.96, 0.88, 1.3, 1.96, true, false],
+  ['prop_goodsGondola', 1.3, 0.64, 1.04, 1.3, true, false],
+  ['prop_drinkCooler', 1.08, 0.652, 1.62, 1.08, true, true],
+  ['prop_chilledCase', 1.3, 0.62, 1.46, 1.3, true, true],
+  ['prop_checkout', 2, 0.66, 1.08, 2, true, false],
+  ['prop_checkoutBack', 1.6, 0.43, 1.38, 1.6, true, false],
+  ['prop_magazineRack', 1.3, 0.44, 0.92, 1.3, true, false],
+  ['prop_cashMachine', 0.46, 0.507, 1.12, 0.51, true, false],
+  ['prop_spiralStair', 2.54, 2.54, 2, 2.54, false, false],
+  ['prop_ladderShelf', 2, 1.141, 1.9, 2, true, true],
+  ['prop_scrollRack', 1.36, 0.425, 1.38, 1.36, true, false],
+  ['prop_floatingCrystal', 0.86, 0.86, 1.6, 0.86, true, false],
+  ['prop_greatTelescope', 1.6, 2.155, 2.524, 1.98, true, true],
+  ['prop_tatamiCounter', 1.92, 1.12, 0.86, 1.92, true, false],
+  ['prop_awningGreen', 1, 0.8, 0.27, 1, false, false],
+  ['prop_awningStripe', 1, 0.8, 0.27, 1, false, false],
+  ['prop_awningNavy', 1, 0.8, 0.27, 1, false, false],
+  ['prop_vegetableCrates', 1.3, 1.052, 0.78, 1.3, true, false],
+  ['prop_hangingBaskets', 1.3, 0.46, 1.69, 1.3, true, false],
+  ['prop_paperbackShelf', 1.3, 0.32, 1.92, 1.3, true, true],
+  ['prop_bookIsland', 1.303, 0.927, 0.84, 1.3, true, false],
+  ['prop_bookWagon', 1.1, 0.605, 0.8, 1.1, true, false],
+  ['prop_candyCases', 1.3, 1.02, 0.62, 1.3, true, false],
+  ['prop_hangingSweets', 1.3, 0.36, 1.76, 1.3, true, false],
+  ['prop_bottleCooler', 0.8, 0.53, 0.74, 0.8, true, false],
+  ['prop_sampleCase', 1.1, 0.44, 0.98, 1.1, true, false],
+  ['prop_coffeeBooth', 1.92, 0.992, 0.996, 1.92, true, false],
+  ['prop_coffeeCounter', 2, 0.88, 1.08, 2, true, false],
+  ['prop_cupShelf', 2, 0.36, 1.63, 2, true, true],
+  ['prop_grandStair', 1.98, 3.261, 2.78, 3.26, false, false],
+  ['prop_mirrorMantel', 1.4, 0.46, 1.935, 1.4, true, true],
+  ['prop_chandelier', 0.92, 0.92, 0.92, 0.92, false, false],
+  ['prop_tallClock', 0.483, 0.34, 1.74, 0.48, true, false],
+  ['prop_longTable', 2.62, 1.6, 1.018, 2.62, true, false],
+  ['prop_highChair', 0.46, 0.46, 1.07, 0.46, true, false],
+  ['prop_landscapePicture', 0.96, 0.055, 0.66, 0.96, false, false],
+  ['prop_billiardTable', 2, 1.1, 0.675, 2, true, false],
+  ['prop_portico', 2.94, 1.497, 2, 2.94, false, false],
+  ['prop_fallenCeiling', 1.3, 1.208, 0.3, 1.3, false, false],
+  ['prop_floorHole', 1.105, 1, 0.055, 1.06, false, false],
+  ['prop_leafDrift', 1.174, 0.95, 0.3, 1.16, false, false],
+  ['prop_glassShards', 0.929, 0.667, 0.06, 0.92, false, false],
+  ['prop_toppledShelf', 1.56, 2.038, 0.4, 2, true, false],
+  ['prop_wallIvy', 1.034, 0.208, 1.944, 1.03, false, false],
+  ['prop_kitchenRange', 1.38, 0.705, 1.75, 1.38, true, false],
+  ['prop_parlourPalm', 1.04, 1.04, 1.18, 1.04, true, false],
+  ['prop_piledDesks', 1.6, 1.2, 1.36, 1.6, true, false],
+  ['prop_fallenTiles', 1.86, 1.26, 0.74, 1.86, false, false],
+  ['prop_ironBed', 0.837, 1.47, 0.8, 1.47, true, false],
+  ['prop_wheelchair', 0.6, 0.86, 0.92, 0.92, true, false],
+  ['prop_theatreLamp', 1.29, 1.44, 1.88, 1.44, true, false],
+  ['prop_medicineCabinet', 1, 0.78, 1.54, 1, true, false],
+  ['prop_receptionDesk', 2.03, 0.652, 1.44, 2.03, true, false],
+  ['prop_morgueDrawers', 1.52, 1.334, 1.5, 1.52, true, true],
+  ['prop_dripScreen', 1.44, 0.899, 1.42, 1.44, true, false],
+  ['prop_waitingBench', 1.9, 0.604, 0.774, 1.9, true, false],
+  ['prop_fallenBlocks', 1.799, 1.48, 0.96, 1.75, true, false],
+  ['prop_carvedStele', 0.84, 0.83, 1.5, 0.84, true, true],
+  ['prop_roundAltar', 1.12, 1.12, 0.4, 1.12, true, false],
+  ['prop_censerStand', 0.5, 0.5, 0.86, 0.5, true, false],
+  ['prop_fallenPilaster', 2, 0.798, 0.4, 2, true, false],
+  ['prop_poolEdge', 1, 0.66, 0.24, 1, false, false],
+  ['prop_bathPool', 3, 2, 0.27, 3, false, false],
+  ['prop_shrineBase', 1, 1.06, 0.76, 1.07, true, false],
+  ['prop_brokenJar', 1.02, 1.124, 0.72, 1.02, true, false],
+  ['prop_wallTree', 2.157, 2.396, 3.966, 2.1, false, false],
+  ['prop_fernClump', 1.329, 1.462, 0.325, 1.3, false, false],
+  ['prop_tangledVines', 1.317, 0.97, 0.55, 1.3, false, false],
+  ['prop_floweringVine', 1, 0.275, 1.955, 1, false, false],
 ];
 
 /**
@@ -230,6 +368,30 @@ const SETTLEMENT: readonly Row[] = [
   ['sign_smithy', 1.0, 1.0, 2.0, 1.0, false, false],
   ['sign_bakery', 1.0, 1.0, 2.0, 1.0, false, false],
   ['sign_shop', 1.0, 1.0, 2.0, 1.0, false, false],
+  ['plaster_wall', 1, 1, 1, 1, true, true],
+  ['shoji_wall', 1, 1, 1, 1, true, true],
+  ['school_wall', 1, 1, 1, 1, true, true],
+  ['clay_fence', 1, 1, 1.36, 1, true, true],
+  ['bamboo_fence', 1, 1, 0.8, 1, true, false],
+  ['ship_wall', 1, 1, 1, 1, true, true],
+  ['ship_rail_wall', 1, 1, 1, 1, true, false],
+  ['ship_baluster_wall', 1, 1, 1, 1, true, false],
+  ['mud_wall', 1, 1, 1, 1, true, true],
+  ['izba_wall', 1, 1, 1, 1, true, true],
+  ['amakan_wall', 1, 1, 1, 1, true, true],
+  ['shop_wall', 1, 1, 1, 1, true, true],
+  ['conv_wall', 1, 1, 1, 1, true, true],
+  ['tower_wall', 1, 1, 1, 1, true, true],
+  ['tower_parapet', 1, 1, 1, 1, true, false],
+  ['arcade_wall', 1, 1, 1, 1, true, true],
+  ['cafe_wall', 1, 1, 1, 1, true, true],
+  ['mansion_wall', 1, 1, 1, 1, true, true],
+  ['mansion_ruin_wall', 1, 1, 1, 1, true, true],
+  ['school_ruin_wall', 1, 1, 1, 1, true, true],
+  ['plaster_ruin_wall', 1, 1, 1, 1, true, true],
+  ['hospital_wall', 1, 1, 1, 1, true, true],
+  ['temple_wall', 1, 1, 1, 1, true, true],
+  ['temple_ruin_wall', 1, 1, 1, 1, true, true],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -303,6 +465,7 @@ function shelved(group: PlaceableModelGroup, rows: readonly Row[]): PlaceableMod
 export const PLACEABLE_MODELS: readonly PlaceableModel[] = [
   ...shelved('nature', NATURE),
   ...shelved('furnishing', FURNISHING),
+  ...shelved('furnishing', OUTFIT_MODELS),
   ...shelved('settlement', SETTLEMENT),
   ...shelved('town', TOWN),
   ...shelved('battlefield', BATTLEFIELD),
@@ -324,16 +487,71 @@ export function isBundledModelName(id: string): boolean {
 }
 
 /**
+ * The models pictured though they are not on the shelf themselves: a dungeon's own furniture and stairs, the groves of
+ * a battlefield, the lights, the doors.
+ */
+const PICTURED_BESIDES: ReadonlySet<string> = new Set([
+  ...DUNGEON_MODEL_IDS.filter((id) => !(DUNGEON_KIT_IDS as readonly string[]).includes(id)),
+  ...Object.keys(BUNDLED_LIGHT_MODELS),
+  ...DOOR_KINDS,
+  ...['', 'Autumn', 'Burnt', 'Desert', 'Marsh', 'Spring', 'Winter'].map((season) => `grove_quad${season}`),
+]);
+
+function isPictured(id: string): boolean {
+  return BY_ID.has(id) || PICTURED_BESIDES.has(id);
+}
+
+/**
  * Where the picture of a bundled model seen from straight above is served from, as wide and deep as
  * the model is, which a map shows it by; null for a name no bundled model has.
  */
 export function placeableModelTopUrl(id: string): string | null {
-  return BY_ID.has(id) ? `${MODEL_PICTURES}/${id}.top.webp` : null;
+  return isPictured(id) ? `${MODEL_PICTURES}/${id}.top.webp` : null;
 }
 
 /** Where the picture of a bundled model seen from above and aside is served from, which a list shows it by. */
 export function placeableModelIconUrl(id: string): string | null {
-  return BY_ID.has(id) ? `${MODEL_PICTURES}/${id}.icon.webp` : null;
+  return isPictured(id) ? `${MODEL_PICTURES}/${id}.icon.webp` : null;
+}
+
+/** The walls whose tops are pictured: those of a dungeon's kits, and those of a village made to join as they do. */
+const CAPPED: ReadonlySet<string> = new Set([
+  ...DUNGEON_KIT_IDS,
+  ...['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'],
+  ...[
+    'plaster_wall',
+    'plaster_ruin_wall',
+    'shoji_wall',
+    'school_wall',
+    'school_ruin_wall',
+    'clay_fence',
+    'bamboo_fence',
+    'ship_wall',
+    'mud_wall',
+    'izba_wall',
+    'amakan_wall',
+    'shop_wall',
+    'conv_wall',
+    'arcade_wall',
+    'cafe_wall',
+    'mansion_wall',
+    'mansion_ruin_wall',
+    'hospital_wall',
+    'temple_wall',
+    'temple_ruin_wall',
+    'tower_wall',
+    'tower_parapet',
+    'ship_rail_wall',
+    'ship_baluster_wall',
+  ],
+]);
+
+/**
+ * Where the top of the stone or the wood of walls that join is served from, which they are filled with on a map; null
+ * for any other name.
+ */
+export function wallCapUrl(kit: string): string | null {
+  return CAPPED.has(kit) ? `${MODEL_PICTURES}/${kit}.cap.webp` : null;
 }
 
 /** The i18n key naming a bundled model that may be painted onto a map. */

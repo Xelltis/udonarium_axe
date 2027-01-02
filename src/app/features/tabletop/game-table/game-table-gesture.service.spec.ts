@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -197,15 +198,80 @@ describe('GameTableGestureService', () => {
       expect(middle().y).toBeCloseTo(before.y, 3);
     });
 
-    it('is turned and tilted by hand as any other view is, by a drag, a key and a twist of two fingers', () => {
+    it('is turned and tilted by hand as any other view is, by a drag, a key and a twist of two fingers', async () => {
       service.lookIsometrically();
 
       gesture().onTableMouseTransform(0, 0, 0, -12, 0, 8, 'rotate', srcEvent);
-      expect(service.tableView()).toMatchObject({ rotateX: 43, rotateZ: 53 });
+      await vi.waitFor(() => {
+        const { rotateX, rotateZ } = service.tableView();
+        expect([rotateX, rotateZ]).toEqual([expect.closeTo(43, 6), expect.closeTo(53, 6)]);
+      });
 
       gesture().onTableMouseTransform(0, 0, 0, 0, 0, 2, 'keyboard', srcEvent);
       gesture().onTableTouchTransform(0, 0, 0, 5, 0, -25, {}, srcEvent);
-      expect(service.tableView()).toMatchObject({ rotateX: 48, rotateZ: 30, orthographic: true });
+      const { rotateX, rotateZ, orthographic } = service.tableView();
+      expect([rotateX, rotateZ, orthographic]).toEqual([expect.closeTo(48, 6), expect.closeTo(30, 6), true]);
+    });
+
+    it('goes after the right button a part of the way with each frame, however often that is heard in one', async () => {
+      service.lookIsometrically();
+      const before = service.tableView().rotateZ;
+      for (let heard = 0; heard < 50; heard++) {
+        gesture().onTableMouseTransform(0, 0, 0, 0, 0, 0.4, 'rotate', srcEvent);
+      }
+      expect(service.tableView().rotateZ).toBe(before);
+
+      const shown = new Set<number>();
+      await vi.waitFor(() => {
+        shown.add(service.tableView().rotateZ);
+        expect(service.tableView().rotateZ).toBeCloseTo(before + 20, 6);
+      });
+      expect(shown.size).toBeGreaterThan(2);
+    });
+
+    it('goes round a piece followed after the left button as after the right, once to a frame', async () => {
+      const thirdPerson = TestBed.inject(ThirdPersonService);
+      vi.spyOn(thirdPerson, 'following').mockReturnValue(true);
+      const turned = vi.spyOn(thirdPerson, 'turnBy').mockReturnValue();
+      const gone = () => turned.mock.calls.reduce(([a, b], [turn, down]) => [a + turn, b + down], [0, 0]);
+
+      for (let heard = 0; heard < 20; heard++) {
+        gesture().onTableMouseTransform(2, 1, 0, 0, 0, 0, 'drag', srcEvent);
+      }
+      expect(turned).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(gone()).toEqual([expect.closeTo(-10, 6), expect.closeTo(5, 6)]));
+      const frames = turned.mock.calls.length;
+      expect(frames).toBeGreaterThan(2);
+
+      turned.mockClear();
+      gesture().onTableMouseTransform(0, 0, 0, 5, 0, -10, 'rotate', srcEvent);
+      expect(turned).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(gone()).toEqual([expect.closeTo(10, 6), expect.closeTo(-5, 6)]));
+    });
+
+    it('leaves the view of the table as it was where a piece is followed no longer before the view has come round', async () => {
+      const thirdPerson = TestBed.inject(ThirdPersonService);
+      const piece = vi.spyOn(thirdPerson, 'piece').mockReturnValue({ identifier: 'followed' } as GameCharacter);
+      const following = vi.spyOn(thirdPerson, 'following').mockReturnValue(true);
+      const turned = vi.spyOn(thirdPerson, 'turnBy').mockReturnValue();
+      const before = service.tableView();
+      gesture().onTableMouseTransform(120, 0, 0, 0, 0, 0, 'drag', srcEvent);
+      await vi.waitFor(() => expect(turned).toHaveBeenCalled());
+      piece.mockReturnValue(null);
+      following.mockReturnValue(false);
+      for (let frame = 0; frame < 12; frame++) await nextFrame();
+      expect(service.tableView()).toEqual(before);
+
+      gesture().onTableMouseTransform(0, 0, 0, 0, 0, 10, 'rotate', srcEvent);
+      await vi.waitFor(() => expect(service.tableView().rotateZ).toBeCloseTo(before.rotateZ + 10, 6));
+    });
+
+    it('goes no further after the right button once the view is put somewhere outright', async () => {
+      service.lookIsometrically();
+      gesture().onTableMouseTransform(0, 0, 0, 0, 0, 20, 'rotate', srcEvent);
+      service.standUp({ rotateX: 40, rotateZ: 10 });
+      await new Promise((done) => setTimeout(done, 60));
+      expect(service.tableView()).toMatchObject({ rotateX: 40, rotateZ: 10 });
     });
 
     it('is turned and tilted about what is at the middle of it, and moved by as much as it is asked to', () => {
@@ -947,6 +1013,31 @@ describe('GameTableGestureService', () => {
       letGo();
 
       expect(press).not.toHaveBeenCalled();
+    });
+
+    it('holds what lies over the table as a hand turns or slides it, and not as a piece is pressed, and lets go with the hand', () => {
+      const hud = TestBed.inject(HudFrameService);
+      const held = [vi.spyOn(hud, 'hold'), vi.spyOn(hud, 'letGo')];
+      const times = (): number[] => held.map((one) => one.mock.calls.length);
+      const moveBy = (x: number): void => {
+        document.dispatchEvent(
+          new MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX: x, clientY: 10 })
+        );
+      };
+      for (const button of [0, 2]) {
+        pressOn(floor, button);
+        moveBy(60);
+        expect(times()[0]).toBeGreaterThan(0);
+        expect(times()[1]).toBe(0);
+        letGo(button);
+        expect(times()[1]).toBe(1);
+        for (const one of held) one.mockClear();
+      }
+
+      pressOn(document.createElement('div'));
+      moveBy(60);
+      expect(times()[0]).toBe(0);
+      letGo();
     });
 
     it('keeps the pieces chosen through a right click on the bare table, which opens its menu, and lets them go on a left one', () => {

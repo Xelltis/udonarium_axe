@@ -10,6 +10,7 @@ import {
   gridOverBoard,
   gridOverGround,
   mergedFaces,
+  shapeOf,
   wallGeometry,
 } from '@axe/infrastructure/table-3d/face-geometry';
 import { type FaceLook, faceMaterialOf, lookOf, pictureOfLook } from '@axe/infrastructure/table-3d/face-materials';
@@ -87,6 +88,8 @@ export class TableFaces {
   private facePictures = new Set<Texture>();
   /** The addresses of the pictures come so far that are half clear, as {@link isHalfClear} tells. */
   private readonly halfClear = new Set<string>();
+  /** The pictures come so far that no face has worn yet, with the pixels each was read into. */
+  private readonly unjudged = new Map<string, unknown>();
   private gridSize = 0;
 
   constructor(
@@ -120,6 +123,12 @@ export class TableFaces {
     if (walls === this.laidWalls && caps === this.laidCaps) return;
     this.laidWalls = walls;
     this.laidCaps = caps;
+    if (this.unjudged.size > 0) {
+      for (const { pictureUrl } of [...walls, ...caps]) {
+        if (this.unjudged.has(pictureUrl) && this.judge(pictureUrl, this.unjudged.get(pictureUrl)))
+          this.halfClear.add(pictureUrl);
+      }
+    }
     this.gridSize = gridSize;
     this.placeFaces(walls, caps, gridSize);
   }
@@ -129,7 +138,13 @@ export class TableFaces {
    * faces wearing it are laid again for what stands behind them to show through; see {@link FacePart}.
    */
   pictureCame(url: string, read: unknown): void {
-    if (this.halfClear.has(url) || !isHalfClear(read)) return;
+    if (this.halfClear.has(url)) return;
+    // One no face wears, as the floor of the board, is left until one does: reading a large picture back takes long.
+    if (![...(this.laidWalls ?? []), ...(this.laidCaps ?? [])].some((face) => face.pictureUrl === url)) {
+      this.unjudged.set(url, read);
+      return;
+    }
+    if (!this.judge(url, read)) return;
     this.halfClear.add(url);
     const owned = facesByOwner(this.laidWalls ?? [], this.laidCaps ?? [], this.gridSize);
     const wanted = chunkSignatures(owned);
@@ -139,6 +154,11 @@ export class TableFaces {
     }
     for (const key of wearing) this.buildChunk(key, wanted.get(key) ?? null, owned);
     if (wearing.size > 0) this.noteFacePictures();
+  }
+
+  private judge(url: string, read: unknown): boolean {
+    this.unjudged.delete(url);
+    return isHalfClear(read);
   }
 
   /**
@@ -178,6 +198,7 @@ export class TableFaces {
   /** Lets go of the materials of the faces wearing a picture nothing in the scene wears any more. */
   forgetLooks(worn: ReadonlySet<string>): void {
     for (const url of this.halfClear) if (!worn.has(url)) this.halfClear.delete(url);
+    for (const url of this.unjudged.keys()) if (!worn.has(url)) this.unjudged.delete(url);
     for (const [look, material] of this.looks) {
       const url = pictureOfLook(look);
       if (url === null || worn.has(url)) continue;
@@ -264,7 +285,7 @@ export class TableFaces {
     for (const owner of owners.keys()) {
       const entry = owned.get(owner)!;
       for (const wall of entry.walls) {
-        add(wall, wallGeometry(wall));
+        add(wall, shapeOf(wall, wallGeometry));
         if (wall.gridUrl) {
           const grid = { pictureUrl: wall.gridUrl, tilePx: 0, glass: false, laidOver: true };
           addTo(
@@ -274,7 +295,7 @@ export class TableFaces {
           );
         }
       }
-      for (const cap of entry.caps) add(cap, capGeometry(cap));
+      for (const cap of entry.caps) add(cap, shapeOf(cap, capGeometry));
     }
     const meshes = new Group();
     const lay = (look: string, face: FaceLook, geometry: BufferGeometry) => {

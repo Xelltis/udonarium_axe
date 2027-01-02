@@ -2,6 +2,7 @@ import { clamp } from '@axe/core/util/clamp';
 import { hexChannels, withAlpha } from '@axe/core/util/hex-color';
 import { CellGrid, cellPolygonOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { type ShapePathSink, traceShape } from '@axe/domain/tabletop/shape-path';
 import { OverlayPlan, OverlayShape, OverlayVision, ShadowShape } from '@axe/domain/tabletop/vision-scene';
 import { animationIntensity } from '@axe/domain/tabletop/vision-scene/light-flicker';
 import { LONGEST_PICTURE_PX } from '@axe/infrastructure/table-3d/table-3d-port';
@@ -43,7 +44,7 @@ function beginClips(ctx: CanvasRenderingContext2D, shape: OverlayShape): boolean
   ctx.save();
   if (hasPolygon && polygon) {
     ctx.beginPath();
-    tracePolygon(ctx, polygon);
+    traceShape(ctx, polygon);
     ctx.clip();
   }
   if (hasCone) {
@@ -85,17 +86,10 @@ function carveReveal(ctx: CanvasRenderingContext2D, shape: OverlayShape): void {
  */
 const polygonPaths = new WeakMap<object, Path2D>();
 
-/** Traces one polygon onto a path, from its first corner round to its last, and closes it. */
-function tracePolygon(sink: PathSink, polygon: readonly { x: number; y: number }[]): void {
-  sink.moveTo(polygon[0].x, polygon[0].y);
-  for (let i = 1; i < polygon.length; i++) sink.lineTo(polygon[i].x, polygon[i].y);
-  sink.closePath();
-}
-
 function tracePolygons(sink: PathSink, polygons: { x: number; y: number }[][]): void {
   for (const polygon of polygons) {
     if (polygon.length < 3) continue;
-    tracePolygon(sink, polygon);
+    traceShape(sink, polygon);
   }
 }
 
@@ -148,7 +142,7 @@ function clipToPolygon(ctx: CanvasRenderingContext2D, clip: { x: number; y: numb
   if (!clip || clip.length < 3) return false;
   ctx.save();
   ctx.beginPath();
-  tracePolygon(ctx, clip);
+  traceShape(ctx, clip);
   ctx.clip();
   return true;
 }
@@ -161,7 +155,7 @@ function drawShadow(ctx: CanvasRenderingContext2D, shadow: ShadowShape): void {
   gradient.addColorStop(1, hexToRgba(shadow.color, 0));
   ctx.fillStyle = gradient;
   ctx.beginPath();
-  tracePolygon(ctx, shadow.points);
+  traceShape(ctx, shadow.points);
   ctx.fill();
   if (clipped) ctx.restore();
 }
@@ -356,11 +350,8 @@ function resolvedSurfaceOf(widthPx: number, heightPx: number, surface?: OverlayS
   };
 }
 
-interface PathSink {
+interface PathSink extends ShapePathSink {
   rect(x: number, y: number, w: number, h: number): void;
-  moveTo(x: number, y: number): void;
-  lineTo(x: number, y: number): void;
-  closePath(): void;
 }
 
 /**
@@ -374,7 +365,7 @@ function traceCells(sink: PathSink, grid: CellGrid, keep: (index: number) => boo
   if (isHexGrid(grid.type)) {
     for (let index = 0; index < grid.cols * grid.rows; index++) {
       if (!keep(index)) continue;
-      tracePolygon(sink, cellPolygonOf(grid, index));
+      traceShape(sink, cellPolygonOf(grid, index));
       any = true;
     }
     return any;

@@ -35,6 +35,17 @@ export function paintTerrain(
   openDoor(ctx, piece, left, upper, width, height);
 
   const outline = outlineOf(piece, left, upper, width, height, grid, gridType);
+  if (piece.floorOf) {
+    // The pieces of a floor lie side by side as one, each showing its part of the picture over all of the map.
+    const { cols, rows } = piece.floorOf;
+    tracePolygon(ctx, outline, { x: 0, y: 0 });
+    ctx.fillStyle = '#5d6270';
+    ctx.fill();
+    ctx.clip();
+    if (top) ctx.drawImage(top, left - piece.x, upper - piece.y, cols * grid, rows * grid);
+    ctx.restore();
+    return;
+  }
   const lift = piece.view === 1 ? 0 : Math.min(LIFT_MAX_CELLS, piece.elevation) * grid * LIFT_PER_CELL;
   const raise = upTheScreen(ctx, lift);
 
@@ -79,7 +90,7 @@ export function paintTerrain(
   ctx.restore();
 }
 
-/** The outline of a block on the table, round its middle: its rectangle, or on a hex table its patch of hexes. */
+/** The outline of a block on the table, round its middle: its rectangle, on a hex table its patch of hexes, or what a piece of a floor is cut to. */
 function outlineOf(
   piece: ReplayBoardPiece,
   left: number,
@@ -89,6 +100,8 @@ function outlineOf(
   grid: number,
   gridType: number
 ): Point[] {
+  const cut = piece.floorOf?.cut;
+  if (cut) return cut.map(({ x, y }) => ({ x: left + x * grid, y: upper + y * grid }));
   const cells = Math.min(piece.width, piece.height);
   if (isHexGrid(gridType) && cells >= 1) {
     return calcHexFlowerParams(cells, grid, isFlatTopGrid(gridType)).outline.map((point) => ({

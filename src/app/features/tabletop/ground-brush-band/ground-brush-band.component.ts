@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { GroundBrushService, GroundBrushSettings } from '@axe/application/tabletop/ground-brush.service';
+import { GroundStrokeService } from '@axe/application/tabletop/ground-stroke.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
-import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
-import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TableGroundPointService } from '@axe/application/tabletop/table-ground-point.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { GroundBrushKind } from '@axe/domain/tabletop/ground/ground-brush';
 import { GROUND_PAINT_LAYERS, GroundPaintLayer } from '@axe/domain/tabletop/ground/ground-chunk-data';
-import { ADOPT_TOUCH_EVENT, type AdoptedTouch } from '@axe/features/tabletop/game-table/table-touch-gesture';
+import { TableToolPress } from '@axe/features/tabletop/game-table/table-tool-press';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -43,9 +43,6 @@ const TOUCH_GUIDE: readonly GuideItem[] = [
   { ways: [['pinch']], does: 'zoom' },
 ];
 
-/** How many times the point pressed is read again at the height of the ground found there. */
-const GROUND_REFINEMENTS = 4;
-
 /**
  * The band the master shapes the ground of a table drawn on a canvas with, at the foot of the screen
  * while the ground brush is on: what the brush does, how wide and hard it is, what it paints, and the
@@ -60,10 +57,10 @@ const GROUND_REFINEMENTS = 4;
 })
 export class GroundBrushBandComponent {
   private readonly brush = inject(GroundBrushService);
+  private readonly strokes = inject(GroundStrokeService);
   private readonly history = inject(TableHistoryService);
   private readonly ground = inject(GroundService);
-  private readonly surfaces = inject(TableSurfaceService);
-  private readonly tabletop = inject(TabletopService);
+  private readonly groundPoint = inject(TableGroundPointService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly viewport = inject(ViewportService);
 
@@ -87,33 +84,25 @@ export class GroundBrushBandComponent {
   /** Whether the band shows: the brush is on, for a master. */
   protected readonly shown = computed(() => this.brush.active() && this.rolePermission.canEditShared());
 
-  private pressed: number | null = null;
-  /** Whether a finger, rather than a mouse or a pen, is shaping the ground. */
-  private pressedByTouch = false;
-  /** Where the press shaping the ground came down, and where on the page it stands now. */
-  private pressedOn: Element | null = null;
-  private pressedAt: { x: number; y: number } | null = null;
+  /** Where the stroke under way laid its last dab; null while none is. */
   private last: { x: number; y: number } | null = null;
-  /** The fingers handed over to the view, which shape no ground until every one is lifted. */
-  private readonly handedOver = new Set<number>();
 
   constructor() {
-    const onDown = (event: PointerEvent) => this.press(event);
-    const onMove = (event: PointerEvent) => this.drag(event);
-    const onUp = (event: PointerEvent) => this.letGo(event);
+    const presses = new TableToolPress({
+      begin: (event) => this.beginStroke(event),
+      goOn: (event) => this.lay(event),
+      end: () => this.endStroke(),
+      cancel: () => {
+        this.last = null;
+        this.strokes.cancel();
+      },
+    });
     effect((onCleanup) => {
       if (!this.shown()) return;
-      window.addEventListener('pointerdown', onDown, true);
-      window.addEventListener('pointermove', onMove, true);
-      window.addEventListener('pointerup', onUp, true);
-      window.addEventListener('pointercancel', onUp, true);
+      const stop = presses.listen();
       onCleanup(() => {
-        window.removeEventListener('pointerdown', onDown, true);
-        window.removeEventListener('pointermove', onMove, true);
-        window.removeEventListener('pointerup', onUp, true);
-        window.removeEventListener('pointercancel', onUp, true);
+        stop();
         this.endStroke();
-        this.handedOver.clear();
       });
     });
     inject(DestroyRef).onDestroy(() => this.endStroke());
@@ -140,100 +129,27 @@ export class GroundBrushBandComponent {
     this.brush.active.set(false);
   }
 
-  /**
-   * Starts a stroke where a press on the table lands on the ground, and keeps the press from the table.
-   * A second finger on the table hands both over to the view instead, and any more go to it with them.
-   */
-  private press(event: PointerEvent): void {
-    if (this.handedOver.size > 0) {
-      if (event.pointerType === 'touch') this.handedOver.add(event.pointerId);
-      return;
-    }
-    if (this.pressed !== null) {
-      if (this.pressedByTouch && event.pointerType === 'touch') this.handOver(event.pointerId);
-      return;
-    }
-    if (event.button !== 0) return;
-    const target = event.target as Element | null;
-    if (!target?.closest('#app-table-layer') || target.closest('[data-ground-brush-band]')) return;
-    const at = this.groundPointAt(event.clientX, event.clientY);
-    if (!at) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    this.pressed = event.pointerId;
-    this.pressedByTouch = event.pointerType === 'touch';
-    this.pressedOn = target;
-    this.pressedAt = { x: event.clientX, y: event.clientY };
+  /** Starts a stroke where a press on the table lands on the ground; false off it. */
+  private beginStroke(event: PointerEvent): boolean {
+    const at = this.groundPoint.at(event.clientX, event.clientY);
+    if (!at) return false;
     this.last = at;
-    this.brush.begin(at.x, at.y);
-  }
-
-  /**
-   * Hands the finger shaping the ground over to the view once a second comes down, as two fingers are
-   * there to turn, tilt or zoom it: the stroke is taken back, and the first finger joins the table's
-   * gesture where it stands, the second coming down on the table as it would.
-   */
-  private handOver(second: number): void {
-    const first = this.pressed;
-    if (first === null) return;
-    const on = this.pressedOn;
-    const at = this.pressedAt;
-    this.pressed = null;
-    this.pressedOn = null;
-    this.pressedAt = null;
-    this.last = null;
-    this.brush.cancel();
-    this.handedOver.add(first);
-    this.handedOver.add(second);
-    if (!on || !at) return;
-    const detail: AdoptedTouch = { pointerId: first, clientX: at.x, clientY: at.y };
-    on.dispatchEvent(new CustomEvent(ADOPT_TOUCH_EVENT, { bubbles: true, detail }));
+    this.strokes.begin(at.x, at.y);
+    return true;
   }
 
   /** Lays the stroke on as the press moves, a dab each time it has gone a quarter of the brush. */
-  private drag(event: PointerEvent): void {
-    if (this.pressed !== event.pointerId) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    this.pressedAt = { x: event.clientX, y: event.clientY };
-    const at = this.groundPointAt(event.clientX, event.clientY);
+  private lay(event: PointerEvent): void {
+    const at = this.groundPoint.at(event.clientX, event.clientY);
     if (!at || !this.last) return;
     if (Math.hypot(at.x - this.last.x, at.y - this.last.y) < this.settings().radius / 4) return;
     this.last = at;
-    this.brush.dab(at.x, at.y);
-  }
-
-  private letGo(event: PointerEvent): void {
-    if (this.handedOver.delete(event.pointerId)) return;
-    if (this.pressed !== event.pointerId) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    this.endStroke();
+    this.strokes.dab(at.x, at.y);
   }
 
   private endStroke(): void {
-    if (this.pressed === null) return;
-    this.pressed = null;
-    this.pressedOn = null;
-    this.pressedAt = null;
+    if (!this.last) return;
     this.last = null;
-    this.brush.end();
-  }
-
-  /**
-   * Where a point of the page lands on the ground of the board, in cells: found on the board, then read
-   * again at the height the ground stands there, a few times, which settles on the ground the line of
-   * sight meets. Null off the board.
-   */
-  private groundPointAt(pageX: number, pageY: number): { x: number; y: number } | null {
-    const gridSize = this.tabletop.currentTable.gridSize;
-    if (!(gridSize > 0)) return null;
-    let height = 0;
-    let at = this.surfaces.pointOn('floor', pageX, pageY, height);
-    for (let i = 0; i < GROUND_REFINEMENTS && at; i++) {
-      height = this.ground.heightPxAt(at.localX, at.localY);
-      at = this.surfaces.pointOn('floor', pageX, pageY, height);
-    }
-    return at ? { x: at.localX / gridSize, y: at.localY / gridSize } : null;
+    this.strokes.end();
   }
 }

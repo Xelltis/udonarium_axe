@@ -1,0 +1,77 @@
+<ng-template #hands let-things>
+  <button
+    type="button"
+    class="hover:text-ui-accent inline-flex size-6 shrink-0 items-center justify-center border-0 bg-transparent p-0"
+    [class.text-ui-dim]="!areHidden(things)"
+    [class.text-ui-accent]="areHidden(things)"
+    [attr.aria-pressed]="areHidden(things)"
+    [title]="(areHidden(things) ? 'feature.mapEditor.list.show' : 'feature.mapEditor.list.hide') | transloco"
+    (click)="this.things.hide(things, !areHidden(things))"
+  >
+    <i class="material-icons text-[15px]!" aria-hidden="true">{{
+      areHidden(things) ? 'visibility_off' : 'visibility'
+    }}</i>
+  </button>
+  <button
+    type="button"
+    class="hover:text-ui-accent inline-flex size-6 shrink-0 items-center justify-center border-0 bg-transparent p-0"
+    [class.text-ui-dim]="!arePinned(things)"
+    [class.text-ui-accent]="arePinned(things)"
+    [attr.aria-pressed]="arePinned(things)"
+    [title]="(arePinned(things) ? 'feature.mapEditor.list.unpin' : 'feature.mapEditor.list.pin') | transloco"
+    (click)="this.things.pin(!arePinned(things), things)"
+  >
+    <i class="material-icons text-[15px]!" aria-hidden="true">{{ arePinned(things) ? 'lock' : 'lock_open' }}</i>
+  </button>
+</ng-template>
+
+@for (kind of kinds(); track kind.kind) {
+  <div class="flex items-center">
+    <button
+      type="button"
+      class="hover:text-ui-accent flex min-w-0 grow items-center gap-0.5 border-0 bg-transparent px-0 py-1 text-left font-semibold"
+      [attr.aria-expanded]="open().has(kind.kind)"
+      (click)="toggle(kind.kind)"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">{{
+        open().has(kind.kind) ? 'expand_more' : 'chevron_right'
+      }}</i>
+      <span class="truncate">{{ 'feature.mapEditor.list.kind_' + kind.kind | transloco }}</span>
+      <span class="text-ui-muted ml-auto pr-1 font-normal tabular-nums">{{ kind.count }}</span>
+    </button>
+    <ng-container [ngTemplateOutlet]="hands" [ngTemplateOutletContext]="{ $implicit: allOf(kind) }" />
+  </div>
+  @if (open().has(kind.kind)) {
+    @for (named of kind.names; track named.name) {
+      <div class="flex items-center pl-4">
+        <button
+          type="button"
+          class="hover:bg-ui-hover rounded-ui-sm flex min-w-0 grow items-center gap-1 border-0 px-1.5 py-0.5 text-left"
+          [class.bg-ui-accent-bg]="isPicked(named)"
+          [class.text-ui-accent]="isPicked(named)"
+          [class.bg-transparent]="!isPicked(named)"
+          [attr.aria-pressed]="isPicked(named)"
+          (click)="pick(named.things)"
+        >
+          <span class="truncate">{{ named.name || ('feature.mapEditor.list.unnamed' | transloco) }}</span>
+          @if (named.things.length > 1) {
+            <span class="text-ui-muted ml-auto tabular-nums">{{ named.things.length }}</span>
+          }
+        </button>
+        @if (named.things.length > 1) {
+          <button
+            type="button"
+            class="text-ui-dim hover:text-ui-accent inline-flex size-6 shrink-0 items-center justify-center border-0 bg-transparent p-0"
+            [title]="'feature.mapEditor.list.next' | transloco"
+            (click)="next(named)"
+          >
+            <i class="material-icons text-[15px]!" aria-hidden="true">my_location</i>
+          </button>
+        }
+        <ng-container [ngTemplateOutlet]="hands" [ngTemplateOutletContext]="{ $implicit: named.things }" />
+      </div>
+    }
+  }
+} @empty {
+  <p class="text-ui-muted m-0 py-1 text-[11px]">{{ 'feature.mapEditor.list.none' | transloco }}</p>
+}

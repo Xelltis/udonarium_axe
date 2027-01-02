@@ -86,6 +86,8 @@ export interface InterruptZoneChoice {
 /** A move another peer, or this one, has declared, which this peer may answer or rule on. */
 export interface InterruptOffer {
   readonly id: string;
+  /** The piece on its way, by its identifier. */
+  readonly mover: string;
   readonly moverName: string;
   readonly path: readonly MovePoint[];
   /** The pieces this peer answers for; none where it only rules on the move as a game master. */
@@ -188,7 +190,7 @@ export class MoveInterruptService {
               member: candidate.member,
             }));
       if (pieces.length > 0 || (mine.isGameMaster && cursor !== mine)) {
-        return { id, moverName: this.names.shown(mover), path, pieces };
+        return { id, mover: mover.identifier, moverName: this.names.shown(mover), path, pieces };
       }
     }
     return null;

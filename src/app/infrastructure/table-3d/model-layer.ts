@@ -1,4 +1,5 @@
-import { isAppModel } from '@axe/core/storage/bundled-models';
+import { isAppModelTold } from '@axe/core/storage/bundled-models';
+import { sameList } from '@axe/core/util/same-list';
 import { partFacesOf } from '@axe/domain/character/part-look';
 import { materialLookIn, MODEL_AS_MADE, type ModelLook } from '@axe/domain/tabletop/model-look';
 import { actHolds, samePose } from '@axe/domain/tabletop/model-motion-poses';
@@ -6,6 +7,8 @@ import { lookOf, motionsOf } from '@axe/domain/tabletop/piece-model-setup';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import { CopiesMesh, type SpareMeshes } from '@axe/infrastructure/table-3d/copies-mesh';
+import { DOOR_OPENS_MS, DoorsMoving } from '@axe/infrastructure/table-3d/door-opening';
 import {
   flameOf,
   type FlamePart,
@@ -63,7 +66,7 @@ import { WallSinking } from '@axe/infrastructure/table-3d/wall-sinking';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
 import { HeldModelReader } from '@axe/infrastructure/three-kit/held-model-reader';
 import { cutGeometry, meshesOf, releaseCutShapes } from '@axe/infrastructure/three-kit/model-faces';
-import { releaseReadPictures } from '@axe/infrastructure/three-kit/read-pictures';
+import { bringDownReadPictures, releaseReadPictures } from '@axe/infrastructure/three-kit/read-pictures';
 import type { VrmRig } from '@axe/infrastructure/three-kit/vrm-rig';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
@@ -96,10 +99,15 @@ interface Herd {
    * as time goes without working out again where their models stand; left out where none turns.
    */
   turning?: readonly { readonly index: number; readonly spin: SpinPlacement }[];
-  /** The flames of its copies, each with which of its part's copies it is, turned to the eye and swayed as time goes; left out where none burns. */
+  /**
+   * The flames of its copies, each with which of its part's copies it is, turned to the eye and swayed as time goes;
+   * left out where none burns.
+   */
   flames?: readonly { readonly index: number; readonly flame: FlamePlacement }[];
   /** For the copies of a joined wall: where each of their parts stands, and what draws those sunk into the floor. */
   walls?: { readonly stands: readonly (readonly WallStand[])[]; readonly sunk: SunkWalls };
+  /** What it was last laid from; left out while it draws nothing. */
+  laidFrom?: { readonly loaded: LoadedModel; readonly flock: readonly TableWorldModel[]; readonly turns: boolean };
 }
 
 /** The copies of one model laid to be drawn together in a herd, and whether they throw shadows. */
@@ -128,7 +136,10 @@ interface StoodModel {
   readonly flames: readonly { readonly mesh: Mesh; readonly flame: FlamePart; readonly within: Matrix4 }[];
   /** Where it is placed for its piece, before a hand moves it. */
   readonly placed: Matrix4;
-  /** The frame it is placed in, before it is scaled as it was made (see `placementPartsOf`), which the effects on its piece's picture move it in. */
+  /**
+   * The frame it is placed in, before it is scaled as it was made (see `placementPartsOf`), which the effects on its
+   * piece's picture move it in.
+   */
   readonly frame: Matrix4;
   /** Its piece's foot in the scene, which a hand moves it about. */
   readonly foot: Vector3;
@@ -166,22 +177,20 @@ export const UNUSED_MODEL_KEEP_MS = 120_000;
 export const FLAME_FRAME_MS = 66;
 
 /**
- * The pieces and blocks drawn as 3D models: each a binary glTF file read from bytes held here, its
- * materials made over to be lit and veiled as the rest of the scene is, as its piece has them drawn
- * (see `sceneMaterialFor`), stood with its foot at the
- * piece's, fitted inside the piece's box, and turned as the piece is. A piece's model walks while its
- * piece is moved, acts what its piece is asked to act, and otherwise stands in its idle, blinking and
- * breathing with the shapes it has (see `ModelActor`); one with no motion of its own for any of these
- * is moved whole, as a figure in the hand, and is drawn with the copies of its model while it only
- * stands. A standing motion is drawn a frame now and then, and held in its first pose where standing
- * motions are not played, so that table is not drawn again while nothing else moves. A part its model says turns, as the sails of a windmill do, is
- * turned to where it stands at each moment drawn, where the copies of the model are drawn together
- * and things may move; it throws no shadow, as the shadows are not drawn again as it turns. Nothing a model names outside its own bytes is ever fetched,
- * and one that draws more triangles than a model may, or cannot be read, is left drawn as its
- * picture. The decoders for compressed meshes and textures are fetched, from the app's own assets,
- * only once a model that needs them comes. The pixels its pictures were read into are let go of once
- * the graphics card holds them, and a model laid on the table no longer is let go of altogether once
- * it has gone unused for `UNUSED_MODEL_KEEP_MS`, to be read again if it is laid again.
+ * The pieces and blocks drawn as 3D models: each a binary glTF file read from bytes held here, its materials made over
+ * to be lit and veiled as the rest of the scene is, as its piece has them drawn (see `sceneMaterialFor`), stood with
+ * its foot at the piece's, fitted inside the piece's box, and turned as the piece is. A piece's model walks while its
+ * piece is moved, acts what its piece is asked to act, and otherwise stands in its idle, blinking and breathing with
+ * the shapes it has (see `ModelActor`); one with no motion of its own for any of these is moved whole, as a figure in
+ * the hand, and is drawn with the copies of its model while it only stands. A standing motion is drawn a frame now and
+ * then, and held in its first pose where standing motions are not played, so that table is not drawn again while
+ * nothing else moves. A part its model says turns, as the sails of a windmill do, is turned to where it stands at each
+ * moment drawn, where the copies of the model are drawn together and things may move; it throws no shadow, as the
+ * shadows are not drawn again as it turns. Nothing a model names outside its own bytes is ever fetched, and one that
+ * draws more triangles than a model may, or cannot be read, is left drawn as its picture. The decoders for compressed
+ * meshes and textures are fetched, from the app's own assets, only once a model that needs them comes. The pixels its
+ * pictures were read into are let go of once the graphics card holds them, and a model laid on the table no longer is
+ * let go of altogether once it has gone unused for `UNUSED_MODEL_KEEP_MS`, to be read again if it is laid again.
  *
  * A piece's model is drawn with the effects laid on its piece's picture as the picture would be: its
  * copy wears materials of its own, coloured, glowing and faded as the effects are at each moment (see
@@ -231,6 +240,7 @@ export class ModelLayer {
   private disposed = false;
   /** How much of what the models' materials were made of is drawn. */
   private detail: ModelDetail = 'full';
+  private picturePx = Infinity;
   /** Which reading of the models this is: one more each time all read are let go of, so one read for an earlier is told. */
   private reading = 0;
   /** How fast the models moved by the effects on their pieces' pictures want drawing: every frame, or now and then. */
@@ -240,12 +250,20 @@ export class ModelLayer {
   private readonly sinking = new WallSinking();
   /** How far the doors near the eye that a piece in a hand stands behind have sunk into the floor. */
   private readonly opening = new WallSinking();
+  /** How far the doors have opened, each on its way open or shut. */
+  private readonly doors = new DoorsMoving();
+  /** The copies of each model drawn together, as they were last laid, by the herd they are drawn in. */
+  private flocks = new Map<string, Flock>();
+
+  /** Whether what draws no copy of anything now is drawn all the same, for the card to be readied for it. */
+  readonly spares: SpareMeshes = { areDrawn: true };
 
   constructor(
     private readonly dress: (material: ModelSceneMaterial, moonlit: boolean, taking: ModelTaking) => void,
     private readonly arrived: () => void,
     private readonly renderer: () => WebGPURenderer,
-    private readonly spoutsMoved: (spouts: readonly WaterSpout[]) => void = () => undefined
+    private readonly spoutsMoved: (spouts: readonly WaterSpout[]) => void = () => undefined,
+    private readonly doorsMoved: () => void = () => undefined
   ) {
     this.reader = new HeldModelReader(() => this.renderer());
   }
@@ -296,13 +314,14 @@ export class ModelLayer {
   }
 
   /**
-   * Sets how much of what the models' materials were made of is drawn. Every model read is let go of
-   * and read afresh where that changes, as the pictures a model is not drawn with are let go of once
-   * it is read.
+   * Sets how much of what the models' materials were made of is drawn, and the longest side their pictures
+   * are drawn at. Every model read is let go of and read afresh where either changes, as the pictures a model
+   * is not drawn with are let go of once it is read, and one sent to the card stays as large as it was sent.
    */
-  setDetail(detail: ModelDetail): void {
-    if (detail === this.detail) return;
+  setDetail(detail: ModelDetail, picturePx = Infinity): void {
+    if (detail === this.detail && picturePx === this.picturePx) return;
     this.detail = detail;
+    this.picturePx = picturePx;
     this.letGoOfAll();
     this.lay();
   }
@@ -311,6 +330,7 @@ export class ModelLayer {
   set(models: readonly TableWorldModel[]): void {
     if (models === this.laid) return;
     this.laid = models;
+    this.doors.set(models);
     this.lay();
   }
 
@@ -367,8 +387,30 @@ export class ModelLayer {
       for (const herd of this.herds.values()) if (herd.walls) this.placeWalls(herd, herd.walls);
       this.changed = true;
     }
-    if (fastest === 'fast' || sinking) return true;
+    const opened = this.openDoors(timeMs);
+    if (fastest === 'fast' || sinking || opened) return true;
     return fastest === 'slow' || turning ? 'slowly' : false;
+  }
+
+  /** Moves the doors that are on their way on to a moment, in milliseconds; answers whether any moved. */
+  private openDoors(timeMs: number): boolean {
+    const takesMs = (owner: string) => {
+      const model = this.laid.find((one) => one.owner === owner);
+      return (model && this.loaded.get(modelReadKeyOf(model))?.opensMs) ?? DOOR_OPENS_MS;
+    };
+    const moved = this.doors.advance(timeMs, this.turns, takesMs);
+    if (moved.size < 1) return false;
+    for (const [herdKey, flock] of this.flocks) {
+      const loaded = flock.models.some(({ owner }) => moved.has(owner)) && this.loaded.get(flock.key);
+      if (loaded) this.herd(herdKey, loaded, flock);
+    }
+    for (const model of this.laid) {
+      const loaded = moved.has(model.owner) && this.stood.has(model.owner) && this.loaded.get(modelReadKeyOf(model));
+      if (loaded) this.stand(model, loaded);
+    }
+    this.changed = true;
+    this.doorsMoved();
+    return true;
   }
 
   /** Turns the flames of the models to the eye of a camera, by where it stands in the scene. */
@@ -600,11 +642,8 @@ export class ModelLayer {
       if (flock) flock.models.push(model);
       else flocks.set(herdKey, { key, shadowless, models: [model] });
     }
-    for (const [herdKey, herd] of this.herds) {
-      if (flocks.has(herdKey)) continue;
-      this.unherd(herd);
-      this.herds.delete(herdKey);
-    }
+    for (const [herdKey, herd] of this.herds) if (!flocks.has(herdKey) && herd.copies > 0) this.rest(herd);
+    this.flocks = flocks;
     for (const [herdKey, flock] of flocks) this.herd(herdKey, this.loaded.get(flock.key)!, flock);
     this.noteUnused();
     this.tellSpouts();
@@ -708,10 +747,15 @@ export class ModelLayer {
   }
 
   /**
-   * Lets go of a model read: its materials, and its meshes' shapes and pictures too unless another copy
-   * read of the same bytes, which shares them, is still held (see {@link variantOf}).
+   * Lets go of a model read: what its copies are drawn together by, its materials, and its meshes' shapes and
+   * pictures too unless another copy read of the same bytes, which shares them, is still held (see {@link variantOf}).
    */
   private letGoOf(key: string, loaded: LoadedModel): void {
+    for (const herdKey of [key, `${key}${SHADOWLESS_HERD}`]) {
+      const herd = this.herds.get(herdKey);
+      if (herd) this.unherd(herd);
+      this.herds.delete(herdKey);
+    }
     if (this.twinOf(key, 'loaded')) {
       disposeMaterialsOf(loaded.gltf.scene);
       letGoOfDepths(loaded);
@@ -729,7 +773,8 @@ export class ModelLayer {
   }
 
   /** Stands a model that moves where its piece is, as a copy of its own, doing what its piece asks of it. */
-  private stand(model: TableWorldModel, loaded: LoadedModel): void {
+  private stand(laid: TableWorldModel, loaded: LoadedModel): void {
+    const model = this.doors.drawn(laid);
     let stood = this.stood.get(model.owner);
     if (!stood) {
       stood = this.instanceOf(model, loaded);
@@ -751,6 +796,7 @@ export class ModelLayer {
     stood.actor.perform(model.act ?? null);
     stood.actor.speak(model.speaking === true);
     stood.pace = stood.actor.advance(moment);
+    stood.effects?.thin(model.opacity ?? 1);
     this.place(stood);
   }
 
@@ -778,9 +824,13 @@ export class ModelLayer {
   /**
    * Stands the copies of a model that plays no motion where their pieces are, its herd grown where it is
    * too small. A herd is kept by the model and by whether its copies throw shadows, which none of them
-   * does where it is shadowless.
+   * does where it is shadowless. One whose copies are the very ones it was last laid for is left as it stands:
+   * the models are laid anew with every step of a piece, and all the walls and the furniture of a table with them.
    */
-  private herd(herdKey: string, loaded: LoadedModel, { models: flock, shadowless }: Flock): void {
+  private herd(herdKey: string, loaded: LoadedModel, { models, shadowless }: Flock): void {
+    const flock = models.map((model) => this.doors.drawn(model));
+    const before = this.herds.get(herdKey)?.laidFrom;
+    if (before?.loaded === loaded && before.turns === this.turns && sameList(before.flock, flock)) return;
     const walls = loaded.joined && flock.every((model) => model.boxPx) ? wallsOf(flock, loaded) : null;
     const placed = walls ? [] : flock.map((model) => placedPartsOf(model, loaded, this.turns ? this.turnedToMs : 0));
     const placements = placed.map((copy) => copy.placements);
@@ -798,7 +848,7 @@ export class ModelLayer {
       const capacities = counts.map((count) => Math.max(4, 2 ** Math.ceil(Math.log2(Math.max(1, count)))));
       herd = {
         parts: loaded.parts.map(({ mesh, spin, flame }, index) => {
-          const part = new InstancedMesh(mesh.geometry, mesh.material, capacities[index]);
+          const part = new CopiesMesh(mesh.geometry, mesh.material, capacities[index], this.spares);
           part.visible = mesh.visible;
           part.castShadow = !spin && !flame && !shadowless;
           part.receiveShadow = true;
@@ -812,6 +862,7 @@ export class ModelLayer {
       this.herds.set(herdKey, herd);
     }
     herd.copies = flock.length;
+    herd.laidFrom = { loaded, flock, turns: this.turns };
     const turning: { index: number; spin: SpinPlacement }[] = [];
     const laid = loaded.parts.map(() => 0);
     for (const copy of placed) {
@@ -822,7 +873,10 @@ export class ModelLayer {
     const lit = loaded.parts.map(() => 0);
     herd.flames = burning.length > 0 ? burning.map((flame) => ({ index: lit[flame.part]++, flame })) : undefined;
     if (walls) {
-      herd.walls = { stands: walls, sunk: herd.walls?.sunk ?? new SunkWalls(this.group, herd.parts, !shadowless) };
+      herd.walls = {
+        stands: walls,
+        sunk: herd.walls?.sunk ?? new SunkWalls(this.group, herd.parts, !shadowless, this.spares),
+      };
       this.placeWalls(herd, herd.walls);
       return;
     }
@@ -830,13 +884,17 @@ export class ModelLayer {
     this.placeFlames(herd);
   }
 
-  /** Writes where the parts of joined walls are drawn, those that have sunk any of the way into the floor apart. */
+  /**
+   * Writes where the parts of joined walls are drawn, those that have sunk any of the way into the floor apart. Once
+   * any wall of the table has sunk, whatever else may is made ready to.
+   */
   private placeWalls(herd: Herd, walls: NonNullable<Herd['walls']>): void {
     walls.sunk.begin();
     herd.parts.forEach((part, index) => {
       let at = 0;
       for (const stand of walls.stands[index]) {
         const share = stand.low ? (stand.door ? this.opening : this.sinking).shareOver(stand.over) : 0;
+        if (share <= 0 && stand.low && this.hasSunk) walls.sunk.ready(index);
         if (share > 0) walls.sunk.add(index, stand, share);
         else if (!stand.onlyLow) part.setMatrixAt(at++, stand.tall);
       }
@@ -856,6 +914,19 @@ export class ModelLayer {
       part.instanceMatrix.needsUpdate = true;
       part.computeBoundingSphere();
     });
+  }
+
+  /**
+   * Has a herd draw nothing while no copy of its model is laid. It is kept for as long as the model read is
+   * ({@link UNUSED_MODEL_KEEP_MS}): the graphics card lets go of what it built for a thing as the last of them goes, and
+   * a lamp that goes with its wall as that sinks would have the picture stand still each time it comes back.
+   */
+  private rest(herd: Herd): void {
+    herd.copies = 0;
+    herd.turning = herd.flames = herd.laidFrom = undefined;
+    if (!herd.walls) return this.placeHerd(herd, []);
+    herd.walls = { ...herd.walls, stands: herd.parts.map(() => []) };
+    this.placeWalls(herd, herd.walls);
   }
 
   private unherd(herd: Herd): void {
@@ -914,7 +985,7 @@ export class ModelLayer {
     this.read(
       key,
       { url: model.url, motions: motionsOfModel(model) },
-      isAppModel(model.model.identifier),
+      isAppModelTold(model.model.identifier),
       moonlitFor(model),
       lookOf(model.model),
       modelShownOf(model),
@@ -923,14 +994,13 @@ export class ModelLayer {
   }
 
   /**
-   * Reads a model from bytes held here, its materials made over for the scene as its piece has them
-   * drawn (`look`), and with the effects on its piece's picture and as opaque as it is drawn
-   * (`shown`), and asks for a frame once it is read, kept by `key` (see `modelReadKeyOf`). The
-   * glow it was made with is kept only for one of the app's own (`ownGlow`) whose fire is not out
-   * (`putOut`), and it is greyed by the world's moonlight only as a block (`moonlit`). Bytes another copy is held of, for a piece where
-   * this is for a block or drawn another way, are not read again: the copy is made of the other (see
-   * {@link variantOf}), and one waits for the other being read. A model that comes after all read were
-   * let go of is let go of as it comes.
+   * Reads a model from bytes held here, its materials made over for the scene as its piece has them drawn (`look`), and
+   * with the effects on its piece's picture and as opaque as it is drawn (`shown`), and asks for a frame once it is
+   * read, kept by `key` (see `modelReadKeyOf`). The glow it was made with is kept only for one of the app's own
+   * (`ownGlow`) whose fire is not out (`putOut`), and it is greyed by the world's moonlight only as a block
+   * (`moonlit`). Bytes another copy is held of, for a piece where this is for a block or drawn another way, are not
+   * read again: the copy is made of the other (see {@link variantOf}), and one waits for the other being read. A model
+   * that comes after all read were let go of is let go of as it comes.
    */
   private read(
     key: string,
@@ -952,7 +1022,7 @@ export class ModelLayer {
     this.loading.add(key);
     const reading = this.reading;
     const stale = () => this.disposed || reading !== this.reading;
-    this.parse(source, ownGlow, moonlit, look, this.detail, shown, putOut).then(
+    this.parse(source, ownGlow, moonlit, look, this.detail, this.picturePx, shown, putOut).then(
       (loaded) => {
         if (stale()) {
           if (loaded) letGoOfWhole(loaded);
@@ -976,6 +1046,7 @@ export class ModelLayer {
     moonlit: boolean,
     look: ModelLook,
     detail: ModelDetail,
+    picturePx: number,
     shown: ModelShown | null,
     putOut: boolean
   ): Promise<LoadedModel | null> {
@@ -993,6 +1064,7 @@ export class ModelLayer {
       for (const picture of one.pictures) undrawn.add(picture);
     }
     for (const picture of drawn) undrawn.delete(picture);
+    await bringDownReadPictures(drawn, picturePx);
     releaseReadPictures(drawn, undrawn);
     for (const picture of undrawn) picture.dispose();
     for (const material of worn) material.dispose();

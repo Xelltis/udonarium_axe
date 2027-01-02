@@ -122,7 +122,7 @@ export class AdventureDeskService {
       untracked(() => this.warden.holdCarried(marks));
     });
     this.objectChange.objectChanged$.subscribe((event) => {
-      if (LOOKED_FOR.includes(event.aliasName)) this.stir();
+      if (LOOKED_FOR.includes(event.aliasName) && !this.isInHand(event.identifier)) this.stir();
     }, destroyRef);
     handOrder$.subscribe(({ run: id, from, ...order }) => {
       this.onAsked(id, from, (run, seat) => void this.turn.obey(run, order, seat));
@@ -136,6 +136,17 @@ export class AdventureDeskService {
       this.vision.exploresWith.set(null);
       this.seatView.suggest(null);
     });
+  }
+
+  /**
+   * Whether something is a piece a hand in the room is carrying. It is nowhere yet: it tires nobody, wakes nothing and
+   * takes no time, however it is moved about, until it is put down, which the board is looked over for.
+   */
+  private isInHand(identifier: string): boolean {
+    const marks = PeerCursor.linkedCursors().flatMap(({ carrying }) => carrying || []);
+    if (marks.length < 1) return false;
+    const piece = this.store.get(identifier);
+    return piece instanceof GameCharacter && marks.includes(piece.sceneKey);
   }
 
   /** Sees to what a seat asks for, on the seat that runs the adventure it is asked of. */

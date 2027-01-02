@@ -407,6 +407,8 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['mapEditor'],
     manual: 'map-editor',
   }),
+  entry('gmTools', 'mapRooms', 'cottage', { audience: 'gameMaster', manual: 'map-editor-build', way: true }),
+  entry('gmTools', 'terrainShelf', 'chair', { audience: 'playing', manual: 'map-editor#table-shelf', way: true }),
   entry('gmTools', 'mapGenerator', 'map', {
     audience: 'gameMaster',
     commands: ['dungeonGenerator'],

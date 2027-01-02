@@ -181,7 +181,7 @@ describe('TableVisionVolumeOverlayComponent', () => {
         useValue: {
           sharedVisibleCells: shared,
           visibleCellsOf: () => ({ cells: seenByPiece() }),
-          isTokenVisible: () => true,
+          isTokenInView: () => true,
         },
       });
 
@@ -221,7 +221,7 @@ describe('TableVisionVolumeOverlayComponent', () => {
         useValue: {
           sharedVisibleCells: shared,
           visibleCellsOf: () => ({ cells: seenByPiece() }),
-          isTokenVisible: () => true,
+          isTokenInView: () => true,
         },
       });
 

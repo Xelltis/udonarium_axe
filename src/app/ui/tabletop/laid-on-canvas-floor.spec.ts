@@ -34,7 +34,7 @@ describe('laidOnCanvasFloor()', () => {
 
     painted();
 
-    expect(show).toHaveBeenCalledWith('path', canvas(), 3);
+    expect(show).toHaveBeenCalledWith('path', canvas(), 3, false);
   });
 
   it('lays nothing while the page has no canvas', () => {
@@ -73,6 +73,17 @@ describe('laidOnCanvasFloor()', () => {
     painted();
 
     expect(forget).toHaveBeenCalledWith('one');
-    expect(show).toHaveBeenLastCalledWith('two', canvas(), 3);
+    expect(show).toHaveBeenLastCalledWith('two', canvas(), 3, false);
+  });
+
+  it('lays one that is to be level so', () => {
+    const canvas = document.createElement('canvas');
+    const painted = TestBed.runInInjectionContext(() =>
+      laidOnCanvasFloor({ id: () => 'upstairs', canvas: () => canvas, heightPx: () => 100, isLevel: () => true })
+    );
+
+    painted();
+
+    expect(show).toHaveBeenCalledWith('upstairs', canvas, 100, true);
   });
 });

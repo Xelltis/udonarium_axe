@@ -46,6 +46,15 @@ describe('ModelEffectNodes', () => {
     expect(fades('fade:ghost')).toBe(true);
     expect(fades('blink:blink')).toBe(true);
     expect(fades('color:tint/green glow:yellow motion:pulse blink:flash')).toBe(false);
+    expect(new ModelEffectNodes({ code: '', others: 1, mayFade: true }).fades).toBe(true);
+  });
+
+  it('is as opaque as it is thinned to from the next it is written', () => {
+    const model = new ModelEffectNodes({ code: 'fade:ghost', others: 1, mayFade: true });
+    const whole = model.written.opacity;
+    model.thin(0.5);
+    model.write(model.sampleAt(0, true));
+    expect(model.written.opacity).toBeCloseTo(whole / 2, 6);
   });
 
   it('glows for an edge that glows or shines, and tells effects that change as the clock runs from those that hold still', () => {
@@ -83,5 +92,7 @@ describe('modelShownOf', () => {
       others: 1,
     });
     expect(modelShownOf({ pointedOut: true })).toBeNull();
+    expect(modelShownOf({ mayFade: false })).toBeNull();
+    expect(modelShownOf({ mayFade: true })).toEqual({ code: '', others: 1, mayFade: true });
   });
 });

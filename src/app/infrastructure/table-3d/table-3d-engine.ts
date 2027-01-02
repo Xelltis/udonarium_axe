@@ -3,27 +3,31 @@ import type { DiceMaterial } from '@axe/domain/dice/dice-3d/dice-look';
 import { MAX_EFFECT_LIGHTS } from '@axe/domain/effect/effect-light';
 import type { EffectFrame, EffectGround } from '@axe/domain/effect/scene/effect-scene';
 import { cameraDepthOver, squareDepthOver } from '@axe/domain/tabletop/camera/camera-depth';
-import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { GROUND_PAINT_PICTURES, GROUND_PAINT_TILE_CELLS } from '@axe/domain/tabletop/ground/ground-face-pictures';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
+import { boardGroundOf, floorGroundOf } from '@axe/domain/tabletop/world/board-ground';
 import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorldSpellWall } from '@axe/domain/tabletop/world/spell-walls';
-import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
+import type { GroundFaceMesh } from '@axe/domain/tabletop/world/stepped-ground-mesh';
+import { sameThrowers, type TableWorld, type TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { lightUnder, skyUnder, type WeatherOverhead } from '@axe/domain/tabletop/world/weather/under-weather';
 import { AreaLayer } from '@axe/infrastructure/table-3d/areas/area-layer';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
 import { BoardSkirt, type SkirtedBoard } from '@axe/infrastructure/table-3d/board-skirt';
-import { takeInReadPicture, wearFittedFrame } from '@axe/infrastructure/table-3d/canvas-picture';
+import { letGoOfPixelsOnceSent, takeInReadPicture, wearFittedFrame } from '@axe/infrastructure/table-3d/canvas-picture';
 import { CoinLayer } from '@axe/infrastructure/table-3d/coin-layer';
+import { decodedAhead } from '@axe/infrastructure/table-3d/decoded-ahead';
 import { DrawnKinds } from '@axe/infrastructure/table-3d/drawn-kinds';
 import { EffectLayer } from '@axe/infrastructure/table-3d/effect-layer';
 import {
   deepestGroundOf,
   fieldOfViewDeg,
+  finishingKey,
   finishingOf,
   nodeWornPictures,
   orthographicFrustumOf,
@@ -34,12 +38,13 @@ import {
   unwornPictureKeys,
   wornPictures,
 } from '@axe/infrastructure/table-3d/engine-rules';
-import { boardGeometry, groundGeometry } from '@axe/infrastructure/table-3d/face-geometry';
+import { boardGeometry, boardOverGround, groundGeometry } from '@axe/infrastructure/table-3d/face-geometry';
 import { FloorCanvasLayer } from '@axe/infrastructure/table-3d/floor-canvas-layer';
 import { FloorPictureLayer } from '@axe/infrastructure/table-3d/floor-picture-layer';
 import { FogAirLayer } from '@axe/infrastructure/table-3d/fog-air-layer';
 import { FramesInHand } from '@axe/infrastructure/table-3d/frames-in-hand';
 import { furthestFirst } from '@axe/infrastructure/table-3d/furthest-first';
+import { GroundFacesLayer } from '@axe/infrastructure/table-3d/ground-faces';
 import { ModelLayer } from '@axe/infrastructure/table-3d/model-layer';
 import { MovingPictures, type PictureWearer } from '@axe/infrastructure/table-3d/moving-pictures';
 import { QuietWork } from '@axe/infrastructure/table-3d/quiet-work';
@@ -47,7 +52,7 @@ import { readiesAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import { SkyLayer } from '@axe/infrastructure/table-3d/sky-layer';
 import { SolidLayer } from '@axe/infrastructure/table-3d/solid-layer';
 import { SpellWallLayer } from '@axe/infrastructure/table-3d/spell-wall-layer';
-import { SpriteLayer } from '@axe/infrastructure/table-3d/sprite-layer';
+import { SpriteLayer, throwsShadow } from '@axe/infrastructure/table-3d/sprite-layer';
 import type {
   Table3dArea,
   Table3dCamera,
@@ -131,9 +136,15 @@ const MOST_NEAR_PX = 10000;
 
 /** How much white the board is veiled with while nothing is laid under it, as the page veils it. */
 const BOARD_VEIL = 0.15;
-/** How clear the floor's picture has to be, from 0 solid to 1 clear, to be cut out of a board that shows what is under its floor. */
+/**
+ * How clear the floor's picture has to be, from 0 solid to 1 clear, to be cut out of a board that shows what is under
+ * its floor.
+ */
 const FLOOR_HOLE_CLEARNESS = 0.5;
-/** The alpha test a board with holes in it is drawn with: low enough to keep all of it but the holes, which are drawn wholly clear. */
+/**
+ * The alpha test a board with holes in it is drawn with: low enough to keep all of it but the holes, which are drawn
+ * wholly clear.
+ */
 const BOARD_HOLE_TEST = 0.01;
 
 /**
@@ -143,11 +154,8 @@ const BOARD_HOLE_TEST = 0.01;
  */
 const BOARD_ORDER = -2;
 
-/** The pictures the kinds of ground are painted with, in the order of `GROUND_PAINT_LAYERS`. */
-const GROUND_PAINT_PICTURES = GROUND_PAINT_LAYERS.map((kind) => `assets/images/ground/${kind}.webp`);
-
-/** How many cells across a tile of a painted kind of ground runs, so its pattern is not seen to repeat cell by cell. */
-const GROUND_PAINT_TILE_CELLS = 2;
+/** What the faces of ground levelled nowhere come to. */
+const NO_FACES: readonly GroundFaceMesh[] = [];
 
 /**
  * How many samples a picture laid on a face is read with along the way the face runs off from the
@@ -162,7 +170,10 @@ const drawingRoom = new Vector2();
 /** The eye's y, which runs down the page, turned to run up it as the camera's does. */
 const PAGE_UP = new Matrix4().makeScale(1, -1, 1);
 
-/** The eye of the view the camera is set to, and the board's points carried into the camera's space, worked out afresh each time it is set. */
+/**
+ * The eye of the view the camera is set to, and the board's points carried into the camera's space, worked out afresh
+ * each time it is set.
+ */
 const eyeOfView = new Matrix4();
 const toCamera = new Matrix4();
 /** Where the camera stands in the scene, read afresh each time it is set. */
@@ -188,6 +199,9 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly looks = new Vector3(0, 0, -1);
   private board: Mesh | null = null;
   private boardShape = '';
+  /** Where the board lies and how it is laid out, told in full; null while there is none. */
+  private boardPlace: string | null = null;
+  private boardFace: BoardFace | null = null;
   private boardGround: GroundMesh | null = null;
   /** Goes up each time the ground the board is laid over changes, which what is laid over the board follows. */
   private groundGeneration = 0;
@@ -203,6 +217,7 @@ class ThreeTableEngine implements Table3dEngine {
   /** How long the scene stood still on the screen, readying the graphics card or over long frames, until now. */
   private held = 0;
   private needsFrame: () => void = () => undefined;
+  private pictureShown: (url: string) => void = () => undefined;
   private readonly pictures = new TextureLoader();
   /** The pictures painted ground is drawn with, read the first time any ground is painted. */
   private groundPictures: Texture[] | null = null;
@@ -271,6 +286,8 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly effectBatches = this.effects.leaveOutAtRest();
   /** The finishing the card was last readied to draw effects through, or was asked to be. */
   private effectsReadiedFor = '';
+  /** The finishing the scene was last drawn through. */
+  private drawnThrough = '';
   /** What is readied ahead of its being wanted, once the table has first been drawn and {@link readyTheRest} is asked. */
   private readonly behind = new QuietWork();
   private restWanted = false;
@@ -284,9 +301,15 @@ class ThreeTableEngine implements Table3dEngine {
     (spouts) => {
       this.spouts = spouts;
       this.spoutsHeard?.(spouts);
-    }
+    },
+    () => this.lights.piecesMoved()
   );
   private readonly skirt = new BoardSkirt();
+  /** The faces the board's ground drops by where it is levelled, and the stairs on it. */
+  private readonly groundFaces = new GroundFacesLayer({
+    pictureOf: (url) => this.picture(url),
+    cover: (material) => this.veil.cover(material, 'lit', true),
+  });
   private spouts: readonly WaterSpout[] = [];
   private spoutsHeard: ((spouts: readonly WaterSpout[]) => void) | null = null;
   private readonly dice = new TableDiceLayer(
@@ -352,6 +375,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.effects.group);
     this.scene.add(this.models.group);
     this.scene.add(this.skirt.mesh);
+    this.scene.add(this.groundFaces.group);
     this.scene.add(this.dice.group);
     this.scene.add(this.skyDome.group);
     this.scene.add(this.backdrops.group);
@@ -363,7 +387,7 @@ class ThreeTableEngine implements Table3dEngine {
   setQuality(plan: Table3dQualityPlan): void {
     if (plan !== this.plan) this.changed = true;
     this.plan = plan;
-    this.models.setDetail(plan.modelDetail);
+    this.models.setDetail(plan.modelDetail, plan.modelPicturePx);
     this.models.setStanding(plan.standingMotion);
     this.spellWalls.setStanding(plan.standingMotion);
     this.floorPictures.setLongest(plan.floorPicturePx);
@@ -389,6 +413,10 @@ class ThreeTableEngine implements Table3dEngine {
   setSkyLight(light: SkyLight): void {
     this.clearLight = light;
     if (this.lights.setSkyLight(lightUnder(this.laidWeather, light))) this.changed = true;
+  }
+
+  onPictureShown(listener: (url: string) => void): void {
+    this.pictureShown = listener;
   }
 
   onNeedsFrame(listener: () => void): void {
@@ -479,13 +507,14 @@ class ThreeTableEngine implements Table3dEngine {
 
   setWorld(world: TableWorld): void {
     this.laidWorld = world;
-    if (world.board?.ground !== this.floorOf) {
-      this.floorOf = world.board?.ground;
-      this.laidFloor = deepestGroundOf(world);
-    }
     const board = world.board;
+    const ground = board && boardGroundOf(board);
+    if (ground !== this.floorOf) {
+      this.floorOf = ground;
+      this.laidFloor = deepestGroundOf(ground);
+    }
     this.placeBoard(board);
-    const shape = board ? () => (board.ground ? groundGeometry(board.ground) : boardGeometry(board)) : null;
+    const shape = board ? () => (ground ? groundGeometry(ground) : boardGeometry(board)) : null;
     const shapeKey = `${this.boardShape}|${this.groundGeneration}`;
     this.layers.place(world.layers, board, shape, shapeKey);
     this.floorPictures.place(world.floorPictures, board, shapeKey);
@@ -494,10 +523,10 @@ class ThreeTableEngine implements Table3dEngine {
     this.coins.set(world.coins);
     this.solids.set(world.solids);
     this.solids.setGuides(world.guides);
-    if (world.models !== this.laidModels) {
+    const before = { models: this.laidModels, sprites: this.laidSprites };
+    if (world.models !== before.models) {
       this.laidModels = world.models;
       this.models.set(world.models);
-      this.lights.piecesMoved();
     }
     this.laidBackdrops = world.backdrops;
     this.standBackdrops();
@@ -515,10 +544,11 @@ class ThreeTableEngine implements Table3dEngine {
         : null;
     this.weather.layOver(lies);
     this.areas.layOver(lies);
-    if (world.sprites !== this.laidSprites) {
-      this.laidSprites = world.sprites;
-      this.lights.piecesMoved();
-    }
+    this.laidSprites = world.sprites;
+    const areThrowersSame =
+      sameThrowers(before.models, world.models, ({ throwsNoShadow }) => !throwsNoShadow) &&
+      sameThrowers(before.sprites, world.sprites, throwsShadow);
+    if (!areThrowersSame) this.lights.piecesMoved();
     this.forgetPictures(world);
     this.changed = true;
   }
@@ -529,6 +559,8 @@ class ThreeTableEngine implements Table3dEngine {
    */
   private forgetPictures(world: TableWorld): void {
     const worn = wornPictures(world);
+    // One the board wears while it waits for the next is worn yet.
+    if (this.boardFace?.next) worn.add(this.boardFace.url);
     for (const key of unwornPictureKeys(this.loaded.keys(), worn)) {
       this.loaded.get(key)!.dispose();
       this.loaded.delete(key);
@@ -751,7 +783,13 @@ class ThreeTableEngine implements Table3dEngine {
     this.changed = false;
     this.renderer.info.reset();
     const began = performance.now();
-    this.post.render(this.scene, this.camera, this.finishing());
+    const finishing = this.finishing();
+    const through = finishingKey(finishing);
+    // What draws nothing now is built with the rest where nothing readies the card ahead, and as it is drawn another way.
+    if (!readiesAhead() || through !== this.drawnThrough) this.models.spares.areDrawn = true;
+    this.drawnThrough = through;
+    this.post.render(this.scene, this.camera, finishing);
+    this.models.spares.areDrawn = false;
     const spent = performance.now() - began;
     if (spent > LONG_FRAME_MS) this.held += spent;
     this.inHand.handed();
@@ -770,7 +808,7 @@ class ThreeTableEngine implements Table3dEngine {
   private readyEffectsBehind(): void {
     if (this.restWanted) this.behind.begin();
     const finishing = this.finishing();
-    const through = `${finishing.bloom}|${finishing.ambientOcclusion}`;
+    const through = finishingKey(finishing);
     if (!readiesAhead() || through === this.effectsReadiedFor) return;
     this.effectsReadiedFor = through;
     for (const batch of this.effectBatches) {
@@ -843,6 +881,7 @@ class ThreeTableEngine implements Table3dEngine {
     const fresh = this.kinds.unreadied(this.scene);
     if (fresh.kinds.length === 0) return false;
     this.readyingFrom = performance.now();
+    this.models.spares.areDrawn = true;
     const readying = this.post
       .compileAsync(this.scene, this.camera, this.finishing(), fresh.things)
       .catch(() => undefined)
@@ -905,6 +944,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.backdrops.dispose();
     this.models.dispose();
     this.skirt.dispose();
+    this.groundFaces.dispose();
     this.dice.dispose();
     this.veil.dispose();
     disposeObject(this.scene);
@@ -923,46 +963,47 @@ class ThreeTableEngine implements Table3dEngine {
    * hex board, and builds it again only when any of that changes.
    */
   private placeBoard(board: TableWorldBoard | null): void {
-    const shape = board
-      ? JSON.stringify([
-          board.shape.box,
-          board.shape.hexes?.length ?? 0,
-          board.gridSize,
-          board.gridType,
-          board.pictureUrl,
-          board.veiled,
-          board.seesUnder,
-        ])
-      : '';
-    this.floorCanvases.setGround(board?.floorGround ?? null);
+    const place =
+      board && JSON.stringify([board.shape.box, board.shape.hexes?.length ?? 0, board.gridSize, board.gridType]);
+    const isSamePlace = place === this.boardPlace;
+    this.boardPlace = place;
+    const shape = board ? JSON.stringify([place, board.pictureUrl, board.veiled, board.seesUnder]) : '';
+    const ground = board && boardGroundOf(board);
+    this.floorCanvases.setGround(board && floorGroundOf(board));
     this.sprites.setGround(
       board && !board.floorSurface.isFlat
         ? { surface: board.floorSurface, gridSize: board.gridSize, gridType: board.gridType }
         : null
     );
-    if (shape === this.boardShape && board?.ground === this.boardGround) return;
+    if (shape === this.boardShape && ground === this.boardGround) return;
     this.boardShape = shape;
-    if (this.boardGround !== (board?.ground ?? null)) this.groundGeneration++;
-    this.boardGround = board?.ground ?? null;
+    if (this.boardGround !== ground) this.groundGeneration++;
+    this.boardGround = ground;
     if (this.faces.layOver(this.boardGround, board?.shape.hexes ?? null)) this.changed = true;
+    if (this.groundFaces.set(this.boardGround?.stepped?.faces ?? NO_FACES)) this.lights.shadowsMoved();
+    if (board && this.redressBoard(board, isSamePlace)) return;
     if (this.board) {
       this.scene.remove(this.board);
       disposeObject(this.board);
       this.board = null;
+      this.boardFace = null;
     }
     if (!board) return;
     const material = new MeshLambertNodeMaterial({ transparent: true, side: DoubleSide });
     const picture = board.pictureUrl ? this.sharedPicture(board.pictureUrl, false) : null;
     const holed = board.seesUnder && picture !== null;
+    const sampled = picture && sampledPicture(picture);
+    this.boardFace = { look: lookOfBoard(board), sampled, url: board.pictureUrl, next: null };
     material.colorNode = boardColour(
-      picture,
+      sampled,
       board.veiled,
-      board.ground?.paint ? { pictures: this.paintedGround(), tilePx: board.gridSize * GROUND_PAINT_TILE_CELLS } : null,
-      holed
+      ground?.paint ? { pictures: this.paintedGround(), tilePx: board.gridSize * GROUND_PAINT_TILE_CELLS } : null,
+      holed,
+      !!ground?.stepped
     );
     if (holed) material.alphaTest = BOARD_HOLE_TEST;
     this.veil.cover(material, 'lit', true);
-    this.board = new Mesh(board.ground ? groundGeometry(board.ground) : boardGeometry(board), material);
+    this.board = new Mesh(shapeOf(board), material);
     this.board.receiveShadow = true;
     this.boardBox = board.shape.box;
     this.boardEdge = board.shape;
@@ -970,6 +1011,62 @@ class ThreeTableEngine implements Table3dEngine {
     this.board.renderOrder = BOARD_ORDER;
     this.scene.add(this.board);
     if (this.clearSky) this.setSky(this.clearSky);
+  }
+
+  /**
+   * Gives the board another ground, or another picture, where it is drawn with the very same stuff all the same, and
+   * answers whether it did. Made anew instead, the card would be readied for it afresh and the scene held still
+   * meanwhile, at every step of a hand that shapes the ground. A picture not read yet is put on once it is, the board
+   * wearing the one before it until then, unless it has become another board.
+   */
+  private redressBoard(board: TableWorldBoard, isSamePlace: boolean): boolean {
+    const { board: mesh, boardFace: face } = this;
+    if (!mesh || !face || face.look !== lookOfBoard(board)) return false;
+    mesh.geometry.dispose();
+    mesh.geometry = shapeOf(board);
+    if (face.sampled && face.url !== board.pictureUrl) {
+      const picture = this.sharedPicture(board.pictureUrl, false);
+      face.next = isSamePlace && !picture.image ? { url: board.pictureUrl, picture, isWorkedOut: false } : null;
+      if (!face.next) {
+        face.sampled.value = picture;
+        face.url = board.pictureUrl;
+      }
+    } else face.next = null;
+    this.boardBox = board.shape.box;
+    this.boardEdge = board.shape;
+    if (!isSamePlace) this.lights.standSunOver(this.boardBox);
+    if (this.clearSky) this.setSky(this.clearSky);
+    return true;
+  }
+
+  /**
+   * Puts on the board the picture it was waiting for, once that is read, and worked out apart from the page. One that
+   * could not be read is put on it all the same, for the board not to go on wearing the one before it.
+   */
+  private dressBoard(): void {
+    const next = this.boardFace?.next;
+    if (!next || next.isWorkedOut) return;
+    next.isWorkedOut = true;
+    void (next.picture.image ? decodedAhead(next.url) : Promise.resolve(null)).then((pixels) => {
+      const { boardFace: face } = this;
+      if (face?.next !== next || !face.sampled || this.lost) {
+        pixels?.close();
+        return;
+      }
+      if (pixels) {
+        next.picture.image = pixels;
+        next.picture.flipY = false;
+        next.picture.needsUpdate = true;
+        letGoOfPixelsOnceSent(next.picture, pixels);
+      }
+      face.sampled.value = next.picture;
+      face.url = next.url;
+      face.next = null;
+      if (this.laidWorld) this.forgetPictures(this.laidWorld);
+      this.changed = true;
+      this.needsFrame();
+      this.pictureShown(next.url);
+    });
   }
 
   /**
@@ -1042,6 +1139,8 @@ class ThreeTableEngine implements Table3dEngine {
       this.changed = true;
       this.lights.shadowsMoved();
       this.needsFrame();
+      if (this.boardFace?.next?.url === url) this.dressBoard();
+      else this.pictureShown(url);
     };
     const picture = this.pictures.load(url, settle, undefined, settle);
     picture.colorSpace = SRGBColorSpace;
@@ -1054,6 +1153,45 @@ class ThreeTableEngine implements Table3dEngine {
     );
     return picture;
   }
+}
+
+/** A picture as a material reads it, another of which may be put in its place without the material being built anew. */
+const sampledPicture = (picture: Texture) => texture(picture);
+type SampledPicture = ReturnType<typeof sampledPicture>;
+
+/**
+ * What the board as it is drawn now is made of: what its material is built by, and the picture it wears, by where that
+ * is read from.
+ */
+interface BoardFace {
+  readonly look: string;
+  /** What reads the picture, for another to be put in its place; null where the board wears none. */
+  readonly sampled: SampledPicture | null;
+  url: string;
+  /** The picture to be worn once it is read. */
+  next: { readonly url: string; readonly picture: Texture; isWorkedOut: boolean } | null;
+}
+
+/**
+ * All that the stuff a board is drawn with is built by; boards told alike differ in no more than their shape and their
+ * picture.
+ */
+function lookOfBoard(board: TableWorldBoard): string {
+  const { veiled, seesUnder, pictureUrl, gridSize } = board;
+  const ground = boardGroundOf(board);
+  return JSON.stringify([
+    veiled,
+    seesUnder,
+    pictureUrl !== '',
+    ground?.paint ? gridSize : 0,
+    !!ground,
+    !!ground?.stepped,
+  ]);
+}
+
+function shapeOf(board: TableWorldBoard) {
+  const ground = boardGroundOf(board);
+  return ground ? boardOverGround(ground) : boardGeometry(board);
 }
 
 /** The pictures painted ground is drawn with, in the order of `GROUND_PAINT_LAYERS`, and how wide a tile of them is. */
@@ -1072,15 +1210,18 @@ interface PaintedGroundLook {
  * With `holed`, wherever the picture is clearer than {@link FLOOR_HOLE_CLEARNESS} and no ground is
  * painted over it, the board is not there at all: it is drawn wholly clear, which the material's
  * alpha test throws away, so that it neither covers nor hides from the depth what lies under the floor.
+ *
+ * With `shaded`, it is as light as each point of its shape says it is, as at the foot of ground that rises sheer.
  */
 function boardColour(
-  picture: Texture | null,
+  picture: SampledPicture | null,
   veiled: boolean,
   painted: PaintedGroundLook | null = null,
-  holed = false
+  holed = false,
+  shaded = false
 ) {
   const veil = float(veiled ? BOARD_VEIL : 0);
-  const sampled = picture ? texture(picture) : vec4(0, 0, 0, 0);
+  const sampled = picture ?? vec4(0, 0, 0, 0);
   const clear = float(1).sub(sampled.a);
   const alpha = float(1).sub(float(1).sub(veil).mul(clear));
   const shown = colourNode(sRGBTransferOETF(sampled.rgb))
@@ -1088,7 +1229,8 @@ function boardColour(
     .add(veil.mul(clear))
     .div(max(alpha, float(0.0001)));
   const kept = (solid: Node<'float'>) => (holed ? step(float(1 - FLOOR_HOLE_CLEARNESS), solid) : float(1));
-  if (!painted) return vec4(colourNode(sRGBTransferEOTF(shown)), alpha.mul(kept(sampled.a)));
+  const lit = (colour: Node<'vec3'>) => (shaded ? colourNode(colour.mul(attribute('shade', 'float'))) : colour);
+  if (!painted) return vec4(colourNode(sRGBTransferEOTF(lit(shown))), alpha.mul(kept(sampled.a)));
   const shares = max(attribute('paint', 'vec4'), vec4(0, 0, 0, 0));
   const at = vec2(positionLocal.x, positionLocal.z).div(painted.tilePx);
   const [grass, dirt, rock, sand] = painted.pictures.map((kind) => colourNode(sRGBTransferOETF(texture(kind, at).rgb)));
@@ -1100,7 +1242,7 @@ function boardColour(
     .add(sand.mul(shares.w))
     .div(max(covered, float(0.0001)));
   const over = colourNode(mix(shown, laid, covered));
-  return vec4(colourNode(sRGBTransferEOTF(over)), max(alpha, covered).mul(kept(max(sampled.a, covered))));
+  return vec4(colourNode(sRGBTransferEOTF(lit(over))), max(alpha, covered).mul(kept(max(sampled.a, covered))));
 }
 
 /** The earlier of two moments something is due at, either of which may be none. */

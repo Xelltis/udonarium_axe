@@ -17,7 +17,10 @@ import { Color, DirectionalLight, PointLight, type Scene, Vector3 } from 'three/
  */
 const LIGHT_SCALE = Math.PI;
 
-/** How much harder the sun or the moon and the sky light the scene at the height of a lightning strike, over what they light it. */
+/**
+ * How much harder the sun or the moon and the sky light the scene at the height of a lightning strike, over what they
+ * light it.
+ */
 const FLASH_BOOST = 3;
 
 /** How much the sky lights the scene at the height of a strike besides, under a sky lighting it with nothing. */
@@ -87,7 +90,10 @@ interface BoardBox {
  * lights come and go. Each change it is asked for answers whether the scene wants drawing again.
  */
 export class TableLights {
-  /** The lamps of the slots, each throwing its light all round or one way, so the scene never has to be built again as lamps change. */
+  /**
+   * The lamps of the slots, each throwing its light all round or one way, so the scene never has to be built again as
+   * lamps change.
+   */
   readonly lamps = Array.from({ length: SHADOW_LIGHTS }, () => new ConeLamp(0xffffff, 0, 1, 0));
   private laidLamps: readonly Table3dShadowLight[] = [];
   /** How strong each lamp lights in its colour, written anew each time the lamps are lit. */
@@ -102,6 +108,8 @@ export class TableLights {
   /** How many lamps of each kind the quality the table is drawn at lets light the scene. */
   private lampSlots = -1;
   private readonly litLamps = new Set<ConeLamp>();
+  /** What light each lamp was last stood for, whose shadows it holds as they were last drawn. */
+  private readonly stoodFor = new Map<ConeLamp, string>();
   private shadowsDrawnAt = -Infinity;
   private shadowTimer: ReturnType<typeof setTimeout> | null = null;
   private flickeredAt = 0;
@@ -137,7 +145,10 @@ export class TableLights {
     }
   }
 
-  /** Puts every light in the scene: the sun with its target and the sky, each lamp with its target, then the lights of effects. */
+  /**
+   * Puts every light in the scene: the sun with its target and the sky, each lamp with its target, then the lights of
+   * effects.
+   */
   addTo(scene: Scene): void {
     scene.add(this.sun, this.sun.target, this.sky);
     for (const lamp of this.lamps) scene.add(lamp, lamp.target);
@@ -202,7 +213,7 @@ export class TableLights {
   flicker(timeMs: number): boolean {
     if (!this.laidLamps.some((light) => light.animation && light.animation !== 'none')) return false;
     this.flickeredAt = timeMs;
-    this.lightLamps(false);
+    this.lightLamps();
     return true;
   }
 
@@ -214,25 +225,46 @@ export class TableLights {
 
   /**
    * Lights each lamp as strong as the dark leaves room for, so a board lit by one is as bright as the
-   * dark would let a lamp make it, and stands it where its light is where the lights moved; a slot
-   * with no light in it is left dark, still in the scene, so the scene is not built again as lamps
-   * come and go. A lamp that only flickers keeps its place and its shadows.
+   * dark would let a lamp make it, and stands it where its light is where that is another than it stood
+   * for; a slot with no light in it is left dark, still in the scene, so the scene is not built again as
+   * lamps come and go.
    */
-  private lightLamps(moved = true): void {
+  private lightLamps(): void {
     const room = Math.max(0, 1 - this.veil.ambient);
-    const free = this.lamps.slice(0, this.lampSlots);
+    const lamps = this.lampsOf(this.laidLamps);
     for (const lamp of this.lamps) lamp.intensity = 0;
     this.litLamps.clear();
     const strengths = this.laidLamps.map((light, index) => {
       const strength = room * animationIntensity(light.animation, this.flickeredAt);
-      const lamp = free.shift();
+      const lamp = lamps[index];
       if (!lamp) return NO_LIGHT;
       lamp.intensity = strength * LIGHT_SCALE;
       this.litLamps.add(lamp);
-      if (moved) this.placeLamp(lamp, light);
+      const told = JSON.stringify(light);
+      if (this.stoodFor.get(lamp) !== told) {
+        this.stoodFor.set(lamp, told);
+        this.placeLamp(lamp, light);
+      }
       return lampColour(lamp.color, strength, this.lampStrengths[index]);
     });
     this.veil.setLamps(this.laidLamps, strengths);
+  }
+
+  /**
+   * The lamp that lights each of some lights: the one that stood for it already, where there is one, and any left over for
+   * the rest. Turning the view has one light after another taken for the next, and each lamp stood anew has all of its
+   * shadows drawn again, six ways round it, which is far the dearest part of a picture they are drawn in.
+   */
+  private lampsOf(lights: readonly Table3dShadowLight[]): (ConeLamp | undefined)[] {
+    const free = new Set(this.lamps.slice(0, this.lampSlots));
+    const kept = lights.map((light) => {
+      const told = JSON.stringify(light);
+      const lamp = [...free].find((one) => this.stoodFor.get(one) === told);
+      if (lamp) free.delete(lamp);
+      return lamp;
+    });
+    const left = [...free];
+    return kept.map((lamp) => lamp ?? left.shift());
   }
 
   /**
@@ -285,11 +317,17 @@ export class TableLights {
     }, wait);
   }
 
-  /** Has the shadows of the sun, the moon and every lamp drawn again, as what throws them has moved. */
+  /**
+   * Has the shadows of the sun, the moon and every lamp drawn again, as what throws them has moved. Those of a lamp left
+   * dark are drawn as it is next lit, whatever light it is for.
+   */
   shadowsMoved(): void {
     this.shadowsDrawnAt = performance.now();
     this.sun.shadow.needsUpdate = true;
-    for (const lamp of this.litLamps) lamp.shadow.needsUpdate = true;
+    for (const lamp of this.lamps) {
+      if (this.litLamps.has(lamp)) lamp.shadow.needsUpdate = true;
+      else this.stoodFor.delete(lamp);
+    }
   }
 
   /** Draws the shadows held back for pieces that moved at once; whether any were held back. */

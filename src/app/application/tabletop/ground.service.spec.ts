@@ -12,6 +12,7 @@ import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { dabGroundInView } from '@axe/testing/dab-ground';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -44,7 +45,7 @@ describe('GroundService', () => {
   });
 
   it('keeps a dab of the brush on the table and reads the ground it raised, in table pixels', () => {
-    ground.dab({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
 
     expect(groundFieldOn(table)?.readChunks()).toHaveLength(1);
     expect(ground.surface().isFlat).toBe(false);
@@ -75,7 +76,7 @@ describe('GroundService', () => {
       ],
       ['a setting of the table changed', (on) => (on.gridColor = '#ff0000')],
     ])('not for %s', async (_, change) => {
-      ground.dab({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
+      dabGroundInView({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
       await settle();
       const before = ground.surface();
 
@@ -86,11 +87,11 @@ describe('GroundService', () => {
     });
 
     it('as the ground is raised further, and as another table comes into view', async () => {
-      ground.dab({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
+      dabGroundInView({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
       await settle();
       const first = ground.surface();
 
-      ground.dab({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
+      dabGroundInView({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
       await settle();
       const raised = ground.surface();
       const other = new GameTable();
@@ -105,7 +106,7 @@ describe('GroundService', () => {
   });
 
   it('lifts a box by the lowest the ground stands anywhere in it', () => {
-    ground.dab({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 4, y: 4, radius: 2, strength: 1 });
 
     expect(ground.lowestPxIn(3.5 * GRID, 3.5 * GRID, GRID, GRID)).toBeGreaterThan(0);
     expect(ground.lowestPxIn(3.5 * GRID, 3.5 * GRID, GRID, GRID)).toBeLessThan(GRID);
@@ -127,14 +128,14 @@ describe('GroundService', () => {
     const newer = new PeerCursor('newer-cursor');
     newer.initialize();
     newer.peerId = 'peer-c';
-    newer.groundProtocol = '1';
+    newer.groundProtocol = '2';
     const gone = new PeerCursor('gone-cursor');
     gone.initialize();
     gone.peerId = 'peer-gone';
 
     TestBed.tick();
 
-    expect(PeerCursor.myCursor.groundProtocol).toBe('1');
+    expect(PeerCursor.myCursor.groundProtocol).toBe('2');
     expect(ground.unawarePeers()).toEqual([older]);
   });
 });

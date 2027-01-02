@@ -21,6 +21,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { MAX_BOARD_PITCH } from '@axe/domain/tabletop/white-board';
 import { lookBy } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 describe('TabletopActionService', () => {
   let service: TabletopActionService;
@@ -293,6 +294,16 @@ describe('TabletopActionService', () => {
       expect(cells).toContain(askedCell());
       expect(new Set(cells).size).toBe(3);
       expect(cells).not.toContain(pieceCellOf(grid(), members[0], table.gridSize, { x: 0, y: 0 }));
+    });
+
+    it('gathers a party on the floor of the storey seen at the spot, and nowhere off it', () => {
+      const floor = layUpperFloor(table, { col: 4, row: 4, width: 2, height: 1 });
+      const party = makeParty('パーティA');
+      const members = [makeMember(party, '花子'), makeMember(party, '太郎'), makeMember(party, '次郎')];
+
+      expect(service.gatherParty(position, party)).toBe(2);
+      expect(members.map(({ posZ }) => posZ).sort((a, b) => a - b)).toEqual([0, 100, 100]);
+      floor.destroy();
     });
 
     it('brings a member’s parts along to where it now stands', () => {

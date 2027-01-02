@@ -268,6 +268,29 @@ describe('TableHistoryService', () => {
     expect(shown()).toBe('元に戻せる操作はありません');
   });
 
+  it('tells who asked each time the action under way is taken back or made again, and of no other', () => {
+    const [one, two] = [piece('Alice'), piece('Bob')];
+    const heard: string[] = [];
+    history.whenReverted((direction) => heard.push(`idle ${direction}`));
+    history.record(() => {
+      move(one, 50);
+      history.whenReverted((direction) => heard.push(direction));
+    });
+    history.record(() => move(two, 50));
+
+    history.undo();
+    expect(heard).toEqual([]);
+    history.undo();
+    history.redo();
+    expect(heard).toEqual(['undo', 'redo']);
+
+    history.undo();
+    history.record(() => move(two, 90));
+    history.undo();
+    history.redo();
+    expect(heard).toEqual(['undo', 'redo', 'undo']);
+  });
+
   it('keeps work asked for earlier as an action of its own', () => {
     const one = piece('Alice');
     asAskedAction(() => move(one, 50));

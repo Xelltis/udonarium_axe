@@ -8,6 +8,7 @@ import {
   DiagonalMove,
 } from '@axe/domain/tabletop/move/diagonal-move';
 import { forEachMoveNeighbour } from '@axe/domain/tabletop/move/move-neighbours';
+import { goingOn, type WalkLevels } from '@axe/domain/tabletop/move/walk-levels';
 
 export const DEFAULT_REACH_BUDGET = 4000;
 
@@ -41,17 +42,59 @@ export interface ReachOptions {
    * on counting from where the last leg left off rather than starting the reckoning again.
    */
   cornersCut?: number;
+  /** The levels the board is walked on, where something hangs over it to be walked over and under; a board of one otherwise. */
+  levels?: WalkLevels;
+  /** Told of every cell the walk may end on, with the level of it that it comes to it on; of one more than once, where both. */
+  reachedOn?: (index: number, level: number) => void;
+  /** The level of its goal a way is to end on; either will do where none is told. */
+  endsOn?: number;
 }
 
 /**
- * A place in the search: the cell stood on, and how many corners have been cut to get there.
+ * The places a search goes over: the cell stood on, the level of it, and how many corners have been cut to get there,
+ * told as one number.
  *
- * Only the count's parity is kept, and only where the table counts corners by turns. Everywhere
- * else the cell alone says everything about what a step from it will cost, and the search is
- * the plain one over cells.
+ * Only the count's parity is kept, and only where the table counts corners by turns, and a level only
+ * where the board has more than one. Everywhere else the cell alone says everything about what a step
+ * from it will cost, and the search is the plain one over cells.
  */
-function stateWidth(diagonals: DiagonalMove): number {
-  return countsDiagonals(diagonals) ? 2 : 1;
+export class SearchPlaces {
+  /** How many places each cell has. */
+  readonly width: number;
+  private readonly cuts: number;
+  private readonly levels: WalkLevels | undefined;
+
+  constructor(diagonals: DiagonalMove, levels: WalkLevels | undefined) {
+    this.cuts = countsDiagonals(diagonals) ? 2 : 1;
+    this.levels = levels && levels.count > 1 ? levels : undefined;
+    this.width = this.cuts * (this.levels?.count ?? 1);
+  }
+
+  /** The place a search sets out from. */
+  startOn(cell: number, cut: number): number {
+    return cell * this.width + (this.levels?.start ?? 0) * this.cuts + cut;
+  }
+
+  cellOf(place: number): number {
+    return Math.floor(place / this.width);
+  }
+
+  levelOf(place: number): number {
+    return Math.floor((place % this.width) / this.cuts);
+  }
+
+  cutOf(place: number): number {
+    return place % this.cuts;
+  }
+
+  /** The place a step onto a neighbour comes to, or -1 where the levels leave none. */
+  step(place: number, neighbour: number, acrossCorner: boolean): number {
+    const cut = this.cutOf(place);
+    const next = acrossCorner && this.cuts > 1 ? (cut + 1) % 2 : cut;
+    if (!this.levels) return neighbour * this.width + next;
+    const onto = this.levels.onto(neighbour, this.cellOf(place), this.levelOf(place));
+    return onto < 0 ? -1 : neighbour * this.width + onto * this.cuts + next;
+  }
 }
 
 /** Where in the count of corners a search sets out, which is nowhere unless corners are counted. */
@@ -84,17 +127,15 @@ export function reachableCells(
 ): CellBits {
   const budget = options.budget ?? DEFAULT_REACH_BUDGET;
   const diagonals = options.diagonals ?? DEFAULT_DIAGONAL_MOVE;
-  const costOf = options.costOf;
-  const stopsAt = options.stopsAt;
-  const restsAt = options.restsAt;
+  const going = goingOn({ isBlocked, ...options }, options.levels);
   const total = cellCount(grid);
   const reached = new CellBits(total);
   if (start < 0 || start >= total || cells < 1 || budget < 1) return reached;
 
-  const width = stateWidth(diagonals);
-  const from = start * width + startingCut(diagonals, options.cornersCut);
-  const cheapest = new Float64Array(total * width).fill(Number.POSITIVE_INFINITY);
-  const settled = new CellBits(total * width);
+  const places = new SearchPlaces(diagonals, options.levels);
+  const from = places.startOn(start, startingCut(diagonals, options.cornersCut));
+  const cheapest = new Float64Array(total * places.width).fill(Number.POSITIVE_INFINITY);
+  const settled = new CellBits(total * places.width);
   const byStep = new Map<number, number[]>([[0, [from]]]);
   cheapest[from] = 0;
   let spent = 0;
@@ -106,27 +147,30 @@ export function reachableCells(
     for (const state of walking) {
       if (settled.get(state) || cheapest[state] < step) continue;
       settled.set(state);
-      const cell = Math.floor(state / width);
-      const cut = state % width;
+      const cell = places.cellOf(state);
+      const cut = places.cutOf(state);
       // The cell it started from is not ground it walked to, and is not counted against the
       // budget either: what the budget bounds is how much ground the answer may hold.
+      const level = places.levelOf(state);
+      const rests = going.restsAt(cell, level);
+      if (rests || cell === start) options.reachedOn?.(cell, level);
       if (cell !== start) {
-        if (!restsAt || restsAt(cell)) reached.set(cell);
+        if (rests) reached.set(cell);
         if (++spent >= budget) return reached;
-        if (stopsAt?.(cell)) continue;
+        if (going.stopsAt(cell, level)) continue;
       }
       forEachMoveNeighbour(
         grid,
         cell,
         (neighbour, acrossCorner) => {
-          if (isBlocked(neighbour)) return;
-          const ground = costOf ? costOf(neighbour, cell) : 1;
+          const next = places.step(state, neighbour, acrossCorner);
+          if (next < 0) return;
+          const ground = going.costOf(neighbour, cell, places.levelOf(next));
           if (!Number.isFinite(ground)) return;
           const corner = acrossCorner ? diagonalCost(diagonals, cut) : 1;
           if (!Number.isFinite(corner)) return;
           const walked = step + Math.max(1, Math.ceil(ground)) * corner;
           if (walked > cells) return;
-          const next = neighbour * width + (acrossCorner && width > 1 ? (cut + 1) % 2 : cut);
           if (settled.get(next) || cheapest[next] <= walked) return;
           cheapest[next] = walked;
           const queue = byStep.get(walked);

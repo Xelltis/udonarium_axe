@@ -150,6 +150,7 @@ export class AgentMapTools {
       fieldSize: clampFieldSize(number('size', defaults.fieldSize)),
       fieldDensity: clampFieldDensity(number('density', defaults.fieldDensity)),
       fieldRelief: clampFieldRelief(number('relief', defaults.fieldRelief)),
+      isFlat: args['flat'] === true,
       fieldSeason: (season as FieldSeason) || defaults.fieldSeason,
       climb: MAP_CLIMBS.find((each) => each === args['climb']) ?? defaults.climb,
       ...(kind === 'battlefield' ? this.battlefieldOf(args, atmosphere as BattlefieldCompositionId | '') : {}),

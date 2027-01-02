@@ -4,6 +4,8 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { SafetyService } from '@axe/application/safety/safety.service';
 import { joinList } from '@axe/core/util/join-list';
 import { LINE_TREATMENTS, type LineTreatment, MAX_LINE_WORDS } from '@axe/domain/safety/safety-line';
+import { SIGNAL_LOOKS, TREATMENT_LOOKS } from '@axe/features/safety/safety-looks';
+import { SafetyMarkComponent } from '@axe/features/safety/safety-mark/safety-mark.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -14,16 +16,17 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'safety-panel',
   templateUrl: './safety-panel.component.html',
-  imports: [FormsModule, TranslocoModule],
+  imports: [FormsModule, SafetyMarkComponent, TranslocoModule],
   host: { class: 'flex h-full flex-col overflow-hidden' },
 })
 export class SafetyPanelComponent {
   protected readonly safety = inject(SafetyService);
   private readonly language = inject(LanguageService);
   protected readonly treatments = LINE_TREATMENTS;
+  protected readonly looks = TREATMENT_LOOKS;
+  protected readonly signalLook = SIGNAL_LOOKS.stop;
   protected readonly longest = MAX_LINE_WORDS;
   protected readonly words = signal('');
-  protected readonly treatment = signal<LineTreatment>('avoid');
 
   protected readonly unaware = computed(() => joinList(this.safety.unawareSeats(), this.language.currentLang()));
 
@@ -38,7 +41,7 @@ export class SafetyPanelComponent {
     }))
   );
 
-  protected add(): void {
-    if (this.safety.addLine(this.words(), this.treatment())) this.words.set('');
+  protected add(treatment: LineTreatment): void {
+    if (this.safety.addLine(this.words(), treatment)) this.words.set('');
   }
 }

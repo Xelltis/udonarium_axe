@@ -2,17 +2,21 @@ import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { footprintOf, TabletopOverlapRegistryEntry } from '@axe/application/ui/tabletop-overlap.service';
 import { ContactFootprint, ContactRider } from '@axe/domain/tabletop/contact-support';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { groundLiftOfBlock, type GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { terrainStopsHand } from '@axe/domain/tabletop/move/blocked-cells';
 import { MoveBlock, turnedMoveBlock } from '@axe/domain/tabletop/move/blocked-path';
 import { terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
 import { surfaceOf, TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { terrainSlopeRoofOf, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
+import { terrainBasePx } from '@axe/domain/tabletop/terrain-height';
+import { hasLevelTop, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
 
 /** The table a piece is dragged over, as far as what it can stand on depends on it. */
 export interface ProbeTable {
   readonly gridSize: number;
   readonly gridType: GridType;
+  /** The ground what is on the floor stands on; left out, it is flat. */
+  readonly ground?: GroundSurface;
 }
 
 /** How the piece in hand sits on what it meets: its own height off the floor and its thickness. */
@@ -26,8 +30,8 @@ export interface RiderState {
 }
 
 /**
- * How high a sloping block's surface stands over a point, for the probe to ask as the piece
- * moves, or nothing for anything with a level top.
+ * How high the surface of a block that slopes, or winds up as a stair, stands over a point, for the probe to ask as
+ * the piece moves, or nothing for anything with a level top.
  */
 export function slopeTopReader(
   object: TabletopObject,
@@ -35,7 +39,7 @@ export function slopeTopReader(
   table: ProbeTable
 ): ((x: number, y: number) => number) | undefined {
   if (!(object instanceof Terrain) || selfSurface !== 'floor' || surfaceOf(object) !== 'floor') return undefined;
-  if (!terrainSlopeRoofOf(object, table.gridSize, table.gridType)) return undefined;
+  if (hasLevelTop(object, table.gridSize, table.gridType)) return undefined;
   return (x, y) => terrainTopPxAt(object, table.gridSize, table.gridType, x, y);
 }
 
@@ -54,6 +58,8 @@ export function buildContactProbe(
   const selfSurface = surfaceOf(self);
   const gridSize = table.gridSize;
   const footprints: ContactFootprint[] = [];
+  // A block built on the ground is held against the others as they are kept, as it is lifted by all it stands on.
+  const lifted = selfSurface === 'floor' && !(self instanceof Terrain) && table.ground?.isFlat === false;
   for (const entry of entries) {
     if (entry.object.identifier === self.identifier) continue;
     if (surfaceOf(entry.object) !== selfSurface) continue;
@@ -74,9 +80,26 @@ export function buildContactProbe(
       climbable: !(sheer && entry.object instanceof Terrain && terrainStopsHand(entry.object)),
       topAt: slopeTopReader(entry.object, selfSurface, table),
       identifier: entry.object.identifier,
+      liftPx: lifted ? liftOf(entry.object, footprint, table) : undefined,
     });
   }
   return footprints;
+}
+
+/**
+ * How far the raised ground lifts something on the floor: a block as `groundLiftOfBlock` has it, and anything else by
+ * its middle.
+ */
+function liftOf(
+  object: TabletopObject,
+  { width, height }: { width: number; height: number },
+  table: ProbeTable
+): number {
+  const { ground, gridSize } = table;
+  if (object instanceof Terrain) return groundLiftOfBlock(ground!, gridSize, object);
+  return (
+    ground!.heightAt((object.location.x + width / 2) / gridSize, (object.location.y + height / 2) / gridSize) * gridSize
+  );
 }
 
 /** How the piece in hand sits on what the probe finds under it. */
@@ -108,15 +131,22 @@ export function climbSpread(width: number, height: number, gridSize: number): { 
   };
 }
 
+/** A block a piece in hand is held at, with how high over the board it stands from and to, in table pixels. */
+export interface ClimbBlock extends MoveBlock {
+  readonly footPx: number;
+  readonly topPx: number;
+}
+
 /** The ground the piece in hand may not walk onto: every closed block on its face that blocks climbing or lets nobody through. */
 export function buildClimbBlocks(
   self: TabletopObject,
   entries: readonly TabletopOverlapRegistryEntry[],
   gridSize: number,
-  spread: { x: number; y: number }
-): MoveBlock[] {
+  spread: { x: number; y: number },
+  ground?: GroundSurface
+): ClimbBlock[] {
   const selfSurface = surfaceOf(self);
-  const blocks: MoveBlock[] = [];
+  const blocks: ClimbBlock[] = [];
   for (const entry of entries) {
     const object = entry.object;
     if (object.identifier === self.identifier) continue;
@@ -125,7 +155,10 @@ export function buildClimbBlocks(
     const left = object.location.x;
     const top = object.location.y;
     const box = { minX: left, minY: top, maxX: left + object.width * gridSize, maxY: top + object.depth * gridSize };
-    blocks.push(turnedMoveBlock(box, object.rotate, spread.x, spread.y));
+    const footPx =
+      terrainBasePx(object, gridSize) + (ground?.isFlat === false ? groundLiftOfBlock(ground, gridSize, object) : 0);
+    const topPx = footPx + object.posZ + object.height * gridSize;
+    blocks.push({ ...turnedMoveBlock(box, object.rotate, spread.x, spread.y), footPx, topPx });
   }
   return blocks;
 }

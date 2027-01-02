@@ -1,6 +1,6 @@
 import type { GridType } from '@axe/domain/tabletop/grid-type';
 import { groundLiftOfBlock, type GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
-import { canBeStoodOn } from '@axe/domain/tabletop/move/landing-height';
+import { canBeStoodOn, type StandingFrom } from '@axe/domain/tabletop/move/landing-height';
 import type { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
@@ -31,6 +31,23 @@ export function pieceGroundLiftAt(
     if (Math.abs(top - z) < 1) return groundLiftOfBlock(ground, gridSize, terrain);
   }
   return ground.heightAt(middleX / gridSize, middleY / gridSize) * gridSize;
+}
+
+/**
+ * Where a piece about to walk sets out from, at a height it is kept at (see {@link StandingFrom}): lifted as far as the
+ * ground lifts it there, whatever it stands on.
+ */
+export function standingFromOf(
+  ground: GroundSurface,
+  table: { readonly gridSize: number; readonly gridType: GridType; readonly terrains: readonly Terrain[] },
+  piece: { readonly location: { readonly x: number; readonly y: number }; readonly size: number },
+  z: number
+): StandingFrom {
+  if (ground.isFlat) return { ground, liftPx: 0 };
+  const { gridSize, gridType, terrains } = table;
+  const half = (Math.max(1, piece.size) * gridSize) / 2;
+  const [x, y] = [piece.location.x + half, piece.location.y + half];
+  return { ground, liftPx: pieceGroundLiftAt(ground, gridSize, gridType, terrains, x, y, z) };
 }
 
 /**

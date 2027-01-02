@@ -69,6 +69,16 @@ describe('the things of a floor that magic may put life into', () => {
     expect([...thingsByBlock(things, GRID, [block, crate]).keys()]).toEqual([block]);
     expect(thingsByBlock(JSON.stringify([{ ...chest, done: true }]), GRID, [block]).size).toBe(0);
   });
+
+  it('are found by reading where each block stands but once, however many of them there are', () => {
+    const blocks = Array.from({ length: 6 }, (_, col) => stands('prop_treasureChest', col, 1));
+    const read = vi.spyOn(Terrain.prototype, 'width', 'get');
+    const all = blocks.map((_, col) => ({ ...chest, id: `c${col}`, x: col }));
+
+    expect([...thingsByBlock(JSON.stringify(all), GRID, blocks).keys()]).toEqual(blocks);
+    expect(read).toHaveBeenCalledTimes(blocks.length);
+    read.mockRestore();
+  });
 });
 
 describe('what is kept of the things magic has put life into', () => {

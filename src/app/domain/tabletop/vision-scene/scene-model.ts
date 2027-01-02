@@ -2,6 +2,7 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { Point, Segment, TallSegment } from '@axe/domain/tabletop/los/segments';
+import type { StoreyFloors } from '@axe/domain/tabletop/storeys/floor-between';
 import type { TableSurface } from '@axe/domain/tabletop/tabletop-object';
 import { VisionLobe } from '@axe/domain/tabletop/vision-shape';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
@@ -22,6 +23,8 @@ export interface SceneLight {
   animation: string;
   sourceId: string;
   surface: TableSurface;
+  /** How high over the board the floor it hangs over is, in table pixels, where that is one of an upper storey. */
+  floorPx?: number;
 }
 
 export interface SceneVisionSource {
@@ -145,6 +148,8 @@ export interface VisionScene {
   shadowCasters: ShadowCaster[];
   /** The patches of the board lit or put out on their own account. Left out, there are none. */
   brightAreas?: SceneBrightness[];
+  /** The floors of the storeys of what is built there, which neither sight nor light goes through. Left out, there are none. */
+  floors?: StoreyFloors;
 }
 
 /**

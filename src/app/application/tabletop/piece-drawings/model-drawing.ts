@@ -11,6 +11,8 @@ import { characterModelBox, type TableWorldModel } from '@axe/domain/tabletop/wo
 export interface ModelDrawLook extends GridLook {
   /** The character the table's camera looks through, or nothing. */
   readonly lookedThrough: string;
+  /** The character the table's camera follows, looked through whenever the camera comes near, or nothing. */
+  readonly followed: string;
 }
 
 /** What a character's model is drawn from beyond its own fields: what this seat holds of it. */
@@ -75,6 +77,7 @@ export function drawModel(
       ...(effects ? { pictureEffects: effects } : {}),
       ...(from.pointedOut?.(character) ? { pointedOut: true } : {}),
       ...(opacity < 1 ? { opacity } : {}),
+      ...(look.followed === character.identifier ? { mayFade: true } : {}),
     },
   ];
 }

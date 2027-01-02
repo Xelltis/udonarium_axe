@@ -1,4 +1,5 @@
 import { bundledMapModelName } from '@axe/core/storage/bundled-models';
+import { keptOfBlocks } from '@axe/domain/adventure/kept-blocks';
 import {
   type BattleGround,
   FEET_A_CELL,
@@ -59,7 +60,7 @@ export function groundOfTable(
  * the ground they stand on that no taller one makes of it already. Each stands on the ground, and is as many whole cells
  * high as it reaches into.
  */
-function blocksOfTable(grid: CellGrid, terrains: readonly Terrain[]): RaisedWall[] {
+const blocksOfTable = keptOfBlocks((grid, terrains): RaisedWall[] => {
   const byHeight = new Map<number, Map<number, number>>();
   for (const terrain of terrains) {
     const kind = barsOf(terrain);
@@ -80,7 +81,7 @@ function blocksOfTable(grid: CellGrid, terrains: readonly Terrain[]): RaisedWall
       });
       return own.length > 0 ? [{ high, marks: new Map(own) }] : [];
     });
-}
+});
 
 /** The doors of a table that are shut, those only closed to with those locked. */
 function shutDoorsOf(terrains: readonly Terrain[]): Terrain[] {
@@ -122,19 +123,19 @@ const LARGE_CELLS = 2;
  * The living trees standing on a table that are large ones: blocks drawn as one of the bundled trees, each told by its
  * block, or a grove of them, of which none is told apart.
  */
-export function treesOfTable(grid: CellGrid, terrains: readonly Terrain[]): StandingTree[] {
-  return terrains.filter(isLargeTree).flatMap((terrain): StandingTree[] => {
+export const treesOfTable = keptOfBlocks((grid, terrains): readonly StandingTree[] =>
+  terrains.filter(isLargeTree).flatMap((terrain): StandingTree[] => {
     const space = spaceOfTerrain(grid, terrain);
     if (!space) return [];
     if (GROVE.test(modelNameOf(terrain))) return [space];
     return [{ ...space, id: terrain.identifier, cells: cellsUnder(grid, terrain), bars: barsOf(terrain) }];
-  });
-}
+  })
+);
 
 /** The living plants standing on a table, large and small: blocks drawn as one of the bundled trees, bushes or crops. */
-export function plantsOfTable(grid: CellGrid, terrains: readonly Terrain[]): Footing[] {
-  return terrains.filter(isLivingPlant).flatMap((terrain) => spaceOfTerrain(grid, terrain) ?? []);
-}
+export const plantsOfTable = keptOfBlocks((grid, terrains): readonly Footing[] =>
+  terrains.filter(isLivingPlant).flatMap((terrain) => spaceOfTerrain(grid, terrain) ?? [])
+);
 
 /** The living plant whose square of cells begins at a cell, where one stands there (see {@link plantsOfTable}). */
 export function livingPlantAt(grid: CellGrid, terrains: readonly Terrain[], at: number): Terrain | undefined {

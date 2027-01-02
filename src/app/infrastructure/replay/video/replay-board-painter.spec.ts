@@ -393,7 +393,7 @@ describe('drawing the board of a replay video', () => {
     const traced = tracedWith({ ...scene([]), gridShow: true, gridType: 1 });
 
     expect(traced.moves).toBeGreaterThan(100);
-    expect(traced.lines).toBe(traced.moves * 5);
+    expect(traced.lines).toBe(traced.moves * 6);
   });
 
   it('shapes a mask on a hex table out of hexes, leaving the scratched ones out', () => {

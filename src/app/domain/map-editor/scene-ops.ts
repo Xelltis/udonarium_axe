@@ -19,6 +19,7 @@ import {
   TextItem,
   TextLayer,
 } from '@axe/domain/map-editor/scene';
+import { isUnderStroke } from '@axe/domain/map-editor/soft-paint';
 
 function fillStyleEquals(a: FillStyle | null, b: FillStyle | null): boolean {
   if (a === null && b === null) return true;
@@ -31,14 +32,47 @@ export function inBounds(scene: MapScene, col: number, row: number): boolean {
   return col >= 0 && col < scene.cols && row >= 0 && row < scene.rows;
 }
 
+/** Has a cell lie over all that is painted free of the cells on its layer so far, painted or cleared as it is. */
+function layLast(layer: CellLayer, key: string): void {
+  const under = layer.strokes?.length ?? 0;
+  if (under > 0) (layer.after ??= {})[key] = under;
+}
+
 /** Paints one cell of a cell layer with a fill, replacing whatever was there. */
 export function setCell(layer: CellLayer, col: number, row: number, fill: FillStyle): void {
-  layer.cells[cellKey(col, row)] = fill;
+  const key = cellKey(col, row);
+  layer.cells[key] = fill;
+  layLast(layer, key);
 }
 
 /** Clears one cell of a cell layer. */
 export function eraseCell(layer: CellLayer, col: number, row: number): void {
-  delete layer.cells[cellKey(col, row)];
+  const key = cellKey(col, row);
+  delete layer.cells[key];
+  layLast(layer, key);
+}
+
+/**
+ * Whether a cell layer shows anything painted at a point of the map, in cells from the corner of its picture, over the
+ * cell given: by what was done there last, the cell being painted or cleared, or a stroke laying paint or wiping it away.
+ */
+export function hasPaintAt(layer: CellLayer, x: number, y: number, col: number, row: number): boolean {
+  const strokes = layer.strokes ?? [];
+  const under = layer.after?.[cellKey(col, row)] ?? 0;
+  for (let at = strokes.length - 1; at >= under; at--) {
+    if (isUnderStroke(strokes[at], x, y)) return strokes[at].fill !== null;
+  }
+  return getCell(layer, col, row) !== null;
+}
+
+/**
+ * Whether there is any paint to be taken off a layer at such a point: also where a stroke wiped it away since, as what
+ * lay past the worn edge of that shows yet.
+ */
+export function hasPaintToClear(layer: CellLayer, x: number, y: number, col: number, row: number): boolean {
+  if (getCell(layer, col, row)) return true;
+  const since = (layer.strokes ?? []).slice(layer.after?.[cellKey(col, row)] ?? 0);
+  return since.some((stroke) => stroke.fill !== null && isUnderStroke(stroke, x, y));
 }
 
 /** The fill painted on one cell of a cell layer, or null when the cell is unpainted. */
@@ -293,11 +327,11 @@ export function resizeScene(scene: MapScene, cols: number, rows: number): void {
     // and cover off the edge of it: sent to every peer, stopping sight and light out there,
     // and nowhere to be seen in the editor that made them.
     if (layer.kind !== 'cell' && layer.kind !== 'function') continue;
-    const cells: Record<string, unknown> = layer.cells;
-    for (const key of Object.keys(cells)) {
-      const { col, row } = parseCellKey(key);
-      if (col < 0 || col >= cols || row < 0 || row >= rows) {
-        delete cells[key];
+    for (const cells of [layer.cells, layer.kind === 'cell' ? layer.after : undefined]) {
+      const held: Record<string, unknown> = cells ?? {};
+      for (const key of Object.keys(held)) {
+        const { col, row } = parseCellKey(key);
+        if (col < 0 || col >= cols || row < 0 || row >= rows) delete held[key];
       }
     }
   }

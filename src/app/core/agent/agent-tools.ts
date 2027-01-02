@@ -1057,6 +1057,11 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
           description:
             'For a battlefield: whether woods, hills and water cost more of a move to cross. Leave out for yes.',
         },
+        flat: {
+          type: 'boolean',
+          description:
+            'Whether the map is drawn whole into the picture of the floor and no terrain is built, for a light table. Its walls stop neither movement nor sight then. Leave out for no.',
+        },
         climb: {
           type: 'string',
           enum: ['own', 'all', 'none'],

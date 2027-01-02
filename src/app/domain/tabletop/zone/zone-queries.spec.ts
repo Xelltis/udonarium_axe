@@ -49,6 +49,22 @@ function snapshotOf(zones: ZoneInput[], pieces: ZonePieceInput[], more: Partial<
 }
 
 describe('zone queries', () => {
+  it('have a piece nothing to do with the zones and the pieces of another storey', () => {
+    const upstairs = foes().map((foe) => ({ ...foe, storey: 2 }));
+    const snapshot = snapshotOf(
+      [zone('z1', 10, 10)],
+      [piece('a', 0, 0), piece('c', 0, 0, { storey: 2 }), piece('foe', 9, 9, { side: 'npc', storey: 2 }), ...upstairs]
+    );
+
+    expect(['a', 'c'].map((id) => zoneMoveLimits(snapshot, id, '')!.stops.length)).toEqual([0, 1]);
+    const met = ['a', 'c'].map((id) => zoneInterrupters(snapshot, id, '')!);
+    expect(met.map(({ holding }) => holding.map(({ id }) => id))).toEqual([[], ['z1']]);
+    expect(met.map(({ standing, candidates }) => standing.length + candidates.length)).toEqual([0, 1]);
+    const start = { zone: '', inside: [], kind: '' };
+    const there = { x: 10 * M, y: 10 * M };
+    expect(['a', 'c'].map((id) => zoneMoveOutcome(snapshot, id, start, there, false).kind)).toEqual(['stay', 'held']);
+  });
+
   describe('the limits zones put on a move', () => {
     it('end a move walking into a zone the other side holds', () => {
       const snapshot = snapshotOf([zone('z1', 10, 10)], [piece('a', 0, 0), ...foes()]);

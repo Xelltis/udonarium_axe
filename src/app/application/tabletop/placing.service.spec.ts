@@ -41,6 +41,18 @@ describe('PlacingService', () => {
     expect(placing.armed()).toBeNull();
   });
 
+  it('keeps hold of a thing that is put down again and again, until it is told to let go', () => {
+    const wall = { ...thing('wall'), staysHeld: true };
+    placing.arm(wall);
+    placing.putDown(10, 20);
+    placing.putDown(30, 20);
+    expect(wall.make).toHaveBeenCalledTimes(2);
+    expect(placing.armed()).toBe(wall);
+
+    placing.disarm();
+    expect(placing.armed()).toBeNull();
+  });
+
   it('holds one thing at a time, the one taken up last', () => {
     const note = thing('note');
     const coin = thing('coin');

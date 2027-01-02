@@ -8,6 +8,7 @@ import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
 import { DEFAULT_TABLE_CAMERA_VIEW } from '@axe/domain/tabletop/camera/table-camera';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
@@ -73,6 +74,7 @@ describe('HudFrameService', () => {
 
   afterEach(() => {
     elements.splice(0);
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -210,6 +212,137 @@ describe('HudFrameService', () => {
 
     expect(laid.style.transform).toBe('matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 15, 0, 0, 1)');
     expect(laid.style.width).toBe('20px');
+  });
+
+  it('reads how large an element laid on a part is once, and again only as its size changes', async () => {
+    let tell: (entries: { target: HTMLElement }[]) => void = () => undefined;
+    const watched = new Set<HTMLElement>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(told: typeof tell) {
+          tell = told;
+        }
+        observe = (target: HTMLElement) => watched.add(target);
+        unobserve = (target: HTMLElement) => watched.delete(target);
+        disconnect = () => watched.clear();
+      }
+    );
+    const frames = TestBed.runInInjectionContext(() => new HudFrameService());
+    const laid = element();
+    const read = vi.fn(() => 20);
+    Object.defineProperty(laid, 'offsetWidth', { get: read });
+    Object.defineProperty(laid, 'offsetHeight', { get: () => 20 });
+    const stop = frames.place(laid, { owner: 'die', part: 'picture', place: 'face' });
+    frames.writeNow();
+    sprites.set([lying('die#frame', 120, 100, 0, 50), lying('die#picture', 120, 60, 10, 20)]);
+    frames.writeNow();
+    expect(read).toHaveBeenCalledTimes(1);
+    const before = laid.style.transform;
+
+    read.mockReturnValue(40);
+    tell([{ target: laid }]);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(laid.style.transform).not.toBe(before);
+    expect(laid.style.transform).toContain('matrix3d(0.5, 0, 0, 0, 0, 1,');
+
+    expect(watched).toEqual(new Set([laid]));
+    stop();
+    expect(watched.size).toBe(0);
+  });
+
+  describe('a piece nothing of which is seen or pressed', () => {
+    const moveTo = (x: number) => sprites.set([lying('die#frame', x, 100, 0, 50), lying('die#picture', x, 60, 10, 20)]);
+    const aFrame = async () => {
+      TestBed.tick();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+
+    it('is put where it is drawn once the view rests, and not in every frame before', async () => {
+      const [root, top] = [element(), element()];
+      frame.place(root, { owner: 'die' });
+      frame.place(top, { owner: 'die', part: 'picture', inert: true });
+      frame.writeNow();
+      const [before, topBefore] = [root.style.transform, top.style.transform];
+      expect(before).not.toBe('');
+
+      moveTo(140);
+      await aFrame();
+      moveTo(180);
+      await aFrame();
+      expect([root.style.transform, top.style.transform]).toEqual([before, topBefore]);
+
+      await vi.waitFor(() => expect(root.style.transform).toBe('translate(155px, 50px)'));
+    });
+
+    it('goes with the frames all the same where there is anything else on it', async () => {
+      const [root, top, label] = [element(), element(), element()];
+      frame.place(root, { owner: 'die' });
+      frame.place(top, { owner: 'die', part: 'picture', inert: true });
+      const takeOff = frame.place(label, { owner: 'die', part: 'picture', place: 'above' });
+      await aFrame();
+      moveTo(140);
+      await aFrame();
+      expect(root.style.transform).toBe('translate(115px, 50px)');
+
+      takeOff();
+      moveTo(180);
+      await aFrame();
+      expect(root.style.transform).toBe('translate(115px, 50px)');
+      frame.writeNow();
+      expect(root.style.transform).toBe('translate(155px, 50px)');
+    });
+  });
+
+  describe('a piece of which nothing is seen but which a press reaches', () => {
+    const moveTo = (x: number) => sprites.set([lying('die#frame', x, 100, 0, 50), lying('die#picture', x, 60, 10, 20)]);
+    const aFrame = async () => {
+      TestBed.tick();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+    let root: HTMLElement;
+
+    beforeEach(() => {
+      root = element();
+      frame.place(root, { owner: 'die' });
+      frame.place(element(), { owner: 'die', part: 'picture', unseen: true });
+      frame.writeNow();
+    });
+
+    it('goes with every frame, stays for as long as a hand has the table, and is there at once as it lets go', async () => {
+      moveTo(140);
+      await aFrame();
+      const before = 'translate(115px, 50px)';
+      expect(root.style.transform).toBe(before);
+
+      frame.hold();
+      moveTo(160);
+      await aFrame();
+      moveTo(180);
+      await aFrame();
+      expect(root.style.transform).toBe(before);
+      frame.letGo();
+      expect(root.style.transform).toBe('translate(155px, 50px)');
+
+      moveTo(140);
+      await aFrame();
+      expect(root.style.transform).toBe(before);
+    });
+
+    it('is put where it goes once the view rests though the hand still has the table', async () => {
+      frame.hold();
+      moveTo(180);
+      await aFrame();
+      await vi.waitFor(() => expect(root.style.transform).toBe('translate(155px, 50px)'));
+    });
+
+    it('goes with the hand all the same while it is selected, as an outline is drawn round it', async () => {
+      TestBed.inject(SelectionSignalService).replaceSelection(['die']);
+      frame.hold();
+      moveTo(180);
+      await aFrame();
+      expect(root.style.transform).toBe('translate(155px, 50px)');
+    });
   });
 
   it('covers a part with an element laid on its corners at the size the part is on the table', () => {

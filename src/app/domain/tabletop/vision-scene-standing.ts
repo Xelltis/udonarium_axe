@@ -64,6 +64,8 @@ export interface SceneBlock {
   readonly blocksLightNow: boolean;
   /** Whether it gives off light, which no wall of a lamp stops. */
   readonly lightEnabled: boolean;
+  /** Which storey of what is built there it is of (`Terrain.storey`); of the ground where it tells of none. */
+  readonly storey?: string;
 }
 
 /** A patch of the air laid over a table (`TableAmbience`): a bank a look does not pass, or a pool of light or dark. */

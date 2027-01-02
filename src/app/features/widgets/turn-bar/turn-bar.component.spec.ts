@@ -284,7 +284,7 @@ describe('TurnBarComponent', () => {
       expect(found('turn-bar-peek')!.textContent).toContain('グール');
       expect(found('turn-bar-peek')!.textContent).toContain('5/20');
       expect(found('turn-bar-peek')!.textContent).toContain('次の手番');
-      expect(ringed).toHaveBeenCalledWith('turn-bar-0', expect.anything(), expect.any(Number));
+      expect(ringed).toHaveBeenCalledWith('turn-bar-0', expect.anything(), expect.any(Number), undefined);
       faceOf(pieces[1]).dispatchEvent(pointer('pointerleave'));
       await settled();
       expect(found('turn-bar-peek')).toBeNull();

@@ -126,6 +126,13 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when storeys.count() > 1) {
+    @if (storeys.count() > 1 && !firstPerson.showing() && !thirdPerson.following()) {
+      <storey-view-widget />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @if (mobile.isActive()) {
     @if (!visualNovel.active()) {
       @defer (on immediate) {

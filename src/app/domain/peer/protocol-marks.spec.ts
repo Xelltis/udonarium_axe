@@ -2,7 +2,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { markProtocols, playsZones, runsProtocol } from '@axe/domain/peer/protocol-marks';
 
 describe('markProtocols', () => {
-  it('says every protocol this version runs on the cursor, the zones at their second version', () => {
+  it('says every protocol this version runs on the cursor, the zones and the ground at their second version', () => {
     const cursor = new PeerCursor('peer-cursor-a');
     cursor.initialize();
 
@@ -10,7 +10,7 @@ describe('markProtocols', () => {
 
     expect([cursor.zoneProtocol, cursor.groundProtocol, cursor.turnProtocol, cursor.handProtocol]).toEqual([
       '2',
-      '1',
+      '2',
       '1',
       '1',
     ]);

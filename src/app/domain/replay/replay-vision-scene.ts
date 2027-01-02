@@ -5,6 +5,7 @@ import { replayValueOfNamed } from '@axe/domain/replay/replay-data-tree';
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
 import type { ReplayViewer } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
+import { type ReplayStoreys, replayStoreysOf, replayStoreyTag } from '@axe/domain/replay/replay-storeys';
 import { type ReplayParties, replayPartiesIn } from '@axe/domain/replay/replay-visibility';
 import { CellBits, decodeCellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -23,6 +24,13 @@ import {
 import { SegmentIndexes } from '@axe/domain/tabletop/los/segment-index';
 import { rectangleSegments, type TallSegment } from '@axe/domain/tabletop/los/segments';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
+import { EyeStoreys } from '@axe/domain/tabletop/storeys/eye-storeys';
+import {
+  type FloorPoint,
+  floorSeenAt,
+  isOverFloorSeen,
+  type StoreyFloors,
+} from '@axe/domain/tabletop/storeys/floor-between';
 import { benchIdOf, standsInPlay } from '@axe/domain/tabletop/table-surface';
 import {
   computeOverlayPlan,
@@ -45,8 +53,6 @@ import {
   type VisionScene,
 } from '@axe/domain/tabletop/vision-scene';
 import {
-  type BlockingCells,
-  collectBlockingCells,
   collectBrightAreas,
   collectSegments,
   type LightAnchor,
@@ -289,6 +295,7 @@ function blockOf(board: ReplayBoard, terrain: ReplayObjectSnapshot, measure: Mea
       blocksSightNow: flag(terrain, 'blocksSight') && !open,
       blocksLightNow: flag(terrain, 'blocksLight') && !open,
       lightEnabled: flag(terrain, 'lightEnabled'),
+      ...replayStoreyTag(terrain),
     };
   });
 }
@@ -328,6 +335,7 @@ export function replayGroundOf(board: ReplayBoard, table: ReplayObjectSnapshot):
         cy: text(one, 'cy'),
         heights: text(one, 'heights'),
         paint: text(one, 'paint'),
+        treads: text(one, 'treads'),
       })
     )
     .filter((chunk) => chunk !== null);
@@ -367,6 +375,8 @@ export interface ReplayVision {
   readonly table: ReplayObjectSnapshot | null;
   readonly scene: VisionScene | null;
   readonly ground: GroundSurface;
+  /** The storeys of what is built on the table, and up to which it is drawn; left out where it has but the ground. */
+  readonly storeys?: ReplayStoreys;
   /** What is kept from one board of the recording to the next, for what reads a recording board after board. */
   readonly cache: ReplayVisionCache;
 }
@@ -414,14 +424,19 @@ export class ReplayVisionCache {
   }
 
   /** What the fog over a grid is read against (see {@link FogGround}), worked out again only with the walls. */
-  fogGroundOf(standing: ReplayStanding, grid: CellGrid, ground: GroundSurface, gridSize: number): FogGround {
+  fogGroundOf(
+    standing: ReplayStanding,
+    grid: CellGrid,
+    ground: GroundSurface,
+    gridSize: number,
+    floors: StoreyFloors | null
+  ): FogGround {
     const gridKey = `${grid.cols}:${grid.rows}:${grid.type}:${grid.sizePx}`;
     const kept = this.fogGround;
     if (kept && kept.standing === standing && kept.grid === gridKey) return kept.ground;
     const fogGround: FogGround = {
       indexes: new SegmentIndexes(standing.sightSegments, gridSize * SIGHT_INDEX_BUCKET_CELLS),
-      heights: groundHeightsOn(grid, ground),
-      blocking: collectBlockingCells(standing.blocks, grid, ground),
+      eyes: new EyeStoreys({ floors, grid, blocks: standing.blocks, ground, heights: groundHeightsOn(grid, ground) }),
     };
     this.fogGround = { standing, grid: gridKey, ground: fogGround };
     return fogGround;
@@ -430,13 +445,12 @@ export class ReplayVisionCache {
 
 /**
  * What the cells a pair of eyes reaches under the fog are read against besides the eyes, as the table
- * reads its own: the walls bucketed by where they stand, how high the raised ground stands under each
- * cell, and the cells a wall stands on (`collectBlockingCells`), so one is asked about at its face.
+ * reads its own: the walls bucketed by where they stand, and by the storey an eye is on how high the ground
+ * stands under each cell, and the cells a wall stands on, so one is asked about at its face.
  */
 interface FogGround {
   readonly indexes: SegmentIndexes;
-  readonly heights: Float64Array | null;
-  readonly blocking: BlockingCells;
+  readonly eyes: EyeStoreys;
 }
 
 /** The raised ground under a table as it is kept: the field, then its chunks. */
@@ -469,7 +483,9 @@ export function replayVisionOf(
   }
   const ground = cache.groundOf(board, table);
   const scene = sceneOf(board, table, ground, (build) => cache.standingOf(board, table, build));
-  return { board, table, scene, ground, cache };
+  const storeys = scene && replayStoreysOf(board, table.identifier, scene.gridSize);
+  if (scene && storeys) scene.floors = storeys.floors;
+  return { board, table, scene, ground, cache, ...(storeys ? { storeys } : {}) };
 }
 
 /**
@@ -513,7 +529,9 @@ export function replaySightIn(vision: ReplayVision, viewer: ReplayViewer): Repla
     scene,
     get plan() {
       if (plan === undefined) {
-        plan = scene.darknessEnabled ? computeOverlayPlan({ ...scene, lights: shownLights() }, seat) : null;
+        plan = scene.darknessEnabled
+          ? computeOverlayPlan(seenFromAbove(scene, shownLights(), vision.storeys), seat)
+          : null;
       }
       return plan;
     },
@@ -531,6 +549,15 @@ export function replaySightIn(vision: ReplayVision, viewer: ReplayViewer): Repla
     },
     sees,
   };
+}
+
+/** The scene with the lights given, and of those only the ones that shine on what is drawn of the table, as it is from above. */
+function seenFromAbove(scene: VisionScene, lights: SceneLight[], storeys?: ReplayStoreys): VisionScene {
+  if (!storeys) return { ...scene, lights };
+  const { floors, shown } = storeys;
+  const isMet = (point: FloorPoint) => isOverFloorSeen(floors, point, shown);
+  const over = (light: SceneLight) => ({ ...light, floorPx: floorSeenAt(floors, light.x, light.y, shown).topPx });
+  return { ...scene, lights: lights.filter(isMet).map(over), visionSources: scene.visionSources.filter(isMet) };
 }
 
 /**
@@ -563,15 +590,13 @@ function replayFogOf(
 ): ReplayFog | null {
   if (!scene.fogEnabled || seat.isGameMaster) return null;
   const party = partyFogOf(vision, table, scene);
-  let own: CellBits | null = null;
-  for (const source of scene.visionSources) {
-    if (!isOwnEye(seat, source)) continue;
-    (own ??= new CellBits(cellCount(party.grid))).or(party.cellsOf(source));
-  }
+  const own = scene.visionSources
+    .filter((source) => isOwnEye(seat, source))
+    .map((source) => [source, party.cellsOf(source)] as const);
   return {
     grid: party.grid,
     explored: party.explored,
-    visible: party.rules.clearedStaysLit ? party.explored : (own ?? party.shared),
+    visible: party.rules.clearedStaysLit ? party.explored : own.length > 0 ? party.drawn(own) : party.shared,
     rememberSeen: party.rules.remembersGround,
     found: party.found,
     color: text(table, 'fogColor') || DEFAULT_FOG_COLOR,
@@ -587,6 +612,8 @@ interface PartyFog {
   readonly rules: ReturnType<typeof fogRules>;
   /** The cells a pair of eyes reaches, worked out once for every seat and kept from board to board. */
   cellsOf(source: SceneVisionSource): CellBits;
+  /** The cells eyes reach between them, as the table is drawn from above. */
+  drawn(eyes: Iterable<readonly [SceneVisionSource, CellBits]>): CellBits;
 }
 
 const partyFogs = new WeakMap<ReplayVision, PartyFog>();
@@ -594,17 +621,25 @@ const partyFogs = new WeakMap<ReplayVision, PartyFog>();
 function partyFogOf(vision: ReplayVision, table: ReplayObjectSnapshot, scene: VisionScene): PartyFog {
   const kept = partyFogs.get(vision);
   if (kept) return kept;
-  const { grid, owners, cellsOf } = eyesOf(vision, table, scene);
+  const { grid, owners, cellsOf, storeys } = eyesOf(vision, table, scene);
   const count = cellCount(grid);
-  const shared = new CellBits(count);
-  for (const source of scene.visionSources) if (isPartyEye(source, owners)) shared.or(cellsOf(source));
+  const from = vision.storeys?.shown ?? 1;
+  const drawn = (eyes: Iterable<readonly [SceneVisionSource, CellBits]>) =>
+    storeys.seenFrom(storeys.reachedBy(eyes), from);
+  const partys = scene.visionSources.filter((source) => isPartyEye(source, owners));
+  const reached = storeys.reachedBy(partys.map((source) => [source, cellsOf(source)] as const));
+  const shared = storeys.seenFrom(reached, from);
   const rules = fogRules(text(table, 'fogMode'));
   const memory = rules.remembersGround ? fogMemoryOf(vision.board, table) : null;
-  const explored = shared.copy();
-  if (memory && sameMemoryGrid(memory, grid)) explored.or(decodeCellBits(text(memory, 'bits'), count));
+  const known = reached.map((cells) => cells.copy());
+  if (memory && sameMemoryGrid(memory, grid)) {
+    const kept = [text(memory, 'bits'), ...text(memory, 'upper').split(' ')];
+    known.forEach((cells, at) => kept[at] && cells.or(decodeCellBits(kept[at], count)));
+  }
+  const explored = storeys.seenFrom(known, from);
   const found =
     memory && rules.tracksFoundPieces ? new Set(text(memory, 'found').split(' ').filter(Boolean)) : NO_PIECES;
-  const fog: PartyFog = { grid, shared, explored, found, rules, cellsOf };
+  const fog: PartyFog = { grid, shared, explored, found, rules, cellsOf, drawn };
   partyFogs.set(vision, fog);
   return fog;
 }
@@ -638,6 +673,8 @@ export function readReplayFogAhead(vision: ReplayVision): boolean {
 interface BoardEyes {
   readonly grid: CellGrid;
   readonly owners: ReadonlySet<string>;
+  /** The storey each pair is on, for what they reach to be told of each by itself. */
+  readonly storeys: EyeStoreys;
   cellsOf(source: SceneVisionSource): CellBits;
   /** Whether the cells of a pair of eyes are kept, so that {@link cellsOf} answers without working them out. */
   holds(source: SceneVisionSource): boolean;
@@ -665,23 +702,21 @@ function eyesOf(vision: ReplayVision, table: ReplayObjectSnapshot, scene: Vision
       vision.ground
     )
   );
-  const ground = vision.cache.fogGroundOf(standing, grid, vision.ground, scene.gridSize);
-  const options: VisibleCellsOptions = {
-    scene,
-    grid,
-    indexes: ground.indexes,
-    blocking: ground.blocking.cells,
-    blockingTops: ground.blocking.tops,
-    blockingBases: ground.blocking.bases,
-    groundHeights: ground.heights,
-  };
+  const ground = vision.cache.fogGroundOf(standing, grid, vision.ground, scene.gridSize, scene.floors ?? null);
+  const optionsFor = (source: SceneVisionSource): VisibleCellsOptions => ({
+    ...{ scene, grid, indexes: ground.indexes },
+    ...ground.eyes.surroundingsOf(source),
+  });
   const surroundings = [standing, ground, visibleCellsLightKey(scene)];
   const memo = vision.cache.memo;
   const eyes: BoardEyes = {
     grid,
     owners: partyEyeOwners(replayRosterOf(vision.board).players, scene.visionSources),
+    storeys: ground.eyes,
     cellsOf: (source) =>
-      memo.recall(source.sourceId, sourceKeyOf(source), surroundings, () => computeVisibleCellsFor(source, options)),
+      memo.recall(source.sourceId, sourceKeyOf(source), surroundings, () =>
+        computeVisibleCellsFor(source, optionsFor(source))
+      ),
     holds: (source) => memo.holds(source.sourceId, sourceKeyOf(source), surroundings),
   };
   boardEyes.set(vision, eyes);

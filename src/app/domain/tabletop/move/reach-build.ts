@@ -4,6 +4,7 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { CellWalls, crossesWall } from '@axe/domain/tabletop/move/cell-walls';
+import type { DeckLevels } from '@axe/domain/tabletop/move/deck-levels';
 import { allowsDiagonal } from '@axe/domain/tabletop/move/diagonal-move';
 import {
   breakOutToll,
@@ -22,6 +23,7 @@ import { pieceFitsOn } from '@axe/domain/tabletop/move/piece-footprint';
 import { PassageCells, passageCells, PiecePassageMode } from '@axe/domain/tabletop/move/piece-passage';
 import { PieceRelation } from '@axe/domain/tabletop/move/piece-relation';
 import { reachableCells, ReachOptions } from '@axe/domain/tabletop/move/reachable-cells';
+import type { StoreyGoing, WalkLevels } from '@axe/domain/tabletop/move/walk-levels';
 import { isHostileTo, zoneOfControl } from '@axe/domain/tabletop/move/zone-of-control';
 import { RoomRules } from '@axe/domain/tabletop/room-rules';
 import { ZoneReachTerms } from '@axe/domain/tabletop/zone/zone-queries';
@@ -44,6 +46,8 @@ export interface MoveRangeView {
   characterIdentifier: string;
   grid: CellGrid;
   cells: CellBits;
+  /** The cells of it come to on each level, the ground first, where something hangs over the board; missing on a board of one. */
+  onLevels?: readonly CellBits[] | null;
   /** The ground the enemies hold, which is why the reach stops where it does. */
   held: CellBits | null;
   /** Whether the reach itself is drawn, or only the ground held against the piece. */
@@ -74,6 +78,8 @@ export interface ReachTerms extends WalkTerms {
   grid: CellGrid;
   start: number;
   cells: CellBits;
+  /** The cells of it come to on each level (see {@link MoveRangeView.onLevels}). */
+  onLevels?: readonly CellBits[] | null;
   /**
    * The same reach for a piece that means to jump.
    *
@@ -116,11 +122,23 @@ export interface ReachInputs {
    * flat: a step from one cell to the next is shut where the ground rises or drops more than a cell.
    */
   readonly groundHeights?: Float64Array | null;
+  /**
+   * The levels of a board something hangs over to be walked over and under, and how high over the board the piece
+   * stands, which is in table pixels; null for a board of one level.
+   */
+  readonly decks?: {
+    readonly levels: DeckLevels;
+    readonly standingOverPx: number;
+    /** Which storey a piece on the board stands on. */
+    storeyOf(piece: GameCharacter): number;
+  } | null;
   /** The pieces the person moving can see, the piece itself among them. */
   readonly standing: readonly GameCharacter[];
   /** Those of them whose ground stands in the piece's way. */
   readonly inTheWay: readonly GameCharacter[];
   readonly allied: PartyAlliance;
+  /** Whether it is told of a storey over the ground, where nothing painted on that is anything to a walk. */
+  readonly isOverGround?: true;
   /** What the ground charges, cell by cell; asked only of a piece that pays for the ground. */
   readonly dearGround: () => Float64Array | null;
 }
@@ -146,9 +164,21 @@ export function piecePassageOf(
   );
 }
 
-/** Works out a piece's reach from what was read of the board, and what it was walked under. */
-export function buildReach(inputs: ReachInputs): BuiltReach {
-  const { character, table, rules, grid, start, walk, zones, closed, standing, allied } = inputs;
+/** How a piece goes about on one storey of a board: what it goes round there, and what it is charged, halted and kept from ending on by. */
+interface Going {
+  /** What a walk goes round there, and what a jump does. */
+  readonly blocked: CellBits;
+  readonly leapt: CellBits;
+  readonly walls: CellWalls | null;
+  readonly held: CellBits | null;
+  costOf(cell: number, from: number): number;
+  readonly stopsAt?: (cell: number) => boolean;
+  readonly restsAt?: (cell: number) => boolean;
+}
+
+/** Works out how a piece goes about where whatever is told of in `inputs` stands: on the ground, or on a storey over it with what is there alone. */
+function goingAbout(inputs: ReachInputs): Going {
+  const { character, table, rules, grid, zones, closed, standing, allied } = inputs;
   const going = moveModeTermsOf(character.moveMode);
   let blocked = closed.blocked;
   // Only the terrain differs between walking and jumping; everything else stands in the way
@@ -176,19 +206,17 @@ export function buildReach(inputs: ReachInputs): BuiltReach {
   const squeezed = foldTooNarrow(inputs, blocked);
   const priced = pricing({ inputs, going, dear, passage, held, fights, squeezed });
 
-  // Everything the search is handed is in steps rather than in cells, since a road is
-  // crossed in half of one. Prices are worked out in cells, the way a table talks about
-  // them, and turned at the last moment.
-  // A piece that goes over what is in its way goes over a cliff of the ground as well.
-  const cliffs = inputs.groundHeights && !going.clears ? inputs.groundHeights : null;
+  // A piece that goes over what is in its way goes over a cliff of the ground as well, and where the
+  // board has levels, those say what is a step from what, cliffs of the ground and all.
+  const cliffs = inputs.groundHeights && !going.clears && !inputs.decks ? inputs.groundHeights : null;
   const noStop = passage.noStop.isEmpty ? null : passage.noStop;
   const walls = closed.walls && !closed.walls.isEmpty ? closed.walls : null;
   const stepped = cliffs
     ? (index: number, from: number) =>
         isWalkableStep(cliffs[index], cliffs[from], table.gridSize) ? priced(index, from) : Number.POSITIVE_INFINITY
     : priced;
-  const options: ReachOptions = {
-    diagonals: rules.diagonalMove,
+  return {
+    ...{ blocked, leapt, walls, held },
     costOf: walls
       ? (index, from) => (crossesWall(grid, walls, from, index) ? Number.POSITIVE_INFINITY : stepped(index, from))
       : stepped,
@@ -197,12 +225,91 @@ export function buildReach(inputs: ReachInputs): BuiltReach {
     // left here is ground somebody else is holding, which is crossed but not stopped on.
     restsAt: noStop ? (index) => !noStop.get(index) : undefined,
   };
-  const steps = stepsFor(walk);
-  const cells = reachableCells(grid, start, steps, (index) => blocked.get(index), options);
+}
+
+/** What a reach is worked out from on one storey alone: what is built there, and those standing there. */
+function inputsOn(inputs: ReachInputs, storey: number): ReachInputs {
+  const { decks, grid, standing, inTheWay } = inputs;
+  if (!decks || decks.levels.storeys.size < 1) return inputs;
+  const isThere = (piece: GameCharacter) => decks.storeyOf(piece) === storey;
+  const there = { standing: standing.filter(isThere), inTheWay: inTheWay.filter(isThere) };
+  const built = decks.levels.storeys.get(storey);
+  if (!built) return { ...inputs, ...there };
+  // Past the edge of its floor there is nothing of a storey for a wide piece to stand on.
+  const blocked = built.blocked.copy();
+  for (let cell = 0; cell < cellCount(grid); cell++) if (!isFloorOf(decks.levels, cell, storey)) blocked.set(cell);
   return {
-    view: { characterIdentifier: character.identifier, grid, cells, held, showsReach: true },
+    ...inputs,
+    ...there,
+    ...{ zones: null, isOverGround: true, dearGround: () => null },
+    closed: { blocked, leapt: blocked.copy(), walls: built.walls },
+  };
+}
+
+function isFloorOf(levels: DeckLevels, cell: number, storey: number): boolean {
+  for (let level = 1; level < levels.count; level++) if (levels.storeyOn(cell, level) === storey) return true;
+  return false;
+}
+
+/** Works out a piece's reach from what was read of the board, and what it was walked under. */
+export function buildReach(inputs: ReachInputs): BuiltReach {
+  const { character, rules, grid, start, walk } = inputs;
+  const { clears } = moveModeTermsOf(character.moveMode);
+  const { blocked, leapt, walls, held, costOf, stopsAt, restsAt } = goingAbout(inputsOn(inputs, 1));
+
+  // Everything the search is handed is in steps rather than in cells, since a road is
+  // crossed in half of one. Prices are worked out in cells, the way a table talks about
+  // them, and turned at the last moment.
+  const decks = clears ? null : inputs.decks;
+  const levels = decks ? walkLevelsOf(decks.levels, start, decks.standingOverPx, storeyGoingOf(inputs)) : undefined;
+  const options: ReachOptions = { diagonals: rules.diagonalMove, costOf, stopsAt, restsAt, levels };
+  const steps = stepsFor(walk);
+  const onLevels = levels ? Array.from({ length: levels.count }, () => new CellBits(cellCount(grid))) : null;
+  const cells = reachableCells(grid, start, steps, (index) => blocked.get(index), {
+    ...options,
+    ...(onLevels && { reachedOn: (cell: number, level: number) => onLevels[level].set(cell) }),
+  });
+  return {
+    view: { characterIdentifier: character.identifier, grid, cells, onLevels, held, showsReach: true },
     terms: { walk: steps, blocked, leapt, walls, options },
     start,
+  };
+}
+
+/** How a piece goes about on the storeys over the ground, each with what is there alone; undefined where there are none. */
+function storeyGoingOf(inputs: ReachInputs): StoreyGoing | undefined {
+  const levels = inputs.decks?.levels;
+  if (!levels || levels.storeys.size < 1) return undefined;
+  const known = new Map<number, Going>();
+  const on = (cell: number, level: number): Going => {
+    const storey = levels.storeyOn(cell, level);
+    const going = known.get(storey) ?? goingAbout(inputsOn(inputs, storey));
+    known.set(storey, going);
+    return going;
+  };
+  return {
+    isOver: (cell, level) => levels.storeyOn(cell, level) > 1,
+    costOf: (cell, from, level) => {
+      const { blocked, costOf } = on(cell, level);
+      return blocked.get(cell) ? Number.POSITIVE_INFINITY : costOf(cell, from);
+    },
+    stopsAt: (cell, level) => on(cell, level).stopsAt?.(cell) ?? false,
+    restsAt: (cell, level) => on(cell, level).restsAt?.(cell) ?? true,
+  };
+}
+
+/** The levels of a board as a walk goes over them that sets out from a cell, standing at a height over the board. */
+function walkLevelsOf(
+  decks: DeckLevels,
+  start: number,
+  standingOverPx: number,
+  storeys: StoreyGoing | undefined
+): WalkLevels {
+  return {
+    count: decks.count,
+    start: decks.levelNear(start, standingOverPx),
+    onto: (cell, from, level) => decks.onto(cell, from, level),
+    ...(storeys && { storeys }),
   };
 }
 
@@ -213,6 +320,7 @@ export function buildReach(inputs: ReachInputs): BuiltReach {
  */
 function openStandableTops(blocked: CellBits, leapt: CellBits, inputs: ReachInputs): void {
   const { heights, standingPx, table } = inputs;
+  if (inputs.isOverGround) return;
   for (let cell = 0; cell < heights.length; cell++) {
     if (!blocked.get(cell)) continue;
     if (leapt.get(cell)) continue;
@@ -225,7 +333,7 @@ function openStandableTops(blocked: CellBits, leapt: CellBits, inputs: ReachInpu
 function groundInTheWay(inputs: ReachInputs, passage: PassageCells): CellBits {
   const { grid, table, zones } = inputs;
   const otherwise = new CellBits(cellCount(grid));
-  const painted = moveBlockMapOn(table)?.read(grid);
+  const painted = inputs.isOverGround ? null : moveBlockMapOn(table)?.read(grid);
   if (painted) otherwise.or(painted);
   if (zones?.blocked) otherwise.or(zones.blocked);
   otherwise.or(passage.blocked);

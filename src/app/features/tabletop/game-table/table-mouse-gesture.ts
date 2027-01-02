@@ -21,7 +21,7 @@ export enum TableMouseGestureEvent {
 }
 
 /** How many pixels of a right-button drag turn the view by one degree. */
-const DRAG_PX_PER_DEGREE = 5;
+export const DRAG_PX_PER_DEGREE = 5;
 /** The height of one line of wheel, in pixels, for a wheel that counts in lines. */
 const WHEEL_LINE_PX = 16;
 /** How much zoom one pixel of wheel gives; the sign makes rolling away zoom in. */

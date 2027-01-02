@@ -8,12 +8,13 @@ export { becomeGm, closePanels } from '../helpers';
 const refused = new WeakMap<Page, string[]>();
 
 /**
- * Whether a message the page logged says the graphics card refused something it was asked to draw:
- * a shader asking for more than the card lets it have, as more pictures than one stage of it may
- * read, leaves out everything drawn with that shader, and the shot is taken without it.
+ * Whether a message the page logged says something was not drawn as it was asked to be: the graphics card
+ * refused it, as a shader asking for more than the card lets it have, which leaves out everything drawn with
+ * that shader, or its material could not be put together (`THREE.TSL`), for which a plain one is drawn in its
+ * place without a word on the page. Either way the shot would be of something else.
  */
 function isRefusal(text: string): boolean {
-  return /GPUValidationError|pipeline creation failed|Shader Error|exceeds the maximum/i.test(text);
+  return /GPUValidationError|pipeline creation failed|Shader Error|exceeds the maximum|THREE\.TSL:/i.test(text);
 }
 
 export async function prepare(page: Page) {
@@ -518,7 +519,7 @@ export async function snap(page: Page, name: string, options: SnapOptions = {}) 
   await holdAnimationsAt(page, options.animationAt ?? 0);
   if (options.animationAt !== undefined) await holdMovesAt(page, options.animationAt);
   await drawCanvasThrough(page);
-  expect(refused.get(page) ?? [], 'what the graphics card refused to draw').toEqual([]);
+  expect(refused.get(page) ?? [], 'what was not drawn as it was asked to be').toEqual([]);
   const { animationAt: _at, ...compare } = options;
   await expect(page).toHaveScreenshot(`${name}.png`, { timeout: SHOT_TIMEOUT_MS, ...compare });
 }

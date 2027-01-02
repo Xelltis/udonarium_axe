@@ -67,6 +67,7 @@ import {
 } from '@axe/features/tabletop/board-switch/switch-table-actions.service';
 import { SwitchTimerService } from '@axe/features/tabletop/board-switch/switch-timer.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 import type { MockInstance } from 'vitest';
 
 const GRID = 50;
@@ -613,6 +614,15 @@ describe('SwitchPressService', () => {
       expect(await presses.press(chest)).toBe('tooFar');
     });
 
+    it('is out of the reach of a piece standing right over it, on the floor of the storey above', async () => {
+      layUpperFloor(TableSelecter.instance.viewTable!, { col: 0, row: 0, width: 10, height: 10 });
+      const chest = chestAt(5, 5, { range: 2, actions: [say('opened')] });
+      speakAs(5, 4).posZ = 2 * GRID;
+      expect(await presses.press(chest)).toBe('tooFar');
+      speakAs(5, 4);
+      expect(await presses.press(chest)).toBe('pressed');
+    });
+
     it('measures the reach from the piece named as pressing it, not the chat’s, speaks as it and counts its press', async () => {
       vi.useFakeTimers();
       const chest = chestAt(5, 5, { range: 1, repeat: 'oncePerPiece', actions: [say('opened')] });
@@ -942,6 +952,21 @@ describe('SwitchPressService', () => {
       expect(new Set(cells).size).toBe(3);
       expect(cells).not.toContain('5,5');
       expect(goblin.location.name).toBe('graveyard');
+    });
+
+    it('sets copies down on the storey of the switch', async () => {
+      layUpperFloor(TableSelecter.instance.viewTable!, { col: 4, row: 4, width: 3, height: 3 });
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      goblin.location = { name: 'graveyard', x: 0, y: 0 } as never;
+      copiesOf(goblin);
+      const target = { identifier: goblin.identifier, name: 'ゴブリン' };
+      const actions = [{ kind: 'spawn', target, count: 2, place: 'host', delayMs: 0, extra: {} }] as never;
+
+      const press = chestAt(5, 5, { actions });
+      (press.parent as Terrain).storey = '2';
+      await presses.press(press);
+
+      expect(onTable('ゴブリン').map(({ posZ }) => posZ)).toEqual([2 * GRID, 2 * GRID]);
     });
 
     it('sets a creature of many parts out whole, each part copied once the last is out of the graveyard and stood on its middle', async () => {
@@ -1898,6 +1923,7 @@ describe('SwitchPressService', () => {
           presser: hero,
           host: chest.parent,
           hostCells: new Set([cellIndexOf(grid, 3, 4)]),
+          hostStorey: 1,
           grid,
           tab,
           gameType: 'SwordWorld2.5',

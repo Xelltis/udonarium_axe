@@ -33,6 +33,21 @@ describe('the canvases laid on the floor of a table drawn on a canvas', () => {
     layer.dispose();
   });
 
+  it('lays one that is to be level flat at its height, over raised ground as well', () => {
+    const layer = new FloorCanvasLayer();
+    layer.setGround(raised());
+    const canvas = document.createElement('canvas');
+    layer.set([{ id: 'upstairs', canvas, box, heightPx: 100, revision: 1, isLevel: true }]);
+    const mesh = layer.group.children[0] as Mesh;
+
+    expect(mesh.position.toArray()).toEqual([50, 100, 25]);
+    expect(mesh.geometry.getAttribute('position').count).toBe(4);
+
+    layer.set([{ id: 'upstairs', canvas, box, heightPx: 100, revision: 2 }]);
+    expect(mesh.geometry.getAttribute('position').count).toBeGreaterThan(4);
+    layer.dispose();
+  });
+
   it('takes the picture of a canvas made larger afresh at its new size', () => {
     const layer = new FloorCanvasLayer();
     const canvas = document.createElement('canvas');

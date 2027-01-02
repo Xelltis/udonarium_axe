@@ -95,7 +95,7 @@ export class TableVisionVolumeOverlayComponent {
       this.objectChange.versionOf(character.identifier)();
       if (!character.showVisionRange || !character.isVisibleOnTable) continue;
       if (!standsInPlay(character)) continue;
-      if (!this.visionService.isTokenVisible(character)) continue;
+      if (!this.visionService.isTokenInView(character)) continue;
       const spec = character.visionSpec;
       const radiusPx = effectiveSightRadiusPx({
         darknessEnabled,

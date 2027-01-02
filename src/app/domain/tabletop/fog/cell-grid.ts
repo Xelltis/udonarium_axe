@@ -64,6 +64,11 @@ export function sameCellGrid(a: CellGrid, b: CellGrid): boolean {
   );
 }
 
+/** Whether two grids have the same cells in the same places: numbered the same way, and each as large. */
+export function sameCellPlaces(a: CellGrid, b: CellGrid): boolean {
+  return a.sizePx === b.sizePx && sameCellGrid(a, b);
+}
+
 /** The index of a cell by column and row, or -1 when the cell lies off the grid. */
 export function cellIndexOf(grid: CellGrid, col: number, row: number): number {
   if (col < 0 || row < 0 || col >= grid.cols || row >= grid.rows) return -1;
@@ -135,6 +140,24 @@ export function cellIndexAt(grid: CellGrid, x: number, y: number): number {
   }
   const { col, row } = pixelToHexCell(x, y, grid.sizePx, isFlatTopGrid(grid.type));
   return cellIndexOf(grid, col - originCol, row - originRow);
+}
+
+/**
+ * The index of the cell under a point in table pixels, or of the cell of the rim beside it for a point off the grid, as
+ * where a hand draws out past the edge of the board; -1 only where the grid has no size.
+ */
+export function nearestCellIndexAt(grid: CellGrid, x: number, y: number): number {
+  const under = cellIndexAt(grid, x, y);
+  if (under >= 0 || grid.sizePx <= 0 || cellCount(grid) < 1) return under;
+  const { col, row } = isHexGrid(grid.type)
+    ? pixelToHexCell(x, y, grid.sizePx, isFlatTopGrid(grid.type))
+    : { col: Math.floor(x / grid.sizePx), row: Math.floor(y / grid.sizePx) };
+  const within = (at: number, count: number) => Math.min(count - 1, Math.max(0, at));
+  return cellIndexOf(
+    grid,
+    within(col - (grid.originCol ?? 0), grid.cols),
+    within(row - (grid.originRow ?? 0), grid.rows)
+  );
 }
 
 /**

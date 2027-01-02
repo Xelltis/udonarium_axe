@@ -3,10 +3,12 @@ import { imageStampIdentifier, isImageStampId } from '@axe/domain/map-editor/ima
 import { StampDef } from '@axe/domain/map-editor/stamp-types';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { imageTextureIdentifier, isImageTextureId, normalizeTextureId } from '@axe/domain/map-editor/textures';
+import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import { isTextureId, TEXTURE_ASSET_URLS, tileCellsOf } from '@axe/domain/media/texture-catalog';
-import { placeableModelTopUrl } from '@axe/domain/tabletop/placeable-models';
+import { placeableModelTopUrl, wallCapUrl } from '@axe/domain/tabletop/placeable-models';
 import { getRasterImage } from '@axe/infrastructure/map-editor/raster-image';
 import { RenderHelpers } from '@axe/infrastructure/map-editor/render-scene';
+import type { ThingPictures } from '@axe/infrastructure/map-editor/render-things';
 import { getStampImage, loadStampImage } from '@axe/infrastructure/map-editor/stamp-image';
 import { createImageTexturePattern } from '@axe/infrastructure/map-editor/texture-pattern';
 
@@ -44,15 +46,28 @@ export class MapEditorImageCache {
         const image = url ? this.picture(url) : null;
         if (!image) return null;
         const tileCells = tileCellsOf(normalizeTextureId(fill.textureId));
-        return createImageTexturePattern(ctx, image, cellPx, fill.scale, fill.rotation, tileCells);
+        return createImageTexturePattern(ctx, image, cellPx, fill.scale, fill.rotation, tileCells, fill.from);
       },
       stampImage: (item) => this.stamp(item.stampId, item.size, item.color),
       rasterImage: (item) => this.image(item.imageIdentifier),
-      modelTop: (model) => {
-        const url = placeableModelTopUrl(model);
-        return url ? this.picture(url) : null;
-      },
+      modelTop: (model) => this.modelTop(model),
     };
+  }
+
+  /** What the things set down on the map are drawn by from above. */
+  readonly thingPictures: ThingPictures = {
+    modelTop: (model) => this.modelTop(bundledNameOf(model)),
+    wallCap: (kit) => {
+      const url = wallCapUrl(kit);
+      return url ? this.picture(url) : null;
+    },
+    picture: (identifier) => this.image(identifier),
+  };
+
+  /** A bundled model as it looks from straight above, or null until it has loaded or for any other model. */
+  private modelTop(model: string): HTMLImageElement | null {
+    const url = placeableModelTopUrl(model);
+    return url ? this.picture(url) : null;
   }
 
   /** A stamp drawn at a size and in a colour, or null until it has loaded. */
@@ -63,6 +78,11 @@ export class MapEditorImageCache {
     const image = getStampImage(def, size, color);
     if (!image) this.fetchStamp(def, size, color);
     return image;
+  }
+
+  /** A picture read from an address, or null until it has loaded. */
+  pictureAt(url: string): HTMLImageElement | null {
+    return this.picture(url);
   }
 
   /** A picture kept in the room's image store, or null until it has loaded or where there is none. */

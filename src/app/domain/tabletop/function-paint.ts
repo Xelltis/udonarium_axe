@@ -1,5 +1,6 @@
 import { clamp } from '@axe/core/util/clamp';
-import { CellRect, rectCells } from '@axe/domain/tabletop/cell-rectangles';
+import { type AmbienceKind, ambienceKindOf, DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-kind';
+import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import {
   asHazardExtraCost,
@@ -50,7 +51,7 @@ import {
  * editor: a cell closed to walking is closed however it came to be.
  */
 
-export const MAP_FUNCTION_ROLES = ['moveCost', 'hazard', 'terrain', 'object', 'mask', 'trigger'] as const;
+export const MAP_FUNCTION_ROLES = ['moveCost', 'hazard', 'terrain', 'object', 'mask', 'trigger', 'ambience'] as const;
 
 export type MapFunctionRole = (typeof MAP_FUNCTION_ROLES)[number];
 
@@ -128,6 +129,8 @@ export interface TerrainPaintSpec {
   /** The picture the piece itself is known by, which is not one of its faces. */
   imageIdentifier: string;
   altitude: number;
+  /** Which storey of its map it is of, as `Terrain.storey` tells it; empty where it is of the ground, or of no map of storeys. */
+  storey: string;
   showsAltitude: boolean;
   /** How tall it stands, in cells. Nought is a floor with no wall over it. */
   height: number;
@@ -166,6 +169,14 @@ export interface TerrainPaintSpec {
   modelScale: string;
   /** How far its model is turned from the way it was made, as the terrain keeps it; empty for not at all. */
   modelTurn: string;
+  /** Its model's motions standing and walking, its dress, its deeds and its face, each as the terrain keeps it. */
+  modelIdle: string;
+  modelWalk: string;
+  modelLook: string;
+  modelMotions: string;
+  modelFace: string;
+  /** Which look of its kit a wall wears, as a window or a grate, as the terrain keeps it; empty for the plain wall. */
+  wallLook: string;
   /** Whether the brush for 3D objects laid it, which a scene painting such objects alone answers for. */
   paintedObject: boolean;
   /** Null where the block sits square on its cells, which is where the brush put it. */
@@ -307,6 +318,8 @@ export interface TriggerPaintSpec {
    * pressed rather than walked on. Empty for every other moment.
    */
   press: string;
+  /** Which storey of its map it lies on, as `Terrain.storey` tells it; empty where it is of the ground, or of no map of storeys. */
+  storey: string;
 }
 
 /**
@@ -370,7 +383,11 @@ export interface FunctionSpec {
   object: ObjectPaintSpec;
   mask: MaskPaintSpec;
   trigger: TriggerPaintSpec;
+  ambience: AmbiencePaintSpec;
 }
+
+/** The look the brush that lays looks over the ground starts with. */
+const DEFAULT_LOOK: AmbienceKind = 'water';
 
 /** The model a brush that sets 3D objects out starts with. */
 const DEFAULT_OBJECT_MODEL = 'tree_oak';
@@ -421,6 +438,7 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     name: '',
     imageIdentifier: '',
     altitude: 0,
+    storey: '',
     showsAltitude: false,
     height: 1,
     mode: 3,
@@ -457,6 +475,12 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     model: '',
     modelScale: '',
     modelTurn: '',
+    modelIdle: '',
+    modelWalk: '',
+    modelLook: '',
+    modelMotions: '',
+    modelFace: '',
+    wallLook: '',
     paintedObject: false,
     placement: null,
   },
@@ -519,6 +543,20 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     tookSay: '',
     rules: '',
     press: '',
+    storey: '',
+  },
+  ambience: {
+    kind: DEFAULT_LOOK,
+    color: '',
+    density: DEFAULT_AMBIENCE_DENSITY,
+    blocksSight: false,
+    surfaceHeight: DEFAULT_SURFACE_CELLS,
+    turbidity: DEFAULT_TURBIDITY,
+    dirt: DEFAULT_DIRT,
+    leaves: DEFAULT_LEAVES,
+    flowSpeed: 0,
+    flowDirection: 0,
+    ice: DEFAULT_ICE,
   },
 };
 
@@ -617,6 +655,25 @@ export function sanitizeFunctionSpec(value: unknown): FunctionSpec {
     object: sanitizeObject(held['object']),
     mask: sanitizeMask(held['mask']),
     trigger: sanitizeTrigger(held['trigger']),
+    ambience: ambienceLaid(sanitizeAmbience(held['ambience'])),
+  };
+}
+
+function sanitizeAmbience(value: unknown): AmbiencePaintSpec {
+  const ambience = asRecord(value);
+  const fallback = DEFAULT_FUNCTION_SPEC.ambience;
+  return {
+    kind: textIn(ambience, 'kind', fallback.kind),
+    color: textIn(ambience, 'color', fallback.color),
+    density: amountIn(ambience, 'density', fallback.density, 0, 1),
+    blocksSight: flagIn(ambience, 'blocksSight', fallback.blocksSight),
+    surfaceHeight: waterDepthOf(ambience['surfaceHeight']),
+    turbidity: waterTurbidityOf(ambience['turbidity']),
+    dirt: waterDirtOf(ambience['dirt']),
+    leaves: waterLeavesOf(ambience['leaves']),
+    flowSpeed: waterFlowSpeedOf(ambience['flowSpeed']),
+    flowDirection: waterFlowDirectionOf(ambience['flowDirection']),
+    ice: waterIceOf(ambience['ice']),
   };
 }
 
@@ -656,6 +713,7 @@ function sanitizeTerrain(value: unknown): TerrainPaintSpec {
     name: textIn(terrain, 'name', fallback.name),
     imageIdentifier: textIn(terrain, 'imageIdentifier', fallback.imageIdentifier),
     altitude: countIn(terrain, 'altitude', fallback.altitude, -999, 999),
+    storey: textIn(terrain, 'storey', fallback.storey),
     showsAltitude: flagIn(terrain, 'showsAltitude', fallback.showsAltitude),
     height: countIn(terrain, 'height', fallback.height, 0, 99),
     mode: countIn(terrain, 'mode', fallback.mode, 0, 3),
@@ -682,6 +740,12 @@ function sanitizeTerrain(value: unknown): TerrainPaintSpec {
     model: textIn(terrain, 'model', fallback.model),
     modelScale: textIn(terrain, 'modelScale', fallback.modelScale),
     modelTurn: textIn(terrain, 'modelTurn', fallback.modelTurn),
+    modelIdle: textIn(terrain, 'modelIdle', fallback.modelIdle),
+    modelWalk: textIn(terrain, 'modelWalk', fallback.modelWalk),
+    modelLook: textIn(terrain, 'modelLook', fallback.modelLook),
+    modelMotions: textIn(terrain, 'modelMotions', fallback.modelMotions),
+    modelFace: textIn(terrain, 'modelFace', fallback.modelFace),
+    wallLook: textIn(terrain, 'wallLook', fallback.wallLook),
     paintedObject: flagIn(terrain, 'paintedObject', fallback.paintedObject),
     placement: sanitizePlacement(terrain['placement']),
   };
@@ -758,6 +822,7 @@ function sanitizeTrigger(value: unknown): TriggerPaintSpec {
     warpHeight: writeCarryHeight(readCarryHeight(textIn(trigger, 'warpHeight', fallback.warpHeight))),
     tookSay: textIn(trigger, 'tookSay', fallback.tookSay),
     rules: encodeTriggerRules(parseTriggerRules(textIn(trigger, 'rules', fallback.rules))),
+    storey: textIn(trigger, 'storey', fallback.storey),
     ...pressFields(trigger, fallback),
   };
 }
@@ -780,6 +845,10 @@ function pressFields(
 /** A block of wall, and the look it wears. Every block carries its own. */
 export interface TerrainBlock extends CellRect {
   spec: TerrainPaintSpec;
+  /** The block on the table it was read from; left out for one that is only to be laid. */
+  identifier?: string;
+  /** The wall of the table it is put on; left out for one on the floor. */
+  surface?: string;
 }
 
 export interface MaskBlock extends CellRect {
@@ -861,34 +930,15 @@ export function waterFlowDirectionOf(value: unknown): number {
   return Math.round(flowDirectionOf(value)) % 360;
 }
 
-/** A block as far as stacking cares: the cells it covers, the altitude it is laid by and its height in cells. */
-type StandingBlock = CellRect & { spec: { altitude: number; height: number } };
-
-/**
- * How many cells up each block starts, given the blocks stacked beneath it, in the same order as
- * the blocks were given.
- *
- * Blocks are laid from the ground up, lowest altitude first and in the order given where two are
- * level, so a wall laid over a wall starts where the one below leaves off. A block spanning cells
- * of unequal standing starts on the tallest stack under any of them, since a wall cannot begin at
- * two heights at once.
- */
-export function terrainStackLevels(blocks: readonly StandingBlock[]): number[] {
-  const order = blocks
-    .map((_, index) => index)
-    .sort((a, b) => blocks[a].spec.altitude - blocks[b].spec.altitude || a - b);
-  const standing = new Map<string, number>();
-  const levels = new Array<number>(blocks.length).fill(0);
-  for (const index of order) {
-    const block = blocks[index];
-    const cells = rectCells(block);
-    let level = 0;
-    for (const key of cells) level = Math.max(level, standing.get(key) ?? 0);
-    levels[index] = level;
-    const tall = Math.max(0, Math.round(block.spec.height));
-    for (const key of cells) standing.set(key, level + tall);
-  }
-  return levels;
+/** A look over the ground as it is laid: what only water reads is held at its default for every other kind. */
+export function ambienceLaid(spec: AmbiencePaintSpec): AmbiencePaintSpec {
+  const kind = ambienceKindOf(spec.kind, DEFAULT_LOOK);
+  if (kind === DEFAULT_LOOK) return { ...spec, kind };
+  return {
+    ...{ kind, color: spec.color, density: spec.density, blocksSight: spec.blocksSight },
+    ...{ surfaceHeight: DEFAULT_SURFACE_CELLS, turbidity: DEFAULT_TURBIDITY, dirt: DEFAULT_DIRT },
+    ...{ leaves: DEFAULT_LEAVES, flowSpeed: 0, flowDirection: 0, ice: DEFAULT_ICE },
+  };
 }
 
 /** The look a spec stands for, so that two alike share one layer. */
@@ -912,6 +962,17 @@ export interface BlockChange<T extends CellRect> {
   remove: T[];
 }
 
+/**
+ * What has to be done to blocks known one by one, by the block each is on the table: one that changed
+ * is dressed and moved where it is rather than built again, so that whatever hangs on it stays on it.
+ */
+export interface KnownBlocksPlan {
+  /** The blocks to build, each under the key it is asked for by. */
+  readonly add: readonly { readonly key: string; readonly block: TerrainBlock }[];
+  readonly change: readonly { readonly identifier: string; readonly block: TerrainBlock }[];
+  readonly remove: readonly string[];
+}
+
 /** What has to change on the table for it to match what was painted. */
 export interface FunctionPaintPlan {
   /**
@@ -930,6 +991,8 @@ export interface FunctionPaintPlan {
   trigger: BlockChange<TriggerBlock>;
   /** The chunks of the raised ground to write, each in place of the one the table keeps there. */
   ground?: GroundChunkData[];
+  /** What becomes of the things set down one by one; left out where the map holds none. */
+  things?: KnownBlocksPlan;
 }
 
 /**

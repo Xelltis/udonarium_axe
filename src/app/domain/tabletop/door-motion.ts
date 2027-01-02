@@ -1,4 +1,5 @@
-import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
+import { DoorStyle } from '@axe/domain/tabletop/terrain';
 
 /**
  * Where an open door has gone from where it stands shut, in the door's own frame (pixels from the
@@ -24,7 +25,7 @@ export interface DoorMotion {
  * past square, lifting and sinking take it its own height up or down, and sliding takes it its own
  * length into the wall it was set into.
  */
-export function openDoorMotion(terrain: Terrain, gridSize: number): DoorMotion | null {
+export function openDoorMotion(terrain: DrawnBlock, gridSize: number): DoorMotion | null {
   if (terrain.doorStyle === DoorStyle.NONE || !terrain.isDoorOpen) return null;
   const width = terrain.width * gridSize;
   const depth = terrain.depth * gridSize;

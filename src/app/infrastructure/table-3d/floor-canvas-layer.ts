@@ -89,12 +89,12 @@ export class FloorCanvasLayer {
   }
 
   /**
-   * Lays a canvas over its box: a flat square at its height over a flat board, or the ground's own
+   * Lays a canvas over its box: a flat square at its height over a flat board, or where it is to lie level, or the ground's own
    * mesh lifted by its height, the canvas stretched over its box on it.
    */
   private place(laid: Laid, floor: Table3dFloorCanvas): void {
     const { x, y, width, height } = floor.box;
-    if (!this.ground) {
+    if (!this.ground || floor.isLevel) {
       if (laid.draped) {
         laid.mesh.geometry.dispose();
         laid.mesh.geometry = this.square;

@@ -1,4 +1,5 @@
 import { CellStep, hexStepsAt } from '@axe/domain/tabletop/cell-steps';
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import {
   hexCellCenter,
@@ -7,8 +8,8 @@ import {
   isHexGrid,
   pixelToHexCell,
 } from '@axe/domain/tabletop/hex-geometry';
+import { floorCutOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
-import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 
 /** How far a stored number may sit from a whole number of cells and still be counted as on the grid. */
@@ -36,10 +37,11 @@ function turnsBy(rotate: number, step: number): boolean {
  * only a block that lies square on the grid of the table it stands on, whole cells across and
  * standing up off the floor, covers cells of its own. Its corners lie on cell corners on a square
  * board, and its middle on a cell's middle on a hex board, where it covers the flower of hexes as
- * many across as it is; it is turned only by whole steps of the grid. Anything else answers null.
+ * many across as it is; it is turned only by whole steps of the grid. Anything else answers null, as does
+ * a piece of a floor cut to what a stair leaves of its cell.
  */
-export function blockFootprintOf(terrain: Terrain, grid: CellGrid): number[] | null {
-  if (surfaceOf(terrain) !== 'floor' || grid.sizePx <= 0) return null;
+export function blockFootprintOf(terrain: DrawnBlock, grid: CellGrid): number[] | null {
+  if (surfaceOf(terrain) !== 'floor' || grid.sizePx <= 0 || floorCutOf(terrain)) return null;
   const g = grid.sizePx;
   const width = cellsOnGrid(finite(terrain.width) ?? NaN);
   const depth = cellsOnGrid(finite(terrain.depth) ?? NaN);
@@ -68,7 +70,7 @@ export function blockFootprintOf(terrain: Terrain, grid: CellGrid): number[] | n
 }
 
 /** The flower of hexes a block stands on, its middle on the middle of a hex, or null where it is not. */
-function hexFootprint(terrain: Terrain, grid: CellGrid, width: number, depth: number): number[] | null {
+function hexFootprint(terrain: DrawnBlock, grid: CellGrid, width: number, depth: number): number[] | null {
   const g = grid.sizePx;
   const isFlatTop = isFlatTopGrid(grid.type);
   const layout = hexLayoutOf(g, isFlatTop);

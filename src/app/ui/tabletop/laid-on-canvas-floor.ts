@@ -9,6 +9,8 @@ export interface CanvasOnFloor {
   readonly canvas: () => HTMLCanvasElement | undefined;
   /** How high over the board it lies, in table pixels. */
   readonly heightPx: () => number;
+  /** Whether it lies level there, as on the floor of an upper storey, rather than over the ground as it is shaped. */
+  readonly isLevel?: () => boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ export function laidOnCanvasFloor(floor: CanvasOnFloor): () => void {
       if (!canvas) return;
       const id = floor.id();
       if (laid !== null && laid !== id) floors.forget(laid);
-      floors.show(id, canvas, floor.heightPx());
+      floors.show(id, canvas, floor.heightPx(), floor.isLevel?.() ?? false);
       laid = id;
     });
 }

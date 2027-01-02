@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
+import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { isOverTable, PLACE_DRAG_SLOP_PX } from '@axe/features/tabletop/place-dock/place-tiles.component';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -30,6 +31,8 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class PlaceBandComponent {
   protected readonly placing = inject(PlacingService);
   protected readonly zIndex = Z_TABLE_BANDS;
+  /** Whether the table is a phone's, on which the band stands at its foot, for as much of the little there is of it as may be to be seen. */
+  protected readonly onPhone = inject(MobileLayoutService).isActive;
 
   private readonly centerRef = viewChild<ElementRef<HTMLButtonElement>>('center');
   private pressed: { x: number; y: number; pointerId: number } | null = null;

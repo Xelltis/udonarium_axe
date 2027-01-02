@@ -1,9 +1,9 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { FLAT_GROUND, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { boardGroundOf } from '@axe/domain/tabletop/world/board-ground';
 import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
-import { squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import { type TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { floorPictureShape } from '@axe/infrastructure/table-3d/floor-picture-geometry';
 import type { BufferGeometry } from 'three/webgpu';
@@ -19,8 +19,7 @@ function boardOf(cols: number, rows: number, options: Partial<TableWorldBoard> =
     pictureUrl: '',
     veiled: true,
     seesUnder: false,
-    ground: null,
-    floorGround: null,
+    groundSurface: FLAT_GROUND,
     floorSurface: FLAT_GROUND,
     ...options,
   };
@@ -122,13 +121,12 @@ describe('what a picture laid on the floor is drawn over', () => {
   });
 
   describe('over raised ground', () => {
-    const box = { x: 0, y: 0, width: 500, height: 500 };
-    const ground = squareGroundMesh(
-      box,
-      groundSurfaceOf([{ cx: 0, cy: 0, heights: new Int16Array(GROUND_CHUNK_SAMPLE_COUNT).fill(64), paint: null }]),
-      50
-    );
-    const board = boardOf(10, 10, { ground });
+    const board = boardOf(10, 10, {
+      groundSurface: groundSurfaceOf([
+        { cx: 0, cy: 0, heights: new Int16Array(GROUND_CHUNK_SAMPLE_COUNT).fill(64), paint: null },
+      ]),
+    });
+    const ground = boardGroundOf(board)!;
 
     it('is those of the ground’s own triangles it reaches into, each corner at the height the board lies at', () => {
       const shape = floorPictureShape(pictureAt(200, 100), board)!;

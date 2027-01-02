@@ -31,16 +31,19 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
+import { FreeMovePlanService } from '@axe/application/tabletop/free-move-plan.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
+import { MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePartPickService } from '@axe/application/tabletop/piece-part-pick.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
@@ -252,6 +255,8 @@ export class GameTableComponent {
   private readonly tabletopOverlap = inject(TabletopOverlapService);
   private readonly faintConcealed = inject(FaintConcealedService);
   private readonly ruler = inject(RulerService);
+  private readonly freePlan = inject(FreeMovePlanService);
+  private readonly interrupts = inject(MoveInterruptService);
   private readonly hudFrame = inject(HudFrameService);
   private readonly pieceMotions = inject(PieceMotionsService);
   private readonly ground = inject(GroundService);
@@ -310,6 +315,7 @@ export class GameTableComponent {
   private readonly firstPerson = inject(FirstPersonService);
   private readonly boardSwitches = inject(BoardSwitchService);
   private readonly tableTriggers = inject(TableTriggerService);
+  protected readonly storeys = inject(StoreyViewService);
   private readonly concealment = inject(ConcealmentService);
   private readonly switchFlags = inject(SwitchFlagPanelService);
 
@@ -617,6 +623,12 @@ export class GameTableComponent {
           () => undefined
         );
         void trackLazyLoad(import('@axe/features/tabletop/range/range.component')).catch(() => undefined);
+        void trackLazyLoad(
+          import('@axe/features/tabletop/table-free-path-overlay/table-free-path-overlay.component')
+        ).catch(() => undefined);
+        void trackLazyLoad(import('@axe/features/tabletop/interrupt-prompt/table-interrupt-overlay.component')).catch(
+          () => undefined
+        );
         void trackLazyLoad(import('@axe/features/tabletop/vision-volume/table-vision-volume-overlay.component')).catch(
           () => undefined
         );
@@ -799,6 +811,22 @@ export class GameTableComponent {
       return cursor.measuring !== '';
     });
   });
+
+  /**
+   * Whether a way is being drawn for a piece over a table with no grid, here or at another seat. The overlay that draws
+   * it is not loaded before.
+   */
+  protected readonly drawsFreePaths = computed(() => {
+    if (this.freePlan.plan()) return true;
+    this.objectChangeService.collectionOf(PeerCursor.aliasName)();
+    return this.objectStore.getObjects<PeerCursor>(PeerCursor).some((cursor) => {
+      this.objectChangeService.versionOf(cursor.identifier)();
+      return !!cursor.movingPoints;
+    });
+  });
+
+  /** Whether anybody may step in on a move declared; the overlay that lights its way is not loaded before. */
+  protected readonly asksToStepIn = computed(() => this.interrupts.offer() !== null);
 
   /** The rulers left lying on the table. */
   readonly tableRulers = computed(() => {

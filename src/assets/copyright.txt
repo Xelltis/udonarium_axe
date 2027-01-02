@@ -21,9 +21,14 @@ Comment: 本プロジェクトで作成した素材です。作り方は次の�
  images/walls/wall_tower_*.webpとimages/walls/wall_sf_neon.webpは、本プロジェクトで描いた
  models/town/の外壁の部品を正面から写したもの。
  images/walls/wall_neon_bar.webpは、本プロジェクトで描いたmodels/dungeon/wall_neonBar.glbの壁の絵から切り出したもの。
+ images/walls/wall_ship_hull.webpも、同じくmodels/dungeon/wall_starship.glbの壁の絵から切り出したもの。
+ images/walls/wall_plaster.webpは、本プロジェクトで描いたmodels/settlement/plaster_wall.glbを正面から描いたもの。
  images/walls/wall_bar_brick.webpとimages/tiles/bar_terrazzo.webpはAdobe Fireflyによる
  生成で、焼き込まれた照り返しと色むらを均し、繰り返しても継ぎ目が出ないよう切り出したもの。
- images/tiles/metal_grate.webpとimages/dungeon/*.webpは作図。
+ images/tiles/metal_grate.webpとimages/dungeon/*.webpは作図。ただし
+ images/dungeon/のdoor_bulkhead・door_pressure・door_iris・door_segment・door_fusuma・door_classroom・
+ door_latticeは、
+ models/props/の同じ名前の扉を正面から描いたもの。
  images/lights/*.webpはローカルのComfyUIによる生成で、背景を抜いたもの。
  images/tiles/poison_pool.webpとimages/walls/cactus_skin.webpもローカルの
  ComfyUIによる生成で、繰り返しても継ぎ目が出ないよう処理したもの。
@@ -165,7 +170,75 @@ Comment: ダンジョンの床10種（洞窟の地面・氷・砂の積もった
  コンクリート・下水道のレンガ・寄木・倉庫のコンクリート・ネオンの映る濡れた床）。石や板の割り付けと目地、ひび、氷と雪、砂の
  風紋、苔、汚れ、タイルと黄色い線、水たまりと映り込む光は本プロジェクトで作成した（MIT）。石と板の肌は、ambientCGの
  Rock030・Rock048・Planks037Aの色と高さの画像（1K-JPG）を縮めて色を寄せたもの（CC0）。
+ 床は8マス、縁の下は2マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/tiles/meadow.webp images/tiles/forest_litter.webp images/tiles/dirt_track.webp
+ images/tiles/cobble_street.webp
+Copyright: 2026 SavageChieftain / Xelltis（重ね方・むら・花・小枝・ひび・苔の絵）
+ ambientCG (ambientcg.com)（草・落ち葉・土・石畳の写真）
+License: MIT and CC0-1.0
+Comment: 地面の床4種（草原・落ち葉の積もった森・踏み固めた土の道・丸石の街路）。写真の重ね方とむら、
+ 花、小枝、土のひび、石の間の苔は本プロジェクトで作成した（MIT）。草・土・石の肌は、ambientCGの
+ Grass001・Grass004・Ground037・Ground040・Ground041・Ground048・Ground103・Ground108・Moss002・
+ PavingStones119・ScatteredLeaves009の色と高さの画像（1K-JPG）を、向きを変えて混ぜたもの（CC0）。
  どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/tiles/ship_deck.webp images/tiles/hex_deck.webp images/tiles/grate_deck.webp
+ images/tiles/clean_floor.webp images/tiles/lunar_dust.webp images/tiles/red_desert.webp
+Copyright: 2026 SavageChieftain / Xelltis（割り付け・目地・灯り・配管・クレーター・風紋の絵）
+ ambientCG (ambientcg.com)（金属・コンクリート・砂・砂利の写真）
+License: MIT and CC0-1.0
+Comment: 宇宙と近未来の床6種（船の甲板・六角の床板・格子の通路・白い研究室の床・月の砂地・赤い砂漠）。割り付けと
+ 目地、灯る縁、格子の下の配管、クレーター、風紋は本プロジェクトで作成した（MIT）。肌は、ambientCGのMetal022・
+ Concrete034・Ground054・Ground103・Gravel022・Gravel043の色と高さの画像（1K-JPG）を縮めて色を寄せたもの（CC0）。
+ どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/tiles/tatami.webp images/tiles/school_corridor.webp images/tiles/raked_gravel.webp
+ images/tiles/gym_floor.webp images/tiles/school_yard.webp images/tiles/veranda_boards.webp
+ images/ground/face_underfloor.webp
+Copyright: 2026 SavageChieftain / Xelltis（畳・縁・割り付け・砂紋・板の目地・タイルの絵）
+ ambientCG (ambientcg.com)（砂利・板・土の写真）
+License: MIT and CC0-1.0
+Comment: 和風と学校の床6種（畳・学校の廊下・砂紋の庭・体育館の床・校庭の土・縁側の板）と、床を上げた家の縁の下の絵。畳と学校の廊下は、すべて本プロジェクトで
+ 描いた（MIT）。ほかは、割り付けと砂紋と目地と柱を本プロジェクトで作成し（MIT）、肌は、ambientCGの
+ Gravel022・WoodFloor039・Planks039・Ground054・Ground080の色と高さの画像（1K-JPG）を縮めて色を寄せたもの（CC0）。
+ どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/tiles/asphalt_road.webp images/tiles/city_pavement.webp images/tiles/ward_tiles.webp
+ images/tiles/office_carpet.webp images/tiles/home_planks.webp images/tiles/checker_tiles.webp
+ images/tiles/fine_gravel.webp images/tiles/snow_field.webp images/tiles/sand_ripples.webp
+ images/tiles/marsh_ground.webp images/tiles/rocky_ground.webp images/tiles/castle_flags.webp
+ images/tiles/great_hall.webp
+Copyright: 2026 SavageChieftain / Xelltis（割り付け・目地・ひび・むら・風紋・水たまり・石の象嵌の絵）
+ ambientCG (ambientcg.com)（舗装・コンクリート・絨毯・板・砂利・雪・砂・草・土・苔・岩の写真）
+License: MIT and CC0-1.0
+Comment: 床13種（アスファルトの道路・街の歩道・病室の床・事務所の絨毯・明るい板張り・市松の床・砂利敷き・
+ 雪の野原・風紋の砂地・湿地・岩場・城の石板・広間の大理石）。割り付けと目地、ひび、むら、風紋、水たまり、
+ 岩の割れ目、象嵌の模様は本プロジェクトで作成した（MIT）。肌は、ambientCGのAsphalt031・Road012A・Concrete034・
+ Concrete036・Carpet012・WoodFloor039・Gravel022・Gravel043・Snow010A・Snow015・Ground037・Ground048・Ground080・
+ Ground103・Ground108・Moss002・Grass004・Rock030・Rock048・Rock062の色と高さの画像（1K-JPG）を、向きを変えて
+ 混ぜたもの（CC0）。どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: models/outfit/*
+Copyright: 2026 SavageChieftain / Xelltis（形・模様・文字・ひびの絵）
+ ambientCG (ambientcg.com)（岩・板・鉄・樹皮・布・革・縄・苔・土・落ち葉の写真）
+License: MIT and CC0-1.0
+Comment: マップエディターの棚に置く物と、床に重ねる絵と、崖に架ける橋（span_*.glb）。形、布や敷物の模様、紙の文字と
+ 地図、年輪、硬貨、ひび、道路の標示、塗装とさび、画面に映る絵、氷、竹、白墨の線、
+ 札と提灯と看板の文字は本プロジェクトで作成した（MIT）。文字はNoto Serif CJKとNoto Sans CJKで描いた。肌は、ambientCGのRock030・Rock048・Planks037A・Metal063・
+ Bark012・Bark014・Fabric030・Leather026・Rope001・Moss002・Ground037・Ground048・Ground040・Metal022の色と
+ 高さの画像（1K-JPG）を縮めて色を寄せたもの、落ち葉はScatteredLeaves001を1枚ずつ切り抜いて
+ 重ねたもの（CC0）。
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
@@ -192,7 +265,8 @@ Copyright: 2026 SavageChieftain / Xelltis（形・ぬめりと汚れの絵・看
  ambientCG (ambientcg.com)（木・樹皮・金属・塗装した金属・革・布・コンクリート・岩の写真）
 License: MIT and CC0-1.0
 Comment: ダンジョンの家具（木箱・スツール・事務机・賭博台・瓦礫・コンテナ・カウンター・売り台・
- バーのテーブル）と扉（板戸・鉄の扉・鉄格子・石の扉・シャッター・サルーンの扉）、下水道の物
+ バーのテーブル）と扉（板戸・鉄の扉・鉄格子・石の扉・シャッター・サルーンの扉と、宇宙船の
+ 隔壁扉・気密ハッチ・絞り羽根の扉・装甲シャッター）、下水道の物
  （排水管・樽・バルブの付いた配管・鉄のはしご・配管の直管とバルブ付きと曲がりと端）の3Dモデル。
  違法BARの物（ネオン看板3種・バーカウンター・酒棚・ボックス席・ローテーブル・ジュークボックス・
  スロット台・アーケード筐体・ルーレット台・自販機・商品棚・金庫・大机・蒸留器・スピーカー・水槽・
@@ -209,7 +283,15 @@ Comment: ダンジョンの家具（木箱・スツール・事務机・賭博�
  まだらに混ぜたもの。大聖堂と地下墓地と溶岩の坑道と奈落の城の迷宮の物は、Blenderで陰と細かな凹凸を
  絵に焼き込んだもので、Rock023・Rock030・Rock048・Planks037A・Metal063から。鉱脈の結晶の色と光と、
  拷問台と吊り鎖の血の染み、床に彫って血を流した魔法陣の溝は本プロジェクトで作成した（MIT）。火薬の樽の導火線はFabric030、帯の赤い板と
- 炎の印は本プロジェクトで描いた（MIT）。排水管の口のぬめりと壁を伝う汚れの絵は本プロジェクトで
+ 炎の印は本プロジェクトで描いた（MIT）。宇宙船の家具14点（冷凍睡眠
+ ポッド・操作卓・操縦席・ホログラムの卓・サーバーラック・動力炉・培養槽・貨物ポッド・燃料ボンベ・ロボットアーム・
+ 実験台・水耕栽培の棚・乗員の寝棚・船内端末）の土と布と革の肌は、Ground037・Ground048・Fabric030・Leather026から
+ （CC0）。和室の家具8点（階段箪笥・座卓と座布団・金屏風・床の間・布団・囲炉裏・かまど・行灯）と学校の備品9点（学習机と
+ 椅子・教卓・黒板・下駄箱・理科室の実験机・跳び箱・ボールかご・グランドピアノ・手洗い場）と、襖と格子戸と教室の引き戸の木・布・
+ 革・石・樹皮の肌は、Planks037A・Fabric030・Leather026・Rock030・Rock048・Bark012から（CC0）。屏風と襖と掛け軸の絵、漆、
+ タイル、黒板の文字と絵は本プロジェクトで描いた（MIT）。文字はNoto Sans CJKで描き、書かれた名前と組は架空のもの。
+ ほかの塗装・鋼・画面の絵は本プロジェクトで描いた（MIT）。宇宙船の扉4点は、形も、塗装・鋼・汚れ・縞・光る表示の絵も本プロジェクトで
+ 作成し、Blenderで陰と細かな凹凸を焼き込んだもの（MIT）。排水管の口のぬめりと壁を伝う汚れの絵は本プロジェクトで
  描いた（MIT）。
  ネオン看板の絵記号、画面・リールの絵、缶や瓶のラベル、ルーレットの盤面、本の背表紙、魔法陣と
  ルーン、羊皮紙、炎と熾火、金貨、布団や袋の織り目、祭壇の掛け布の太陽、看板などの絵は、
@@ -220,7 +302,7 @@ Comment: ダンジョンの家具（木箱・スツール・事務机・賭博�
  CC0 1.0 Universalで提供すると示す。
 
 Files: models/settlement/*
-Copyright: 2026 SavageChieftain / Xelltis（形・干し草と作物の絵・石積みの目地と帆布の縫い目）
+Copyright: 2026 SavageChieftain / Xelltis（形・漆喰と障子紙とガラスの絵・干し草と作物の絵・石積みの目地と帆布の縫い目）
  ambientCG (ambientcg.com)（樹皮・板・漆喰・革・岩・布の写真）
 License: MIT and CC0-1.0
 Comment: 村と砦と城下町の3Dモデル。蛮族の砦の丸太の柵（先を尖らせた丸太の壁と、その外に交差させて
@@ -230,7 +312,8 @@ Comment: 村と砦と城下町の3Dモデル。蛮族の砦の丸太の柵（先
  荷車・干し草と、麦・稲・とうもろこし・キャベツの1マス分。羽根が回る風車（石積みの裾に下見板の
  八角の塔と尖った帽子）と、水車が回る水車小屋（石の土台に木組みの壁と切妻の屋根の小屋）。
  城下町の噴水・露店3種（果物・布・陶器）・街灯・ベンチ・花の箱・城壁の旗・店の吊り看板5種
- （宿屋・酒場・鍛冶屋・パン屋・雑貨屋）。看板の絵記号と旗の紋は架空のもので、本プロジェクトで
+ （宿屋・酒場・鍛冶屋・パン屋・雑貨屋）。和風の家の漆喰の壁と障子の壁、学校の教室の壁（漆喰・障子紙・塗装・
+ ガラスの絵は本プロジェクトで描いた、MIT。木の肌はPlanks037Aから、CC0）。看板の絵記号と旗の紋は架空のもので、本プロジェクトで
  描いた（MIT）。
  円柱・円錐・角を丸めた箱と板を組んだもので、形は本プロジェクトで作成した（MIT）。干し草の藁、
  麦の茎と穂、稲の葉、キャベツの葉の絵も本プロジェクトで描いた（MIT）。丸太・板・漆喰・革・岩・布の
@@ -269,6 +352,8 @@ Comment: 地下の迷宮の壁の3Dモデル。大聖堂の壁（wall_cathedral.
  違法BAR(SF)の壁（wall_neonBar.glb）は、革張り・真鍮・漆喰・ポスター・落書き・ネオン看板・広告の画面と、それらに
  当たる光を本プロジェクトで描いたもの（MIT）。ポスターと画面の文字はNoto Sans CJK・Noto Serif CJK・URW Gothicで描いた。
  絵柄と文字は架空のもので、実在の店や作品の物ではない。
+ 宇宙船の壁（wall_starship.glb）は、装甲板・配管・画面・通気口・番号・縞と、灯る線と光線の檻を本プロジェクトで
+ 描いたもの（MIT）。番号の文字はNimbus Sansで描いた。
  洞窟（wall_cavern.glb）と氷窟（wall_iceCave.glb）の壁は、岩の塊と氷の柱を並べたもので、形と氷の絵は
  本プロジェクトで作成し、陰は形から計算して絵に描き込んだ（MIT）。
  石・板・鉄の絵は、ambientCGの素材の色と高さの画像を縮めて色を寄せ、石の形に切り分けて目地を
@@ -357,11 +442,22 @@ Copyright: 2026 SavageChieftain / Xelltis（形）
  ambientCG (ambientcg.com)（樹皮・葉・岩・板・金属・革・布・漆喰・コンクリートの写真）
 License: MIT and CC0-1.0
 Comment: models/nature/・models/props/・models/settlement/・models/town/・
- models/battlefield/の同じ名前のモデルを、
+ models/battlefield/・models/lights/・models/outfit/の同じ名前のモデルを、
  three.jsで真上（*.top.webp）と斜め上（*.icon.webp）から背景なしに描いたもの。マップエディターで
  モデルを示すのに使う。帰属と許諾はもとのモデルと同じ（各モデルの項を参照）。
 
-Files: images/ground/*
+Files: images/ground/face_*.webp
+Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・地層・根・杭・継ぎ目・氷の絵）
+ ambientCG (ambientcg.com)（岩・土・コンクリート・板・鉄の写真）
+License: MIT and CC0-1.0
+Comment: 地面を段にしたときの崖の面8種（岩・土・石積み・城壁・板・コンクリート・氷・鋼板）。石や板の割り付けと目地、
+ 地層、根と小石、氷のひびと色は本プロジェクトで作成した（MIT）。肌は、ambientCGのRock030・Rock048・Rock061・
+ Ground048・Ground110・Concrete034・Concrete036・Planks039・Metal022の色と高さの画像（1K-JPG）を縮めて色を
+ 寄せたもの（CC0）。どれも横にも縦にも2マスで一巡する。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/ground/grass.webp images/ground/dirt.webp images/ground/rock.webp images/ground/sand.webp
 Copyright: ambientCG (ambientcg.com)
 License: CC0-1.0
 Comment: ambientCGのマテリアルの色の画像（1K-JPGの_Color.jpg）を、512×512に縮めてWebPにしたもの。

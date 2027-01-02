@@ -1,3 +1,4 @@
+import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import type { Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
 import {
@@ -55,6 +56,11 @@ const unstretch = new Matrix4();
  */
 export function finishingOf(plan: Table3dQualityPlan, glowing: boolean): Table3dQualityPlan {
   return plan.bloom && !glowing ? { ...plan, bloom: false } : plan;
+}
+
+/** What tells one finishing from another by what the card is readied for: what it draws the scene into, and through. */
+export function finishingKey({ bloom, ambientOcclusion }: Table3dQualityPlan): string {
+  return `${bloom}|${ambientOcclusion}`;
 }
 
 /** What a loaded picture is known by: its url and the way it is worn, tiled, stretched or as a sprite. */
@@ -190,8 +196,8 @@ export function seenOrShadowSeen(
  * The deepest the board's ground goes, in table pixels: none deeper than the table where the ground is
  * flat.
  */
-export function deepestGroundOf(world: TableWorld): number {
-  const points = world.board?.ground?.points;
+export function deepestGroundOf(ground: GroundMesh | null): number {
+  const points = ground?.points;
   let deepest = 0;
   if (!points) return deepest;
   for (let index = 2; index < points.length; index += 3) deepest = Math.min(deepest, points[index]);

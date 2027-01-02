@@ -19,7 +19,27 @@ export type EditorTool =
   | 'image'
   | 'functionPaint'
   | 'functionErase'
-  | 'relief';
+  | 'relief'
+  | 'steps'
+  | 'room'
+  | 'wall'
+  | 'garden'
+  | 'ship'
+  | 'tower'
+  | 'sewer'
+  | 'pyramid'
+  | 'look';
+
+/** The tools that work on the ground of a map, of which a storey over it has none. */
+export const GROUND_TOOLS: ReadonlySet<EditorTool> = new Set([
+  'relief',
+  'look',
+  'garden',
+  'ship',
+  'tower',
+  'sewer',
+  'pyramid',
+]);
 
 export type LineKind = 'straight' | 'polyline' | 'curve' | 'closedCurve';
 

@@ -5,6 +5,7 @@ import {
   cellIndexOf,
   forEachCell,
   forEachCellInBox,
+  nearestCellIndexAt,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { hexCellCenter, hexSpacing } from '@axe/domain/tabletop/hex-geometry';
@@ -28,6 +29,19 @@ describe('cell grid', () => {
     expect(cellIndexAt(square, 10, -1)).toBe(-1);
     expect(cellIndexAt(square, 10_000, 10)).toBe(-1);
   });
+
+  it.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
+    'names the cell of the rim beside a point off the board, on grid %s',
+    (type) => {
+      const grid = cellGridOf(10, 8, 50, type);
+      const inside = cellCenterOf(grid, cellIndexOf(grid, 4, 3));
+      expect(nearestCellIndexAt(grid, inside.x, inside.y)).toBe(cellIndexOf(grid, 4, 3));
+      expect(nearestCellIndexAt(grid, -500, -500)).toBe(cellIndexOf(grid, 0, 0));
+      expect(nearestCellIndexAt(grid, 5000, 5000)).toBe(cellIndexOf(grid, 9, 7));
+      expect(nearestCellIndexAt(grid, inside.x, 5000)).toBe(cellIndexOf(grid, 4, 7));
+      expect(nearestCellIndexAt(grid, -500, inside.y)).toBe(cellIndexOf(grid, 0, 3));
+    }
+  );
 
   it('agrees with the hex geometry it shares with the grid lines', () => {
     const hex = cellGridOf(6, 6, 50, GridType.HEX_VERTICAL);

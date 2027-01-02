@@ -1,19 +1,36 @@
-<div class="text-ui-text flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[13px]">
+<div class="text-ui-text flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-3.5 text-[13px]">
   <label
-    class="border-ui-border-panel bg-ui-surface rounded-ui flex cursor-pointer items-start gap-2.5 border border-solid p-3"
+    class="border-ui-border-panel bg-ui-surface flex shrink-0 cursor-pointer items-center gap-3 rounded-xl border border-solid p-3"
+    [style]="signalLook.style"
+    [style.border-color]="safety.isOn() ? 'var(--sign-line)' : null"
   >
-    <input
-      type="checkbox"
-      name="safety-on"
-      class="m-0 mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-not-allowed"
-      data-testid="safety-on"
-      [ngModel]="safety.isOn()"
-      [disabled]="!safety.maySetUp()"
-      (ngModelChange)="safety.setOn($event)"
-    />
-    <span class="min-w-0">
-      <strong class="block">{{ 'feature.safety.use' | transloco }}</strong>
-      <span class="text-ui-muted">{{ 'feature.safety.useHint' | transloco }}</span>
+    <safety-mark [look]="signalLook" />
+    <span class="min-w-0 flex-1">
+      <strong class="block text-[14px] font-semibold">{{ 'feature.safety.use' | transloco }}</strong>
+      <span class="text-ui-muted block text-xs/normal">{{ 'feature.safety.useHint' | transloco }}</span>
+    </span>
+    <span
+      class="border-ui-border-control relative h-6 w-10 shrink-0 rounded-full border border-solid transition-colors"
+      [class.bg-ui-accent-solid]="safety.isOn()"
+      [class.text-white]="safety.isOn()"
+      [class.bg-ui-input]="!safety.isOn()"
+      [class.opacity-50]="!safety.maySetUp()"
+    >
+      <input
+        type="checkbox"
+        role="switch"
+        name="safety-on"
+        class="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+        data-testid="safety-on"
+        [ngModel]="safety.isOn()"
+        [disabled]="!safety.maySetUp()"
+        (ngModelChange)="safety.setOn($event)"
+      />
+      <span
+        class="pointer-events-none absolute top-0.5 left-0.5 size-4.5 rounded-full bg-white transition-transform"
+        [class.translate-x-4]="safety.isOn()"
+        aria-hidden="true"
+      ></span>
     </span>
   </label>
   @if (safety.isOn() && safety.maySetUp() && unaware()) {
@@ -22,27 +39,17 @@
     </p>
   }
 
-  <section class="flex flex-col gap-2">
-    <h3 class="m-0 text-[14px] font-semibold">{{ 'feature.safety.lines' | transloco }}</h3>
-    <p class="text-ui-muted m-0">{{ 'feature.safety.linesHint' | transloco }}</p>
+  <section class="flex flex-col gap-2.5">
+    <div>
+      <h3 class="m-0 text-[14px] font-semibold">{{ 'feature.safety.lines' | transloco }}</h3>
+      <p class="text-ui-muted m-0 mt-0.5 text-xs/normal">{{ 'feature.safety.linesHint' | transloco }}</p>
+    </div>
     @if (safety.mayWrite()) {
-      <form class="flex flex-wrap gap-2" (submit)="$event.preventDefault(); add()">
-        <select
-          name="safety-treatment"
-          class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 border border-solid px-2 py-1.5 text-[13px]"
-          data-testid="safety-treatment"
-          [attr.aria-label]="'feature.safety.treatmentLabel' | transloco"
-          [ngModel]="treatment()"
-          (ngModelChange)="treatment.set($event)"
-        >
-          @for (one of treatments; track one) {
-            <option [ngValue]="one">{{ 'feature.safety.treatment.' + one | transloco }}</option>
-          }
-        </select>
+      <form class="flex flex-wrap gap-2" (submit)="$event.preventDefault(); add('avoid')">
         <input
           type="text"
           name="safety-words"
-          class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 min-w-0 flex-[1_1_10rem] border border-solid px-2 py-1.5 text-[13px]"
+          class="border-ui-border-input bg-ui-input text-ui-text rounded-ui m-0 box-border h-9.5 min-w-0 flex-[1_1_9rem] border border-solid px-3 text-[13px]"
           data-testid="safety-words"
           autocomplete="off"
           [maxlength]="longest"
@@ -51,56 +58,84 @@
           [ngModel]="words()"
           (ngModelChange)="words.set($event)"
         />
-        <button
-          type="submit"
-          class="rounded-ui-sm bg-ui-accent-solid m-0 cursor-pointer border border-solid border-transparent px-4 py-1.5 text-[13px] font-semibold text-white hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
-          data-testid="safety-add"
-          [disabled]="!words().trim()"
-        >
-          {{ 'feature.safety.add' | transloco }}
-        </button>
+        @for (treatment of treatments; track treatment) {
+          <button
+            type="button"
+            class="rounded-ui text-ui-text m-0 inline-flex h-9.5 cursor-pointer items-center gap-1.5 border border-solid border-(--sign-line) bg-(--sign-soft) px-3 text-[13px] font-semibold whitespace-nowrap shadow-none hover:shadow-none hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+            [style]="looks[treatment].style"
+            [attr.data-testid]="'safety-add-' + treatment"
+            [disabled]="!words().trim()"
+            (click)="add(treatment)"
+          >
+            <i class="material-icons w-4 shrink-0 overflow-hidden text-[16px]! text-(--sign-ink)" aria-hidden="true">{{
+              looks[treatment].icon
+            }}</i>
+            {{ 'feature.safety.addAs.' + treatment | transloco }}
+          </button>
+        }
       </form>
     }
     @for (group of groups(); track group.treatment) {
-      <div class="border-ui-border-panel border-t border-solid pt-2">
-        <h4 class="text-ui-muted m-0 text-[13px] font-semibold">
+      <section
+        class="border-ui-border-panel bg-ui-surface rounded-xl border border-solid p-3"
+        [style]="looks[group.treatment].style"
+        [attr.data-testid]="'safety-lines-' + group.treatment"
+      >
+        <h4 class="m-0 flex items-center gap-2 text-[13px] font-semibold">
+          <i class="material-icons w-4.5 shrink-0 overflow-hidden text-[18px]! text-(--sign-ink)" aria-hidden="true">{{
+            looks[group.treatment].icon
+          }}</i>
           {{ 'feature.safety.treatment.' + group.treatment | transloco }}
+          @if (group.lines.length > 0) {
+            <span class="text-ui-muted ml-auto text-xs font-normal">{{
+              'feature.safety.count' | transloco: { count: group.lines.length }
+            }}</span>
+          }
         </h4>
-        <ul class="m-0 flex list-none flex-col p-0">
+        <ul class="m-0 mt-2.5 flex list-none flex-wrap gap-1.75 p-0">
           @for (line of group.lines; track line.identifier) {
-            <li class="flex items-center gap-2 py-1" data-testid="safety-line">
-              <span class="min-w-0 flex-1 wrap-anywhere">{{ line.words }}</span>
+            <li
+              class="inline-flex min-h-7.5 max-w-full items-center gap-1 rounded-2xl border border-solid border-(--sign-line) bg-(--sign-soft) px-3"
+              data-testid="safety-line"
+            >
+              <span class="min-w-0 py-1 wrap-anywhere">{{ line.words }}</span>
               @if (safety.mayTakeOff(line)) {
                 <button
                   type="button"
-                  class="text-ui-muted hover:text-ui-text m-0 flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+                  class="text-ui-muted hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 shadow-none hover:shadow-none pointer-coarse:size-10"
                   [attr.aria-label]="'feature.safety.takeOff' | transloco: { words: line.words }"
                   (click)="safety.takeOff(line)"
                 >
-                  <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+                  <i class="material-icons w-3.5 overflow-hidden text-[14px]!" aria-hidden="true">close</i>
                 </button>
               }
             </li>
           } @empty {
-            <li class="text-ui-dim py-1">{{ 'feature.safety.none' | transloco }}</li>
+            <li class="text-ui-muted text-xs">{{ 'feature.safety.none' | transloco }}</li>
           }
         </ul>
-      </div>
+      </section>
     }
     @if (safety.maySetUp() && safety.lines().length > 0) {
       <button
         type="button"
-        class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm hover:bg-ui-hover m-0 cursor-pointer self-start border border-solid px-3 py-1.5 text-[13px] hover:shadow-none"
+        class="border-ui-border-input bg-ui-input text-ui-text rounded-ui hover:bg-ui-hover m-0 inline-flex h-9 cursor-pointer items-center gap-1.5 self-start border border-solid px-3 text-[13px] shadow-none hover:shadow-none"
         data-testid="safety-ask-to-read"
         (click)="safety.askToRead()"
       >
+        <i class="material-icons text-ui-muted w-4 shrink-0 overflow-hidden text-[16px]!" aria-hidden="true"
+          >campaign</i
+        >
         {{ 'feature.safety.askToRead' | transloco }}
       </button>
     }
   </section>
 
-  <section class="border-ui-border-panel text-ui-muted flex flex-col gap-1 border-t border-solid pt-3">
-    <h3 class="m-0 text-[13px] font-semibold">{{ 'feature.safety.limits' | transloco }}</h3>
-    <p class="m-0" data-testid="safety-limits">{{ limitsKey() | transloco }}</p>
+  <section class="bg-ui-accent-bg text-ui-muted flex shrink-0 gap-2.5 rounded-[10px] px-3 py-2.5 text-xs/relaxed">
+    <i class="material-icons text-ui-accent w-4.25 shrink-0 overflow-hidden text-[17px]!" aria-hidden="true">info</i>
+    <div class="min-w-0">
+      <h3 class="text-ui-text m-0 text-xs/relaxed font-semibold">{{ 'feature.safety.limits' | transloco }}</h3>
+      <p class="m-0" data-testid="safety-limits">{{ limitsKey() | transloco }}</p>
+    </div>
   </section>
 </div>

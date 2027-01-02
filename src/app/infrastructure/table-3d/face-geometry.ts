@@ -30,6 +30,38 @@ export function groundGeometry(ground: GroundMesh): BufferGeometry {
 }
 
 /**
+ * The board's own part of ground some of which is levelled: the tops that wear its picture, and how light each point
+ * of them is, as `shade`. Ground levelled nowhere is the board's all over. It faces up, for the light that falls on it from
+ * above to be on the side it is seen from, as on a flat board.
+ */
+export function boardOverGround(ground: GroundMesh): BufferGeometry {
+  const geometry = groundGeometry(ground);
+  geometry.setIndex(new BufferAttribute(facingUp(ground.stepped?.bare ?? ground.triangles), 1));
+  if (!ground.stepped) return geometry;
+  geometry.setAttribute('shade', new Float32BufferAttribute(ground.stepped.shade, 1));
+  const { normals } = ground.stepped;
+  const looks = new Float32Array(normals.length);
+  for (let at = 0; at < normals.length; at += 3) {
+    looks[at] = normals[at];
+    looks[at + 1] = normals[at + 2];
+    looks[at + 2] = normals[at + 1];
+  }
+  geometry.setAttribute('normal', new Float32BufferAttribute(looks, 3));
+  return geometry;
+}
+
+/** Triangles laid out on the board from above as they are to be wound for their upper side to be the front of them. */
+function facingUp(triangles: Uint32Array): Uint32Array {
+  const turned = new Uint32Array(triangles.length);
+  for (let at = 0; at < triangles.length; at += 3) {
+    turned[at] = triangles[at];
+    turned[at + 1] = triangles[at + 2];
+    turned[at + 2] = triangles[at + 1];
+  }
+  return turned;
+}
+
+/**
  * The same mesh lifted a little off the ground, with a picture laid over the box given rather than
  * the board's: as the grid, drawn over the ground it follows.
  */
@@ -62,14 +94,21 @@ function overGround(
   liftPx: number,
   picture: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | Float32Array
 ): BufferGeometry {
-  const count = mesh.points.length / 3;
+  const { points } = mesh;
+  const count = points.length / 3;
   const positions = new Float32Array(count * 3);
   const box = picture instanceof Float32Array ? null : picture;
   const uvs = picture instanceof Float32Array ? picture : new Float32Array(count * 2);
+  // Told number by number, as a hand that shapes the ground has all of it laid anew at every step.
   for (let i = 0; i < count; i++) {
-    const [x, y, z] = [mesh.points[i * 3], mesh.points[i * 3 + 1], mesh.points[i * 3 + 2]];
-    positions.set([x, z + liftPx, y], i * 3);
-    if (box) uvs.set([(x - box.x) / box.width, 1 - (y - box.y) / box.height], i * 2);
+    const x = points[i * 3];
+    const y = points[i * 3 + 1];
+    positions[i * 3] = x;
+    positions[i * 3 + 1] = points[i * 3 + 2] + liftPx;
+    positions[i * 3 + 2] = y;
+    if (!box) continue;
+    uvs[i * 2] = (x - box.x) / box.width;
+    uvs[i * 2 + 1] = 1 - (y - box.y) / box.height;
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
@@ -162,6 +201,20 @@ export function capGeometry(cap: TableWorldCap): BufferGeometry {
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
   return geometry;
+}
+
+/** The faces met once, and the shapes of those met again: a face that stays while others about it change is built but twice. */
+const facesMet = new WeakSet<object>();
+const shapesKept = new WeakMap<object, BufferGeometry>();
+
+/** The shape of a face, kept for one that is met again as the very same, to be read and not laid in a scene itself. */
+export function shapeOf<Face extends object>(face: Face, build: (face: Face) => BufferGeometry): BufferGeometry {
+  const kept = shapesKept.get(face);
+  if (kept) return kept;
+  const shape = build(face);
+  if (facesMet.has(face)) shapesKept.set(face, shape);
+  else facesMet.add(face);
+  return shape;
 }
 
 /** Faces built apart, as one shape: their corners and the places of their pictures, one after another. */

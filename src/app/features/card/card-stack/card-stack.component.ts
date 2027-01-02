@@ -105,7 +105,7 @@ export class CardStackComponent {
     const piece = this.cardStack();
     if (!piece) return false;
     this.objectChange.versionOf(piece.identifier)();
-    return this.visionService.isPieceHiddenByFog(piece, this.size);
+    return this.visionService.isPieceOutOfView(piece, this.size);
   });
 
   readonly cardStack = input.required<CardStack>();

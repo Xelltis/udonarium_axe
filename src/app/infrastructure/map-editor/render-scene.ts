@@ -1,10 +1,12 @@
 import { clamp01 } from '@axe/core/util/clamp';
 import { catmullRomSegments } from '@axe/domain/map-editor/curve-geometry';
+import { floorsToWalls } from '@axe/domain/map-editor/floors-to-walls';
 import { functionInkOf } from '@axe/domain/map-editor/function-layer';
-import { cellCenter, pointToCell } from '@axe/domain/map-editor/grid-cells';
+import { cellCenter, cellOriginOffset, pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { objectPlacementsOf } from '@axe/domain/map-editor/object-placements';
 import { reliefChunksOf } from '@axe/domain/map-editor/relief';
 import {
+  CellLayer,
   FillStyle,
   FreehandStroke,
   FunctionLayer,
@@ -16,19 +18,23 @@ import {
   sceneWidthPx,
   ShapeItem,
   ShapeShadow,
+  type SoftStroke,
+  type SplitFloor,
   StampItem,
   StrokeDash,
   StrokeStyle,
   TextItem,
+  type TextureFill,
 } from '@axe/domain/map-editor/scene';
-import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { outlinesOfCorners } from '@axe/domain/map-editor/wall-sides';
+import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import {
   GROUND_CHUNK_SAMPLES,
-  GROUND_HEIGHT_STEP,
   GROUND_PAINT_FULL,
   GROUND_SAMPLES_PER_CELL,
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import {
   hexCircumradius,
   hexStartAngle,
@@ -36,12 +42,11 @@ import {
   isHexGrid,
   traceHexPath,
 } from '@axe/domain/tabletop/hex-geometry';
+import { drawSteps } from '@axe/infrastructure/map-editor/render-steps';
+import { drawSoftLayer, type MapBox } from '@axe/infrastructure/map-editor/soft-layer';
 import { fillHexPath, strokeHexPath } from '@axe/infrastructure/tabletop/hex-canvas';
 export interface RenderHelpers {
-  texturePattern(
-    fill: { textureId: string; scale: number; rotation: number },
-    cellPx: number
-  ): CanvasPattern | string | null;
+  texturePattern(fill: Omit<TextureFill, 'type'>, cellPx: number): CanvasPattern | string | null;
   stampImage(item: StampItem): CanvasImageSource | null;
   rasterImage?(item: ImageItem): CanvasImageSource | null;
   /** A bundled model seen from straight above, as wide and deep as it stands, or null where there is none to hand. */
@@ -58,11 +63,21 @@ export interface RenderOptions {
    * alone rather than with the workings hatched across it.
    */
   drawFunctionLayers?: boolean;
+  /**
+   * Whether what cells are laid with is drawn, as it is unless told not to be: a floor drawn already has only its
+   * height over the ground told over it.
+   */
+  drawFloors?: boolean;
+  /** The part of the map to draw afresh, whatever is drawn elsewhere being left as it is; all of it where none is told. */
+  within?: MapBox;
+  /** Whether it is drawn over what is on the canvas already, rather than in place of it. */
+  over?: boolean;
 }
 
 function resolveFill(fill: FillStyle, helpers: RenderHelpers, cellPx: number): string | CanvasPattern | null {
   if (fill.type === 'solid') return fill.color;
-  return helpers.texturePattern({ textureId: fill.textureId, scale: fill.scale, rotation: fill.rotation }, cellPx);
+  const { type: _type, ...picture } = fill;
+  return helpers.texturePattern(picture, cellPx);
 }
 
 function dashPattern(dash: StrokeDash, width: number): number[] {
@@ -471,8 +486,6 @@ const RELIEF_PAINT_COLOURS: readonly (readonly [number, number, number])[] = [
 ];
 /** How much of the map the fullest paint covers, so what lies under it still shows. */
 const RELIEF_PAINT_COVER = 0.7;
-const RELIEF_RAISED = '140, 92, 44';
-const RELIEF_SUNK = '44, 96, 168';
 const RELIEF_CONTOUR = 'rgba(60, 36, 16, 0.75)';
 
 /**
@@ -512,44 +525,246 @@ function drawReliefPaint(
 }
 
 /**
- * Draws a relief layer as a map of heights over the paint it lays: a square round every sample,
- * tinted brown the higher it stands and blue the deeper it is dug, and a line wherever the ground
- * crosses a whole cell of height between one sample and the next.
+ * Draws cells of a layer, those of one fill together, and clears the ones holding none; false where a texture has not
+ * come yet. All of one fill are filled in one go, as beginning on a texture is what takes long.
+ */
+function drawCells(
+  ctx: CanvasRenderingContext2D,
+  keys: readonly string[],
+  { cells, split = {} }: CellLayer,
+  scene: MapScene,
+  helpers: RenderHelpers,
+  within?: MapBox
+): boolean {
+  const isIn = cellsWithin(scene, within);
+  const byFill = new Map<
+    string,
+    { readonly fill: FillStyle | undefined; readonly at: number[][]; readonly sides: SplitAt[] }
+  >();
+  const heldOf = (fill: FillStyle | undefined) => {
+    const told = fill ? fillTold(fill) : '';
+    const held = byFill.get(told) ?? { fill, at: [], sides: [] };
+    byFill.set(told, held);
+    return held;
+  };
+  for (const key of keys) {
+    const fill = cells[key];
+    const { col, row } = parseCellKey(key);
+    if (!isIn(col, row)) continue;
+    if (split[key]) {
+      for (const { corners, fill: under, meet } of split[key]) {
+        if (under) heldOf(under).sides.push({ col, row, corners, meet });
+      }
+      continue;
+    }
+    (heldOf(fill).at[row] ??= []).push(col);
+  }
+  const geometry = cellGeometryOf(scene);
+  let isWhole = true;
+  const grid = cellGridOf(scene.cols, scene.rows, scene.cellPx, scene.gridType);
+  for (const { fill, at, sides } of byFill.values()) {
+    const resolved = fill ? resolveFill(fill, helpers, scene.cellPx) : '#000';
+    isWhole &&= resolved !== null;
+    if (!resolved) continue;
+    ctx.globalCompositeOperation = fill ? 'source-over' : 'destination-out';
+    ctx.fillStyle = resolved;
+    ctx.beginPath();
+    at.forEach((cols, row) => traceRow(ctx, scene, cols, row, geometry));
+    for (const side of sides) traceSide(ctx, scene, side, grid);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return isWhole;
+}
+
+/** One side of a cell of wall, by the corners of the cell it is of. */
+interface SplitAt {
+  readonly col: number;
+  readonly row: number;
+  readonly corners: readonly number[];
+  readonly meet?: SplitFloor['meet'];
+}
+
+/** Adds the outline of one side of a cell of wall to the path being traced. */
+function traceSide(
+  ctx: CanvasRenderingContext2D,
+  scene: MapScene,
+  { col, row, corners, meet }: SplitAt,
+  grid: CellGrid
+): void {
+  const cell = cellIndexOf(grid, col, row);
+  if (cell < 0) return;
+  // The picture of a map of hexes begins half a cell off the corner of the table.
+  const { x: dx, y: dy } = cellOriginOffset(scene.gridType, scene.cellPx);
+  for (const outline of outlinesOfCorners(cell, corners, grid, meet)) {
+    outline.forEach(({ x, y }, at) => {
+      const [px, py] = [x * scene.cellPx + dx, y * scene.cellPx + dy];
+      if (at === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+  }
+}
+
+/** Tells whether any of a cell lies in a part of the map. */
+function cellsWithin(scene: MapScene, within: MapBox | undefined): (col: number, row: number) => boolean {
+  if (!within) return () => true;
+  const { gridType, cellPx } = scene;
+  const [right, bottom] = [within.x + within.width, within.y + within.height];
+  return (col, row) => {
+    const { x, y } = cellCenter(gridType, col, row, cellPx);
+    // No corner of a cell of either kind lies further from its middle than this.
+    return x + cellPx > within.x && x - cellPx < right && y + cellPx > within.y && y - cellPx < bottom;
+  };
+}
+
+/** The cells anything of a layer is laid in, those with walls on them that hold a floor on one side alone among them. */
+function keysOf({ cells, split }: CellLayer): string[] {
+  return split ? [...new Set([...Object.keys(cells), ...Object.keys(split)])] : Object.keys(cells);
+}
+
+function fillTold(fill: FillStyle): string {
+  if (fill.type === 'solid') return fill.color;
+  const { textureId, scale, rotation, from } = fill;
+  return `${textureId}|${scale}|${rotation}${from ? `|${from.x},${from.y}` : ''}`;
+}
+
+/** Adds the outlines of cells of a row to the path being traced, those side by side as one. */
+function traceRow(
+  ctx: CanvasRenderingContext2D,
+  scene: MapScene,
+  cols: number[],
+  row: number,
+  geometry: CellGeometry
+): void {
+  if (geometry.hex) {
+    for (const col of cols) traceCell(ctx, scene, col, row, geometry);
+    return;
+  }
+  const { cellPx } = scene;
+  const sorted = cols.sort((a, b) => a - b);
+  let from = 0;
+  for (let at = 1; at <= sorted.length; at++) {
+    if (at < sorted.length && sorted[at] === sorted[at - 1] + 1) continue;
+    ctx.rect(sorted[from] * cellPx, row * cellPx, (at - from) * cellPx, cellPx);
+    from = at;
+  }
+}
+
+/** Draws a layer of cells some of which is painted free of them, each cell and each stroke over what was painted before it. */
+function drawStrokedCells(
+  ctx: CanvasRenderingContext2D,
+  layer: CellLayer,
+  scene: MapScene,
+  helpers: RenderHelpers,
+  within?: MapBox
+): void {
+  const after = layer.after ?? {};
+  const byOrder = new Map<number, string[]>([[0, keysOf(layer).filter((key) => !after[key])]]);
+  for (const [key, order] of Object.entries(after)) {
+    const held = byOrder.get(order);
+    if (held) held.push(key);
+    else byOrder.set(order, [key]);
+  }
+  const source = {
+    ...{ id: layer.id, keptIn: layer.cells, strokes: layer.strokes ?? [] },
+    ...{ cols: scene.cols, rows: scene.rows, cellPx: scene.cellPx },
+    widthPx: sceneWidthPx(scene),
+    heightPx: sceneHeightPx(scene),
+    cells: (on: CanvasRenderingContext2D, order: number) =>
+      drawCells(on, byOrder.get(order) ?? [], layer, scene, helpers),
+    fillOf: ({ fill }: SoftStroke) => fill && resolveFill(fill, helpers, scene.cellPx),
+  };
+  drawSoftLayer(ctx, source, within);
+}
+
+/** Draws what is told from the corner of the table, which on hexes is not the corner of the picture of the map. */
+function drawOnTable(ctx: CanvasRenderingContext2D, scene: MapScene, draw: () => void): void {
+  const { x, y } = cellOriginOffset(scene.gridType, scene.cellPx);
+  ctx.save();
+  ctx.translate(x, y);
+  draw();
+  ctx.restore();
+}
+
+/**
+ * Draws a relief layer as the ground it shapes, seen from above over the paint it lays: every square of its samples
+ * lighter the higher it stands and darker the deeper, and lit from the upper left as it leans, with a line wherever the
+ * ground crosses half a cell of height. Ground that is levelled is drawn apart, over all of it, by `drawSteps`.
  */
 function drawReliefLayer(ctx: CanvasRenderingContext2D, layer: ReliefLayer, cellPx: number): void {
   const step = cellPx / GROUND_SAMPLES_PER_CELL;
-  for (const chunk of reliefChunksOf(layer)) {
+  const chunks = reliefChunksOf(layer);
+  const ground = groundSurfaceOf(chunks);
+  for (const chunk of chunks) {
     const left = chunk.cx * GROUND_CHUNK_SAMPLES;
     const top = chunk.cy * GROUND_CHUNK_SAMPLES;
     if (chunk.paint) drawReliefPaint(ctx, chunk.paint, left, top, step);
-    const cells = (i: number, j: number) => chunk.heights[j * GROUND_CHUNK_SAMPLES + i] * GROUND_HEIGHT_STEP;
-    for (let j = 0; j < GROUND_CHUNK_SAMPLES; j++) {
-      for (let i = 0; i < GROUND_CHUNK_SAMPLES; i++) {
-        const height = cells(i, j);
-        if (height === 0) continue;
-        const depth = Math.min(1, Math.abs(height) / RELIEF_FULL_CELLS);
-        ctx.fillStyle = `rgba(${height > 0 ? RELIEF_RAISED : RELIEF_SUNK}, ${0.15 + 0.55 * depth})`;
-        ctx.fillRect((left + i - 0.5) * step, (top + j - 0.5) * step, step, step);
+    if (chunk.heights.every((height) => height === 0)) continue;
+    const contours: [number, number, number, number][] = [];
+    for (let j = top; j < top + GROUND_CHUNK_SAMPLES; j++) {
+      for (let i = left; i < left + GROUND_CHUNK_SAMPLES; i++) {
+        const isLevelled = [0.5, 1.5].every((a) =>
+          [0.5, 1.5].every((b) => ground.treads?.heightAt(Math.floor(i * 2 + a), Math.floor(j * 2 + b)) != null)
+        );
+        if (isLevelled) continue;
+        const [a, b, c, d] = [
+          ground.sampleAt(i, j),
+          ground.sampleAt(i + 1, j),
+          ground.sampleAt(i, j + 1),
+          ground.sampleAt(i + 1, j + 1),
+        ];
+        if (a === 0 && b === 0 && c === 0 && d === 0) continue;
+        const height = (a + b + c + d) / 4;
+        const share = Math.min(1, Math.abs(height) / RELIEF_FULL_CELLS);
+        ctx.fillStyle =
+          height > 0 ? `rgba(255, 250, 232, ${0.04 + 0.22 * share})` : `rgba(10, 10, 20, ${0.08 + 0.36 * share})`;
+        ctx.fillRect(i * step, j * step, step, step);
+        const lit = (b + d - a - c + (c + d - a - b)) * GROUND_SAMPLES_PER_CELL * 0.18;
+        if (Math.abs(lit) > 0.02) {
+          ctx.fillStyle =
+            lit > 0 ? `rgba(255, 246, 220, ${Math.min(0.4, lit)})` : `rgba(6, 6, 14, ${Math.min(0.5, -lit)})`;
+          ctx.fillRect(i * step, j * step, step, step);
+        }
+        const levelOf = (value: number) => Math.floor(value * 2 + 1e-6);
+        const [low, high] = [Math.min(a, b, c, d), Math.max(a, b, c, d)];
+        for (let level = levelOf(low) + 1; level <= levelOf(high); level++) {
+          const cross = contourIn([a, b, d, c], level / 2 - 1e-6);
+          if (cross) contours.push([i + cross[0], j + cross[1], i + cross[2], j + cross[3]]);
+        }
       }
     }
     ctx.strokeStyle = RELIEF_CONTOUR;
-    ctx.lineWidth = Math.max(1, cellPx / 32);
+    ctx.lineWidth = Math.max(1, cellPx / 36);
     ctx.beginPath();
-    for (let j = 0; j < GROUND_CHUNK_SAMPLES; j++) {
-      for (let i = 0; i < GROUND_CHUNK_SAMPLES; i++) {
-        const level = Math.floor(cells(i, j));
-        if (i + 1 < GROUND_CHUNK_SAMPLES && Math.floor(cells(i + 1, j)) !== level) {
-          ctx.moveTo((left + i + 0.5) * step, (top + j - 0.5) * step);
-          ctx.lineTo((left + i + 0.5) * step, (top + j + 0.5) * step);
-        }
-        if (j + 1 < GROUND_CHUNK_SAMPLES && Math.floor(cells(i, j + 1)) !== level) {
-          ctx.moveTo((left + i - 0.5) * step, (top + j + 0.5) * step);
-          ctx.lineTo((left + i + 0.5) * step, (top + j + 0.5) * step);
-        }
-      }
+    for (const [x1, y1, x2, y2] of contours) {
+      ctx.moveTo(x1 * step, y1 * step);
+      ctx.lineTo(x2 * step, y2 * step);
     }
     ctx.stroke();
   }
+}
+
+/**
+ * Where a height is crossed in a square of samples, given at its corners in turn from the upper left: from one side to
+ * another, in squares.
+ */
+function contourIn(corners: readonly number[], height: number): readonly [number, number, number, number] | null {
+  const at = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ];
+  const crossings: number[] = [];
+  corners.forEach((from, k) => {
+    const to = corners[(k + 1) % 4];
+    if (from < height === to < height) return;
+    const share = (height - from) / (to - from);
+    const [[x1, y1], [x2, y2]] = [at[k], at[(k + 1) % 4]];
+    crossings.push(x1 + (x2 - x1) * share, y1 + (y2 - y1) * share);
+  });
+  return crossings.length < 4 ? null : [crossings[0], crossings[1], crossings[2], crossings[3]];
 }
 
 /**
@@ -562,15 +777,23 @@ function drawReliefLayer(ctx: CanvasRenderingContext2D, layer: ReliefLayer, cell
  */
 export function renderScene(
   ctx: CanvasRenderingContext2D,
-  scene: MapScene,
+  map: MapScene,
   helpers: RenderHelpers,
   options?: RenderOptions
 ): void {
   if (!ctx) return;
+  const scene = floorsToWalls(map);
   const width = sceneWidthPx(scene);
   const height = sceneHeightPx(scene);
+  const within = options?.within;
 
-  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  if (within) {
+    ctx.beginPath();
+    ctx.rect(within.x, within.y, within.width, within.height);
+    ctx.clip();
+  }
+  if (!options?.over) ctx.clearRect(0, 0, width, height);
   if (scene.background !== 'transparent') {
     ctx.fillStyle = scene.background;
     ctx.fillRect(0, 0, width, height);
@@ -581,14 +804,9 @@ export function renderScene(
     ctx.globalAlpha = layer.opacity;
     switch (layer.kind) {
       case 'cell': {
-        const geometry = cellGeometryOf(scene);
-        for (const [key, fill] of Object.entries(layer.cells)) {
-          const resolved = resolveFill(fill, helpers, scene.cellPx);
-          if (!resolved) continue;
-          const { col, row } = parseCellKey(key);
-          ctx.fillStyle = resolved;
-          fillCell(ctx, scene, col, row, geometry);
-        }
+        if (options?.drawFloors === false) break;
+        if (layer.strokes?.length) drawStrokedCells(ctx, layer, scene, helpers, within);
+        else drawCells(ctx, keysOf(layer), layer, scene, helpers, within);
         break;
       }
       case 'shape':
@@ -610,7 +828,7 @@ export function renderScene(
         for (const item of layer.items) drawImageItem(ctx, item, helpers, layer.opacity, scene);
         break;
       case 'relief':
-        if (options?.drawFunctionLayers) drawReliefLayer(ctx, layer, scene.cellPx);
+        if (options?.drawFunctionLayers) drawOnTable(ctx, scene, () => drawReliefLayer(ctx, layer, scene.cellPx));
         break;
       case 'function': {
         if (!options?.drawFunctionLayers) break;
@@ -620,7 +838,9 @@ export function renderScene(
           const { col, row } = parseCellKey(key);
           fillCell(ctx, scene, col, row, geometry);
         }
-        if (layer.role === 'object') drawObjectPlacements(ctx, layer, scene, helpers);
+        if (layer.role === 'object') {
+          drawOnTable(ctx, scene, () => drawObjectPlacements(ctx, layer, scene, helpers));
+        }
         break;
       }
     }
@@ -628,9 +848,19 @@ export function renderScene(
 
   ctx.globalAlpha = 1;
 
+  // The steps of the ground are told over whatever floor is painted on them, in whichever layer that lies.
+  if (options?.drawFunctionLayers) {
+    for (const layer of scene.layers) {
+      if ((layer.kind === 'relief' || layer.kind === 'cell') && layer.visible) {
+        drawOnTable(ctx, scene, () => drawSteps(ctx, layer, scene));
+      }
+    }
+  }
+
   if (options?.drawGrid ?? scene.gridVisible) {
     drawGridLines(ctx, scene, width, height);
   }
+  ctx.restore();
 }
 
 /** What the boxes the 3D objects of a layer stand in are outlined in while the layer is worked on. */

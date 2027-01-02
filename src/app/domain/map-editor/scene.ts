@@ -5,6 +5,7 @@ import {
   FunctionSpec,
   MapFunctionRole,
 } from '@axe/domain/map-editor/function-layer';
+import type { LaidThings, SceneThing } from '@axe/domain/map-editor/scene-things';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
@@ -16,8 +17,17 @@ export const DEFAULT_SCENE_GRID_COLOR = '#00000059';
 
 export type LayerKind = 'cell' | 'shape' | 'stamp' | 'freehand' | 'text' | 'image' | 'function' | 'relief';
 
-export type FillStyle =
-  { type: 'solid'; color: string } | { type: 'texture'; textureId: string; scale: number; rotation: number };
+export type FillStyle = { type: 'solid'; color: string } | TextureFill;
+
+/** A picture laid again and again over what is filled with it. */
+export interface TextureFill {
+  type: 'texture';
+  textureId: string;
+  scale: number;
+  rotation: number;
+  /** Where on the board a corner of it lies, in cells; left out, at the corner of the board. */
+  from?: { readonly x: number; readonly y: number };
+}
 
 export type StrokeDash = 'solid' | 'dashed' | 'dotted' | 'dashdot' | 'longdash';
 
@@ -46,9 +56,53 @@ export interface BaseLayer {
   group?: string;
 }
 
+/**
+ * A stroke of a brush that paints free of the cells, its edge worn away into what is under it. Everything of it is in
+ * cells from the corner of the picture of the map, so that it is the same stroke whatever size the cells are drawn.
+ */
+export interface SoftStroke {
+  readonly id: string;
+  /** What it is painted with; null for one that wipes away what was painted before it on the layer. */
+  readonly fill: FillStyle | null;
+  readonly radius: number;
+  /** How far its edge is broken up, from 0 for a smooth one to 1. */
+  readonly rough: number;
+  /** The points the hand went through, x and y by turns. */
+  readonly points: readonly number[];
+}
+
+/** What is laid under one side of a cell of wall, by which corners of the cell it is of; null for nothing. */
+export interface SplitFloor {
+  readonly corners: readonly number[];
+  readonly fill: FillStyle | null;
+  /** Where in the cell the walls that part it meet, in cells, for one where that is not in its middle. */
+  readonly meet?: { readonly x: number; readonly y: number };
+}
+
 export interface CellLayer extends BaseLayer {
   kind: 'cell';
   cells: Record<string, FillStyle>;
+  /** What is painted free of the cells, the first of it undermost. */
+  strokes?: readonly SoftStroke[];
+  /**
+   * After how many of the strokes a cell was painted, or cleared where it holds none, so that whatever was painted
+   * last lies on top; a cell not told of was painted before them all.
+   */
+  after?: Record<string, number>;
+  /** Whether it holds the floors of rooms, which go along with a room that is moved and leave what is under them be. */
+  rooms?: true;
+  /**
+   * Whether it holds the ground of gardens, which goes with a garden laid out anew or taken away and leaves what is
+   * under it be.
+   */
+  gardens?: true;
+  /** How far over the ground the floor of a cell is laid, on posts, in cells; a cell not told of has its floor on the ground. */
+  raised?: Record<string, number>;
+  /**
+   * What lies under the walls on its cells, side by side of them, in place of what those cells are painted with. It is
+   * worked out for a map to be drawn by (see `floorsToWalls`), and no map is kept with it.
+   */
+  split?: Readonly<Record<string, readonly SplitFloor[]>>;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'polyline' | 'curve' | 'closedCurve';
@@ -159,6 +213,8 @@ export interface FunctionLayer extends BaseLayer {
   role: MapFunctionRole;
   cells: Record<string, true>;
   spec: FunctionSpec;
+  /** Whether it holds the water of sewers, which the next stretch dug on from them is joined to. */
+  sewers?: true;
 }
 
 /**
@@ -167,12 +223,14 @@ export interface FunctionLayer extends BaseLayer {
  * time, each chunk's as text under the key `cx,cy`, and the paint of each chunk a stroke has painted
  * or erased in the same way. A chunk not kept is flat, and one not painted leaves the table's paint
  * as it is. Several relief layers add up, the paint of a later one over an earlier one's, and like a
- * layer of functions it never reaches the picture the map is exported as.
+ * layer of functions it never reaches the picture the map is exported as. The ground it levels, as a terrace or a
+ * stair, is kept in the same way in `treads`, and stands in place of what the layers under it say there.
  */
 export interface ReliefLayer extends BaseLayer {
   kind: 'relief';
   chunks: Record<string, string>;
   paint?: Record<string, string>;
+  treads?: Record<string, string>;
 }
 
 export type MapLayer =
@@ -201,6 +259,23 @@ export interface MapScene {
   paintedRoles?: MapFunctionRole[];
   /** Whether the scene has held a relief layer, kept after the layer is gone, as `paintedRoles` is. */
   paintedRelief?: boolean;
+  /**
+   * The things set down on the map one by one, as trees, furniture and walls, those further on over
+   * the ones before. They stand on the picture the layers paint and are no part of it.
+   */
+  things?: readonly SceneThing[];
+  /**
+   * The storeys over the ground, from the second up, each a map of its own as large as this one and on the same cells
+   * (see `storeysOf`); missing for a map of one.
+   */
+  upper?: MapScene[];
+  /** For a storey over the ground, how high its floor is walked over the board, in cells. */
+  floorAt?: number;
+  /**
+   * Which blocks of the table the map answers for. It tells of the table and not of the map, so taking
+   * a step back in the map leaves it as it is.
+   */
+  laid?: LaidThings;
 }
 
 /** A line laid across the scene to line things up against, kept with the scene it was laid on. */
@@ -287,9 +362,18 @@ export function createLayer(kind: LayerKind, name: string): MapLayer {
   }
 }
 
-/** A deep copy of a scene sharing nothing with the original, as the undo history keeps. */
+/**
+ * A copy of a scene that nothing done to the original changes, as the undo history keeps. The things
+ * set down on it are never changed once made, so the copy holds the very same ones.
+ */
 export function cloneScene(scene: MapScene): MapScene {
-  return structuredClone(scene);
+  const { things, laid, upper, ...drawn } = scene;
+  return {
+    ...structuredClone(drawn),
+    ...(things ? { things: [...things] } : {}),
+    ...(laid ? { laid } : {}),
+    ...(upper ? { upper: upper.map(cloneScene) } : {}),
+  };
 }
 
 /**

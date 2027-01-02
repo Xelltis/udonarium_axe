@@ -9,8 +9,10 @@ import {
   sceneHeightPx,
   sceneWidthPx,
 } from '@axe/domain/map-editor/scene';
+import { thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
+import { storeysOffTable } from '@axe/domain/map-editor/storey-things';
 import { CellRect, rectCells } from '@axe/domain/tabletop/cell-rectangles';
-import { TerrainBlock, terrainStackLevels } from '@axe/domain/tabletop/function-paint';
+import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { TableSnapshot } from '@axe/domain/tabletop/table-snapshot';
 
 export type { TableSnapshot };
@@ -64,39 +66,15 @@ function layersByLook<T extends CellRect & { spec: unknown }>(
 }
 
 /**
- * The walls gathered into one layer per look, and per storey.
- *
- * A wall standing on another is read as starting where the one below leaves off, and the
- * height it was found at is taken off what the layer carries. Laying the painting back down
- * puts that height on again, so a table read in and written straight back out is unchanged
- * while a layer newly painted over another still climbs on top of it.
- */
-function terrainLayers(blocks: readonly TerrainBlock[], cellPx: number, name: string): FunctionLayer[] {
-  const levels = terrainStackLevels(blocks);
-  const grouped = new Map<string, { spec: FunctionSpec; level: number; cells: string[] }>();
-  blocks.forEach((block, index) => {
-    const level = levels[index];
-    const base = level === 0 ? block.spec : { ...block.spec, altitude: block.spec.altitude - level * cellPx };
-    const key = `${level}|${lookKey(base)}`;
-    const held = grouped.get(key) ?? { spec: { ...DEFAULT_FUNCTION_SPEC, terrain: base }, level, cells: [] };
-    held.cells.push(...rectCells(block));
-    grouped.set(key, held);
-  });
-  const storeys = [...grouped.values()].sort((a, b) => a.level - b.level);
-  return storeys.map((held, index) =>
-    functionLayer('terrain', storeys.length > 1 ? `${name} ${index + 1}` : name, held.cells, held.spec)
-  );
-}
-
-/**
  * The scene a table comes into the editor as.
  *
  * The floor arrives as a picture rather than as the shapes that made it: it was baked into
  * one the moment it was laid on the table, and there is nothing to take back apart. It is
  * locked, so that painting over the map cannot drag the map itself about.
  *
- * Everything standing on the table comes back as cells, however it got there, and each block
- * carries the whole of what it looks like so that laying it down again puts it back as it was.
+ * What stands on the table comes in as things, one for each block however it got there, each known as
+ * the block it is: laid again, one nobody touched is left be, and one that was changed is changed where
+ * it stands. What is painted on the ground, which is only cells however it was laid, comes in as cells.
  */
 export function sceneFromTable(table: TableSnapshot): MapScene {
   const scene = createScene(
@@ -141,7 +119,6 @@ export function sceneFromTable(table: TableSnapshot): MapScene {
   layers.push(
     ...layersByLook(table.maskBlocks, 'mask', 'mask', (block) => ({ ...DEFAULT_FUNCTION_SPEC, mask: block.spec }))
   );
-  layers.push(...terrainLayers(table.terrainBlocks, table.cellPx, 'terrain'));
   layers.push(
     ...layersByLook(table.triggerBlocks, 'trigger', 'event', (block) => ({
       ...DEFAULT_FUNCTION_SPEC,
@@ -154,6 +131,12 @@ export function sceneFromTable(table: TableSnapshot): MapScene {
       moveCost: block.spec,
     }))
   );
+  layers.push(
+    ...layersByLook(table.ambienceBlocks, 'ambience', 'look', (block) => ({
+      ...DEFAULT_FUNCTION_SPEC,
+      ambience: block.spec,
+    }))
+  );
   if (table.blockedCells.length > 0) {
     layers.push(
       functionLayer('moveCost', 'no entry', table.blockedCells, {
@@ -163,5 +146,7 @@ export function sceneFromTable(table: TableSnapshot): MapScene {
     );
   }
 
-  return { ...scene, layers };
+  const grid = cellGridOf(scene.cols, scene.rows, table.cellPx, scene.gridType);
+  const standing = thingsOfBlocks(table.terrainBlocks, grid, newId);
+  return storeysOffTable({ ...scene, layers, ...(standing.things.length > 0 ? standing : {}) });
 }

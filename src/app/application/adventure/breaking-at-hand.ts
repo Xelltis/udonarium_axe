@@ -4,6 +4,7 @@ import { roundsToBatter } from '@axe/domain/rules5e/battering';
 import type { Battle } from '@axe/domain/rules5e/battle';
 import { fixtureOfId, type FixtureSort } from '@axe/domain/rules5e/fixture-ids';
 import { bestForce, burstable, chanceToBurst, type Fixture, fixturesAbout } from '@axe/domain/rules5e/fixtures';
+import { isBeside } from '@axe/domain/rules5e/snare-stops';
 import { holdOn } from '@axe/domain/rules5e/uses';
 import { sectionsStanding } from '@axe/domain/rules5e/wall-sections';
 
@@ -46,7 +47,9 @@ export function breakingAtHand(battle: Battle, mine: readonly RunCast[]): Breaki
     const key = `${breaking.how}/${breaking.what}`;
     if (worth > (best.get(key)?.worth ?? -Infinity)) best.set(key, { breaking, worth });
   };
-  const offerToBatter = (one: RunCast, id: string, what: string): void => {
+  const offerToBatter = (one: RunCast, { id, cells }: Pick<Fixture, 'id' | 'cells'>, what: string): void => {
+    // Nobody strikes at what they do not stand by, and to look a thing up among all there is takes far longer than to tell.
+    if (!isBeside(battle, one.fighter, cells)) return;
     const rounds = roundsToBatter(battle, one.fighter, id);
     if (rounds < Infinity) offer({ id, what, how: 'batter', one, rounds }, -rounds);
   };
@@ -64,9 +67,9 @@ export function breakingAtHand(battle: Battle, mine: readonly RunCast[]): Breaki
       if (what === undefined) continue;
       const chance = sort !== 'thing' && near.has(id) ? chanceToBurst(battle, fighter, fixture) : 0;
       if (chance > 0) offer({ id, what, how: 'burst', one, dc: bestForce(battle, fighter, fixture)?.dc }, chance);
-      offerToBatter(one, id, what);
+      offerToBatter(one, fixture, what);
     }
-    for (const { id } of stone) offerToBatter(one, id, 'wall');
+    for (const { id, section } of stone) offerToBatter(one, { id, cells: section.cells }, 'wall');
   }
   return [...best.values()].map(({ breaking }) => breaking);
 }

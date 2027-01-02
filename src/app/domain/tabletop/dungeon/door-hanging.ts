@@ -356,6 +356,29 @@ function leafOf(doorway: Doorway, start: number, span: number, mirrored: boolean
 }
 
 /**
+ * The leaves with those hung side by side in one opening made one, as wide as a door may be at most, for a kind of door
+ * that parts within a frame of its own.
+ */
+export function leavesHungWhole(leaves: readonly DungeonDoorLeaf[]): DungeonDoorLeaf[] {
+  const whole: DungeonDoorLeaf[] = [];
+  for (const leaf of leaves) {
+    const last = whole.at(-1);
+    const isBeside =
+      last !== undefined &&
+      last.across === leaf.across &&
+      last.locked === leaf.locked &&
+      last.hidden === leaf.hidden &&
+      (leaf.across === 'x'
+        ? last.x === leaf.x && last.y + last.h === leaf.y && last.h + leaf.h <= MAX_DOOR_WIDTH
+        : last.y === leaf.y && last.x + last.w === leaf.x && last.w + leaf.w <= MAX_DOOR_WIDTH);
+    if (!isBeside) whole.push({ ...leaf, mirrored: false });
+    else if (leaf.across === 'x') last.h += leaf.h;
+    else last.w += leaf.w;
+  }
+  return whole;
+}
+
+/**
  * Dresses every door out of a room as the wall it stands in.
  *
  * The doors are still there and still open; only somebody who does not know where to push sees

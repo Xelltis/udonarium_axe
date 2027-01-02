@@ -61,13 +61,17 @@ const MOVE_RANGE_OTHERS_DASH = [10, 6];
 interface DrawnMove {
   grid: CellGrid;
   reach: CellBits | null;
+  onLevels: readonly CellBits[] | null;
   way: number[];
 }
 
 /** One height of ground above the table, and the cells of the board that lie at it. */
 interface RaisedLayer {
   heightPx: number;
+  /** Whether that is over the board, as what hangs over it lies level, rather than over the ground as it is shaped. */
+  isLevel: boolean;
   cells: CellBits;
+  key: string;
   transform: string;
 }
 
@@ -84,7 +88,7 @@ interface Layer {
 }
 
 function sameLayers(a: readonly RaisedLayer[], b: readonly RaisedLayer[]): boolean {
-  return a.length === b.length && a.every((one, at) => one.heightPx === b[at].heightPx && one.cells === b[at].cells);
+  return a.length === b.length && a.every((one, at) => one.key === b[at].key && one.cells === b[at].cells);
 }
 
 function sameElements<T>(a: readonly T[], b: readonly T[]): boolean {
@@ -118,6 +122,8 @@ interface Painting {
   plan: MovePlan | null;
   reaches: readonly DrawnReach[];
   ways: readonly DrawnWay[];
+  /** The cells come to on each level of a board something hangs over, each drawn on the one it is come to on; null on a board of one. */
+  onLevels: readonly CellBits[] | null;
 }
 
 /** Two paintings that would draw the same: each part the same, on a board that comes out the same. */
@@ -129,6 +135,7 @@ function samePainting(a: Painting | null, b: Painting | null): boolean {
     a.plan === b.plan &&
     a.reaches === b.reaches &&
     a.ways === b.ways &&
+    a.onLevels === b.onLevels &&
     sameBoard(a.grid, b.grid)
   );
 }
@@ -146,7 +153,9 @@ function sameBoard(a: CellGrid, b: CellGrid): boolean {
 
 function sameReaches(a: readonly DrawnReach[], b: readonly DrawnReach[]): boolean {
   if (a.length !== b.length) return false;
-  return a.every((one, at) => one.reach === b[at].reach && sameBoard(one.grid, b[at].grid));
+  return a.every(
+    (one, at) => one.reach === b[at].reach && one.onLevels === b[at].onLevels && sameBoard(one.grid, b[at].grid)
+  );
 }
 
 function sameWays(a: readonly DrawnWay[], b: readonly DrawnWay[]): boolean {
@@ -159,7 +168,7 @@ function sameWays(a: readonly DrawnWay[], b: readonly DrawnWay[]): boolean {
   );
 }
 
-type DrawnReach = { grid: CellGrid; reach: CellBits | null };
+type DrawnReach = { grid: CellGrid; reach: CellBits | null; onLevels?: readonly CellBits[] | null };
 type DrawnWay = { grid: CellGrid; way: number[] };
 
 @Component({
@@ -225,7 +234,7 @@ export class TableMoveRangeOverlayComponent {
       // A piece the reader cannot see is not drawn walking either. The piece's own picture is
       // taken off the board by the fog, and a reach and a way laid down from its cells would
       // say where it stands and where it is going just as plainly.
-      if (!this.vision.isTokenVisible(piece)) continue;
+      if (!this.vision.isTokenInView(piece)) continue;
 
       // Worked out here rather than sent: a reach is shaped by what its owner can see, and
       // the dents an unseen enemy leaves in one would say where it stands. Which rule it is
@@ -237,7 +246,9 @@ export class TableMoveRangeOverlayComponent {
         .split(',')
         .map((cell) => Number(cell))
         .filter((cell) => Number.isInteger(cell) && cell >= 0);
-      if (shown || way.length > 1) drawn.push({ grid, reach: shown?.cells ?? null, way });
+      if (shown || way.length > 1) {
+        drawn.push({ grid, reach: shown?.cells ?? null, onLevels: shown?.onLevels ?? null, way });
+      }
     }
     return drawn;
   });
@@ -250,7 +261,7 @@ export class TableMoveRangeOverlayComponent {
    * from the paths already traced for them.
    */
   protected readonly othersReach = computed<DrawnReach[]>(
-    () => this.moving().map((other) => ({ grid: other.grid, reach: this.shownOf(other.grid, other.reach) })),
+    () => this.moving().map(({ grid, reach, onLevels }) => ({ grid, reach: this.shownOf(grid, reach), onLevels })),
     { equal: sameReaches }
   );
 
@@ -283,7 +294,10 @@ export class TableMoveRangeOverlayComponent {
       const range = this.view();
       const reaches = this.othersReach();
       const ways = this.othersWays();
-      if (plan) return { grid: plan.grid, cells: this.shownOf(plan.grid, plan.reach), held: null, plan, reaches, ways };
+      if (plan) {
+        const [cells, onLevels] = [this.shownOf(plan.grid, plan.reach), plan.onLevels ?? null];
+        return { grid: plan.grid, cells, held: null, plan, reaches, ways, onLevels };
+      }
       if (range) {
         return {
           grid: range.grid,
@@ -292,9 +306,13 @@ export class TableMoveRangeOverlayComponent {
           plan: null,
           reaches,
           ways,
+          onLevels: range.onLevels ?? null,
         };
       }
-      if (reaches.length) return { grid: reaches[0].grid, cells: null, held: null, plan: null, reaches, ways };
+      if (reaches.length) {
+        const [{ grid, onLevels = null }] = reaches;
+        return { grid, cells: null, held: null, plan: null, reaches, ways, onLevels };
+      }
       return null;
     },
     { equal: samePainting }
@@ -315,21 +333,32 @@ export class TableMoveRangeOverlayComponent {
       const painting = this.painting();
       if (!painting) return [];
       const grid = painting.grid;
-      const heights = this.moveRange.groundHeightsOn(grid);
+      const { onLevels } = painting;
+      const reached = onLevels ? this.moveRange.reachedHeightsOn(grid, onLevels) : null;
       const drawn = drawnCellsOf(painting);
-      const tally = new Map<number, number>();
-      const limit = Math.min(heights.length, cellCount(grid));
-      for (let cell = 0; cell < limit; cell++) {
-        if (!(heights[cell] > 0) || !drawn(cell)) continue;
-        tally.set(heights[cell], (tally.get(heights[cell]) ?? 0) + 1);
-      }
-      return [...tally.entries()]
-        .sort((a, b) => b[1] - a[1])
+      const total = cellCount(grid);
+      const tallied = (heights: Float64Array, isLevel: boolean) => {
+        const tally = new Map<number, number>();
+        const limit = Math.min(heights.length, total);
+        for (let cell = 0; cell < limit; cell++) {
+          if (heights[cell] > 0 && drawn(cell)) tally.set(heights[cell], (tally.get(heights[cell]) ?? 0) + 1);
+        }
+        return [...tally].map(([heightPx, count]) => ({ heights, isLevel, heightPx, count }));
+      };
+      return [
+        ...tallied(reached?.overGround ?? this.moveRange.groundHeightsOn(grid), false),
+        ...(reached ? tallied(reached.overBoard, true) : []),
+      ]
+        .sort((a, b) => b.count - a.count)
         .slice(0, RAISED_LAYER_LIMIT)
-        .map(([heightPx]) => ({ heightPx, cells: this.moveRange.groundAtHeight(grid, heightPx) }))
-        .filter((layer): layer is { heightPx: number; cells: CellBits } => layer.cells !== null)
         .sort((a, b) => a.heightPx - b.heightPx)
-        .map((layer) => ({ ...layer, transform: translateZCss(layer.heightPx + Z_OFFSET_RANGE_PX) }));
+        .flatMap(({ heights, isLevel, heightPx }) => {
+          const cells = this.moveRange.cellsAtHeight(heights, heightPx);
+          const transform = translateZCss(heightPx + Z_OFFSET_RANGE_PX);
+          return cells
+            ? [{ heightPx, isLevel, cells, transform, key: `${isLevel ? 'level' : 'laid'} ${heightPx}` }]
+            : [];
+        });
     },
     { equal: sameLayers }
   );
@@ -367,7 +396,7 @@ export class TableMoveRangeOverlayComponent {
     this.floors.show(FLOOR_ID, canvas, Z_OFFSET_RANGE_PX);
     layers.forEach((layer, at) => {
       const element = aloft[at]?.nativeElement;
-      if (element) this.floors.show(`${FLOOR_ID}-${at}`, element, layer.heightPx + Z_OFFSET_RANGE_PX);
+      if (element) this.floors.show(`${FLOOR_ID}-${at}`, element, layer.heightPx + Z_OFFSET_RANGE_PX, layer.isLevel);
     });
     for (let at = layers.length; at < this.raisedLaid; at++) this.floors.forget(`${FLOOR_ID}-${at}`);
     this.raisedLaid = layers.length;

@@ -123,12 +123,9 @@ import { ensureFogMemoryOn, FogMemory, fogMemoryOn } from '@axe/domain/tabletop/
 import { asFogMode, FOG_MODES } from '@axe/domain/tabletop/fog/fog-mode';
 import { FilterType, GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { copyGameTable, freeTableName } from '@axe/domain/tabletop/game-table-copy';
-import {
-  GROUND_CHUNK_SAMPLES,
-  GROUND_HEIGHT_STEP,
-  GROUND_SAMPLES_PER_CELL,
-} from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { GROUND_CHUNK_SAMPLES, GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { GroundChunk, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { MAX_CARRY_HEIGHT, readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
 import { MoveBlockMap, moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
@@ -2382,7 +2379,7 @@ export class AgentMapKinds {
     };
     return {
       kind: GroundChunk.aliasName,
-      description: `A block of ${GROUND_CHUNK_CELLS} by ${GROUND_CHUNK_CELLS} cells of the raised and sunk ground of the table in view, as the ground brush shapes it. Read only. A seat that is not the master is not told the height of cells under fog it has not explored.`,
+      description: `A block of ${GROUND_CHUNK_CELLS} by ${GROUND_CHUNK_CELLS} cells of the raised and sunk ground of the table in view, as the ground brush shapes it and the map editor levels it in terraces, pits, stairs and slopes. Read only. A seat that is not the master is not told the height of cells under fog it has not explored.`,
       list: () => {
         const table = TableSelecter.instance.viewTable;
         const field = table ? groundFieldOn(table) : null;
@@ -2417,7 +2414,7 @@ export class AgentMapKinds {
             const data = chunk.read();
             const table = chunk.parent?.parent;
             if (!data || !(table instanceof GameTable)) return null;
-            const half = GROUND_SAMPLES_PER_CELL / 2;
+            const ground = groundSurfaceOf([data]);
             const rows: (number | null)[][] = [];
             for (let row = 0; row < GROUND_CHUNK_CELLS; row++) {
               const cells: (number | null)[] = [];
@@ -2428,9 +2425,8 @@ export class AgentMapKinds {
                 const shown =
                   onBoard &&
                   !this.vision.isHiddenByFog((boardCol + 0.5) * table.gridSize, (boardRow + 0.5) * table.gridSize);
-                const sample =
-                  (row * GROUND_SAMPLES_PER_CELL + half) * GROUND_CHUNK_SAMPLES + col * GROUND_SAMPLES_PER_CELL + half;
-                cells.push(shown ? Math.round(data.heights[sample] * GROUND_HEIGHT_STEP * 1000) / 1000 : null);
+                const height = ground.heightAt(boardCol + 0.5, boardRow + 0.5);
+                cells.push(shown ? Math.round(height * 1000) / 1000 : null);
               }
               rows.push(cells);
             }

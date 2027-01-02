@@ -3,6 +3,7 @@ import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { findReferencedElement } from '@axe/domain/data/element-reference';
 import { type FirePiece, type FireReport, lineOfFire } from '@axe/domain/tabletop/zone/line-of-fire';
+import { snapshotAround } from '@axe/domain/tabletop/zone/zone-queries';
 import type { ZonePieceInput } from '@axe/domain/tabletop/zone/zone-state';
 
 /** Whether a piece has something by a name on it: a buff, or an entry of its sheet. */
@@ -24,7 +25,7 @@ export class LineOfFireService {
   between(shooter: GameCharacter, target: GameCharacter): FireReport | null {
     const snapshot = this.zones.snapshot();
     if (!snapshot) return null;
-    const { state, pieces, world } = snapshot;
+    const { state, pieces, world } = snapshotAround(snapshot, shooter.identifier);
     const fireOf = (piece: ZonePieceInput): FirePiece => ({
       id: piece.id,
       point: state.pointOf(piece.id) ?? piece.point,
@@ -34,7 +35,7 @@ export class LineOfFireService {
       offField: piece.offField,
     });
     const from = pieces.find((piece) => piece.id === shooter.identifier);
-    const to = pieces.find((piece) => piece.id === target.identifier);
+    const to = snapshot.pieces.find((piece) => piece.id === target.identifier);
     if (!from || !to) return null;
     return lineOfFire({
       shooter: fireOf(from),

@@ -95,6 +95,11 @@ function turnAlong(across: { x: number; y: number; z: number }, down: { x: numbe
   return new Matrix4().makeBasis(x, y, z);
 }
 
+/** Whether a sprite throws a shadow: a picture standing up that is shown and not told to throw none. */
+export function throwsShadow(sprite: TableWorldSprite): boolean {
+  return standsUp(sprite) && sprite.look.kind === 'picture' && !sprite.hidden && !sprite.throwsNoShadow;
+}
+
 /** Whether a sprite stands up off what it stands on, turned to the eye or held upright, rather than lying on it. */
 function standsUp(sprite: TableWorldSprite): boolean {
   return sprite.facing === 'eye' || Math.abs(sprite.facing.down.z) > 0.5;
@@ -462,9 +467,10 @@ export class SpriteLayer {
   private layCasters(sprites: readonly TableWorldSprite[]): void {
     const wanted = new Set<string>();
     for (const sprite of sprites) {
-      if (!standsUp(sprite) || sprite.look.kind !== 'picture' || sprite.hidden || sprite.throwsNoShadow) continue;
+      const { look: shown } = sprite;
+      if (!throwsShadow(sprite) || shown.kind !== 'picture') continue;
       wanted.add(sprite.id);
-      const look = sprite.look.url;
+      const look = shown.url;
       let caster = this.casters.get(sprite.id);
       if (caster && caster.look !== look) {
         this.group.remove(caster.group);
@@ -660,7 +666,10 @@ export class SpriteLayer {
  */
 const PICTURE_FINER = 1;
 
-/** The picture a sprite's material wears, and how bright it is drawn, one node of each for every sprite; see {@link wornPicture}. */
+/**
+ * The picture a sprite's material wears, and how bright it is drawn, one node of each for every sprite; see {@link
+ * wornPicture}.
+ */
 const WORN = wornPicture(PICTURE_FINER);
 const BRIGHTNESS = wornNumber('brightness');
 

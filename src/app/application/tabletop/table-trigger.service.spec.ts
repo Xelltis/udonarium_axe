@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -9,6 +10,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 const GRID = 50;
 
@@ -122,5 +124,17 @@ describe('the ground that goes off, as a seat is allowed to see it', () => {
     open.open = true;
 
     expect(service.shown()).toEqual([open]);
+  });
+
+  it('shows what lies on the storeys a seat is shown, and none of one over them', () => {
+    sitAs('gm', PeerRole.GameMaster);
+    layUpperFloor(table, { col: 0, row: 0, width: 10, height: 10 });
+    const ground = trapAt(2, 2, 'master');
+    const upstairs = trapAt(2, 2, 'master');
+    upstairs.storey = '2';
+
+    expect(service.shown()).toEqual([ground, upstairs]);
+    TestBed.inject(StoreyViewService).choice.set(1);
+    expect(service.shown()).toEqual([ground]);
   });
 });

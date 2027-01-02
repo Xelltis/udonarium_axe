@@ -1,8 +1,16 @@
 <!-- The marks drawn on the floor: laid in the page's 3D, or on the screen over a canvas in perspective. -->
 <ng-template #floorMarks>
   <table-zone-overlay class="contents"></table-zone-overlay>
-  <table-free-path-overlay class="contents"></table-free-path-overlay>
-  <table-interrupt-overlay class="contents"></table-interrupt-overlay>
+  @defer (when drawsFreePaths()) {
+    <table-free-path-overlay class="contents"></table-free-path-overlay>
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when asksToStepIn()) {
+    <table-interrupt-overlay class="contents"></table-interrupt-overlay>
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <table-target-overlay class="contents"></table-target-overlay>
   @defer (when replay.isBoardMode()) {
     <replay-route-overlay class="contents"></replay-route-overlay>
@@ -82,7 +90,9 @@
     <table-move-block-overlay class="contents"></table-move-block-overlay>
     <table-move-cost-overlay class="contents"></table-move-cost-overlay>
     @defer (when laysTriggers()) {
-      <table-trigger-overlay class="contents"></table-trigger-overlay>
+      @for (storey of storeys.numbers(); track storey) {
+        <table-trigger-overlay class="contents" [storey]="storey"></table-trigger-overlay>
+      }
     } @error {
       <ng-container appReloadNotice />
     }

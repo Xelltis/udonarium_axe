@@ -2,6 +2,7 @@ import { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { allowsDiagonal, DEFAULT_DIAGONAL_MOVE, diagonalCost } from '@axe/domain/tabletop/move/diagonal-move';
 import { forEachMoveNeighbour } from '@axe/domain/tabletop/move/move-neighbours';
 import { ReachOptions } from '@axe/domain/tabletop/move/reachable-cells';
+import { goingOn } from '@axe/domain/tabletop/move/walk-levels';
 
 /** A way that was actually walked, cell by cell, and what it came to. */
 export interface WalkedPath {
@@ -53,13 +54,13 @@ export function walkedPath(
   options: ReachOptions = {}
 ): WalkedPath {
   const diagonals = options.diagonals ?? DEFAULT_DIAGONAL_MOVE;
-  const costOf = options.costOf;
-  const stopsAt = options.stopsAt;
+  const going = goingOn({ isBlocked, ...options }, options.levels);
   if (cells.length < 1) return { walkable: false, cost: 0, corners: 0 };
 
   let cost = 0;
   let cut = Math.abs(Math.trunc(options.cornersCut ?? 0));
   let stopped = false;
+  let level = options.levels?.start ?? 0;
   for (let step = 1; step < cells.length; step++) {
     const from = cells[step - 1];
     const to = cells[step];
@@ -67,13 +68,14 @@ export function walkedPath(
     if (stopped) return { walkable: false, cost, corners: cut };
     const stepped = stepBetween(grid, from, to, allowsDiagonal(diagonals));
     if (!stepped.walkable) return { walkable: false, cost, corners: cut };
-    if (isBlocked(to)) return { walkable: false, cost, corners: cut };
-    const price = costOf ? costOf(to, from) : 1;
+    if (options.levels) level = options.levels.onto(to, from, level);
+    if (level < 0) return { walkable: false, cost, corners: cut };
+    const price = going.costOf(to, from, level);
     if (!Number.isFinite(price)) return { walkable: false, cost, corners: cut };
     const corner = stepped.acrossCorner ? diagonalCost(diagonals, cut++) : 1;
     if (!Number.isFinite(corner)) return { walkable: false, cost, corners: cut };
     cost += Math.max(1, Math.ceil(price)) * corner;
-    if (stopsAt?.(to)) stopped = true;
+    if (going.stopsAt(to, level)) stopped = true;
   }
   return { walkable: true, cost, corners: cut };
 }

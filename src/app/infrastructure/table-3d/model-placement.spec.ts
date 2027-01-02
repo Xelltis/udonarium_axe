@@ -1,5 +1,6 @@
 import { PIECE_MODEL_AS_MADE } from '@axe/domain/tabletop/piece-model';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import type { PartOpening } from '@axe/infrastructure/table-3d/door-opening';
 import {
   effectMotionOf,
   modelPartsOf,
@@ -11,8 +12,14 @@ import {
   spinPlacedAt,
   spoutsOf,
   standingBoxOf,
+  tileEdgeOf,
 } from '@axe/infrastructure/table-3d/model-placement';
-import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Vector3 } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Object3D, Vector3 } from 'three/webgpu';
+
+/** What a leaf that swings about an upright hinge does as its door opens. */
+const swingAbout = (at: Vector3, deg: number): PartOpening => [
+  { at, axis: new Vector3(0, 1, 0), deg, shift: new Vector3(), from: 0, to: 1 },
+];
 
 /** A model one unit across and two tall, as it was made. */
 const MADE = { size: new Vector3(1, 2, 1) };
@@ -137,7 +144,7 @@ describe('a part made to turn', () => {
 
     const leaf = {
       ...MADE,
-      parts: [{ within: new Matrix4(), swing: { hinge: new Vector3(), deg: 90 }, spin: wheel.parts[1].spin }],
+      parts: [{ within: new Matrix4(), opening: swingAbout(new Vector3(), 90), spin: wheel.parts[1].spin }],
     };
     const open = knight({ door: { open: true, shiftX: 0, shiftY: 0, liftPx: 0, turnDeg: 0 } });
     expect(placedPartsOf(open, leaf).spins).toEqual([]);
@@ -318,8 +325,8 @@ describe('placementOf', () => {
       size: new Vector3(1, 2, 0.25),
       stretch: true,
       parts: [
-        { within: new Matrix4(), swing: { hinge: new Vector3(-0.5, 0, 0), deg: -90 } },
-        { within: new Matrix4(), swing: { hinge: new Vector3(0.5, 0, 0), deg: 90 } },
+        { within: new Matrix4(), opening: swingAbout(new Vector3(-0.5, 0, 0), -90) },
+        { within: new Matrix4(), opening: swingAbout(new Vector3(0.5, 0, 0), 90) },
         { within: new Matrix4() },
       ],
     };
@@ -408,6 +415,24 @@ describe('placementOf', () => {
     const middles = turned.map((matrix) => where(matrix, 0, 0, 0));
     expect(middles.map(([x]) => x)).toEqual([100, 100, 100]);
     expect(middles.map(([, , z]) => z).sort((a, b) => a - b)).toEqual([150, 200, 250]);
+  });
+
+  it('lays a part of a tile that names an edge along that edge of the block alone', () => {
+    const edges = [undefined, 'north', 'south', 'west', 'east'] as const;
+    const bridge = {
+      ...{ size: new Vector3(1, 1, 1), tile: true, madeHeight: true },
+      parts: edges.map((edge) => ({ within: new Matrix4(), edge })),
+    };
+    const span = knight({ heightPx: 12, pivotPx: 0, boxPx: { widthPx: 200, depthPx: 100, cellPx: 50 } });
+    expect(partPlacementsOf(span, bridge).map((laid) => laid.length)).toEqual([8, 4, 4, 2, 2]);
+    const rows = partPlacementsOf(span, bridge).map((laid) => [...new Set(laid.map(({ elements }) => elements[14]))]);
+    expect([rows[1], rows[2]]).toEqual([[175], [225]]);
+
+    const node = new Object3D();
+    node.userData = { edge: 'west' };
+    const rail = new Object3D();
+    node.add(rail);
+    expect([tileEdgeOf(rail), tileEdgeOf(new Object3D())]).toEqual(['west', undefined]);
   });
 
   it('stands a tile that keeps the height it was made at as tall as it was made in cells, on a block however thin', () => {

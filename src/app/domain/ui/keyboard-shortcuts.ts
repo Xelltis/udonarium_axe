@@ -275,6 +275,35 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
     audience: 'gameMaster',
     probe: { key: 'Delete', when: { hasSelection: true }, command: 'deleteSelection' },
   }),
+  line('mapEditor', 'view', [['Q']], { audience: 'gameMaster', probe: { key: 'q', command: 'changeView' } }),
+  line('mapEditor', 'glide', [['←'], ['→'], ['↑'], ['↓']], {
+    audience: 'gameMaster',
+    probe: { key: 'ArrowUp', command: 'glide' },
+  }),
+  line('mapEditor', 'storey', [['PageUp'], ['PageDown']], {
+    audience: 'gameMaster',
+    probe: { key: 'PageUp', when: { hasStoreys: true }, command: 'changeStorey' },
+  }),
+  line('mapEditor', 'turn', [['['], [']']], {
+    audience: 'gameMaster',
+    probe: { key: ']', when: { hasThings: true }, command: 'turnThings' },
+  }),
+  line('mapEditor', 'nudge', [['←'], ['→'], ['↑'], ['↓']], {
+    audience: 'gameMaster',
+    probe: { key: 'ArrowLeft', when: { hasThings: true }, command: 'nudgeThings' },
+  }),
+  line('mapEditor', 'copy', [['Ctrl', 'D']], {
+    audience: 'gameMaster',
+    probe: { key: 'd', ctrl: true, when: { hasThings: true }, command: 'copyThings' },
+  }),
+  line('mapEditor', 'group', [['Ctrl', 'G']], {
+    audience: 'gameMaster',
+    probe: { key: 'g', ctrl: true, when: { hasThings: true }, command: 'groupThings' },
+  }),
+  line('mapEditor', 'pickAll', [['Ctrl', 'A']], {
+    audience: 'gameMaster',
+    probe: { key: 'a', ctrl: true, command: 'pickAllThings' },
+  }),
   line('mapEditor', 'commit', [['Enter']], { audience: 'gameMaster', probe: { key: 'Enter', command: 'commitDraft' } }),
   line('mapEditor', 'cancel', [['Esc']], { audience: 'gameMaster', probe: { key: 'Escape', command: 'cancelDraft' } }),
 

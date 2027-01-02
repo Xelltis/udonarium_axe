@@ -10,6 +10,7 @@ export function strokeHexPath(
 ): void {
   context.beginPath();
   traceHexPath(context, cx, cy, s, startAngle);
+  context.closePath();
   context.stroke();
 }
 

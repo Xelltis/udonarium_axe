@@ -1,5 +1,5 @@
 import { curveAnchorAt, imageCorners, imageHandleAt } from '@axe/domain/map-editor/editor-hit-test';
-import { cellCenter, pointToCell } from '@axe/domain/map-editor/grid-cells';
+import { cellCenter, cellsUnderBrush, pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { cellKey, ImageItem, ShapeItem } from '@axe/domain/map-editor/scene';
 import { generateShapePoints } from '@axe/domain/map-editor/shape-points';
 import { GestureKind, MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-gesture';
@@ -53,6 +53,8 @@ export class MapEditorPointer {
         return this.vectorEraseDown(pos);
       case 'paint':
         return this.paintDown(pos);
+      case 'soft':
+        return this.state.beginSoftStroke(pos.x, pos.y, this.state.tool() === 'cellErase');
       case 'fill':
         return this.fillDown(pos);
       case 'box':
@@ -93,6 +95,8 @@ export class MapEditorPointer {
         return this.eraseVectorAlong(pos);
       case 'paint':
         return this.paintAt(pos, this.state.tool());
+      case 'soft':
+        return this.state.softStrokeTo(pos.x, pos.y);
       case 'box':
         return this.boxMove(pos);
       case 'freehand':
@@ -111,6 +115,9 @@ export class MapEditorPointer {
       case 'paint':
       case 'vectorErase':
         this.paintUp();
+        break;
+      case 'soft':
+        this.state.endSoftStroke();
         break;
       case 'box':
         this.boxUp();
@@ -133,6 +140,14 @@ export class MapEditorPointer {
     const layer = this.state.current.layers.find((l) => l.id === sel.layerId);
     if (!layer || layer.kind !== 'image') return null;
     return layer.items.find((i) => i.id === sel.itemId) ?? null;
+  }
+
+  /** Whether a press at a point takes hold of a corner of the picture picked, or of an anchor of the curve. */
+  holdsHandleAt(pos: ScenePoint): boolean {
+    const image = this.selectedImageItem();
+    if (image && imageHandleAt(image, pos.x, pos.y) !== -1) return true;
+    const curve = this.selectedCurveItem();
+    return curve !== null && curveAnchorAt(curve, pos.x, pos.y) !== -1;
   }
 
   /** The curve picked with the select tool, whose anchors can be dragged; null otherwise. */
@@ -174,12 +189,13 @@ export class MapEditorPointer {
       case 'select':
         return 'select';
       case 'cellPaint':
-        return 'paint';
+        return this.state.paintsSoft() ? 'soft' : 'paint';
       case 'functionPaint':
       case 'functionErase':
         return 'paint';
       case 'cellErase':
-        return this.isVectorEraseTarget() ? 'vectorErase' : 'paint';
+        if (this.isVectorEraseTarget()) return 'vectorErase';
+        return this.state.paintsSoft() ? 'soft' : 'paint';
       case 'fill':
         return 'fill';
       case 'shape':
@@ -211,7 +227,8 @@ export class MapEditorPointer {
   /** The preview between presses, showing where the next point or the next fill would go. */
   private previewHover(pos: { x: number; y: number }, kind: GestureKind): void {
     if (kind === 'path') this.gesture.draftCurrent = { x: pos.x, y: pos.y };
-    if (kind === 'paint' || kind === 'vectorErase' || kind === 'fill' || kind === 'path') this.host.draftChanged();
+    if (kind === 'paint' || kind === 'soft' || kind === 'vectorErase' || kind === 'fill' || kind === 'path')
+      this.host.draftChanged();
   }
 
   private selectDown(pos: { x: number; y: number }): void {
@@ -436,10 +453,13 @@ export class MapEditorPointer {
     const key = cellKey(col, row);
     if (key === this.gesture.lastPaintedCell) return;
     this.gesture.lastPaintedCell = key;
-    if (tool === 'functionPaint') this.state.paintFunctionCell(col, row);
-    else if (tool === 'functionErase') this.state.eraseFunctionCellAt(col, row);
-    else if (tool === 'cellPaint') this.state.paintCell(col, row);
-    else this.state.eraseCellAt(col, row);
+    for (const [c, r] of cellsUnderBrush(scene.gridType, col, row, this.state.cellBrush())) {
+      if (c < 0 || r < 0 || c >= scene.cols || r >= scene.rows) continue;
+      if (tool === 'functionPaint') this.state.paintFunctionCell(c, r);
+      else if (tool === 'functionErase') this.state.eraseFunctionCellAt(c, r);
+      else if (tool === 'cellPaint') this.state.paintCell(c, r);
+      else this.state.eraseCellAt(c, r);
+    }
   }
 
   /** Makes a shape of the points placed so far, where there are enough for the tool in hand, and clears them. */

@@ -72,13 +72,31 @@ function thingsHeld(holder: Holder, { cols }: CellGrid): FloorThing[] {
         if (isHallowed) return { ...place, magic: 'itself', hallowed: true, ...(foul ? { foul } : {}) };
         return kind === 'lever' ? { ...place, handy: true } : place;
       }
-      const { gold, items } = holdingOf(holder, thing);
-      return {
-        ...place,
-        handy: true,
-        ...(items.length > 0 ? { magic: 'within' as const } : {}),
-        ...(gold > 0 || items.length > 0 ? { riches: true as const } : {}),
-        ...(surpriseIn(surpriseAsked(holder, thing)) === 'needle' ? { needle: true as const } : {}),
-      };
+      return shut(holder, thing, place);
     });
+}
+
+/**
+ * A thing nobody has opened yet. What is in it takes far longer to tell than that it is there, and hardly anybody who
+ * looks over the things of a floor asks, so each of the two is worked out as it is first asked for.
+ */
+function shut(holder: Holder, thing: Opened, place: Pick<FloorThing, 'id' | 'kind' | 'cells'>): FloorThing {
+  let held: Loot | undefined;
+  let isNeedled: boolean | undefined;
+  const holding = (): Loot => (held ??= holdingOf(holder, thing));
+  return {
+    ...place,
+    handy: true,
+    get magic(): 'within' | undefined {
+      return holding().items.length > 0 ? 'within' : undefined;
+    },
+    get riches(): true | undefined {
+      const { gold, items } = holding();
+      return gold > 0 || items.length > 0 ? true : undefined;
+    },
+    get needle(): true | undefined {
+      isNeedled ??= surpriseIn(surpriseAsked(holder, thing)) === 'needle';
+      return isNeedled ? true : undefined;
+    },
+  };
 }

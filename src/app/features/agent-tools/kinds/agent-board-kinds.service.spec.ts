@@ -29,7 +29,6 @@ import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import type { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
-import type { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { AgentKindTools } from '@axe/features/agent-tools/agent-kind-tools.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -214,9 +213,8 @@ describe('AgentBoardKinds', () => {
     it('leaves out a block wholly on ground nobody has walked to', () => {
       const hidden = block('奥の壁', picture('stone-3'));
       const seen = block('手前の壁', 'stone-3');
-      const fog: TerrainFogCover = { cols: 1, rows: 1, cleared: [false], brightness: [0] };
-      vi.spyOn(TestBed.inject(VisionService), 'terrainFogCover').mockImplementation((terrain) =>
-        terrain === hidden ? fog : null
+      vi.spyOn(TestBed.inject(VisionService), 'isTerrainHiddenByFog').mockImplementation(
+        (terrain) => terrain === hidden
       );
       seat(PeerRole.Player);
 

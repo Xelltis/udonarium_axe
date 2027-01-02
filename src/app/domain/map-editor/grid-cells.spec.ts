@@ -1,4 +1,11 @@
-import { cellCenter, cellNeighbors, cellOriginOffset, pointToCell } from '@axe/domain/map-editor/grid-cells';
+import {
+  cellCenter,
+  cellNeighbors,
+  cellOriginOffset,
+  cellsUnderBrush,
+  pointToCell,
+  WIDEST_BRUSH,
+} from '@axe/domain/map-editor/grid-cells';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { hexCellCenter, hexCircumradius, hexSpacing, isFlatTopGrid } from '@axe/domain/tabletop/hex-geometry';
 import { describe, expect, it } from 'vitest';
@@ -103,4 +110,22 @@ describe('pointToCell <-> cellCenter round-trip (offset-aware)', () => {
       }
     });
   }
+});
+
+describe('cellsUnderBrush()', () => {
+  it('covers a square of cells on squares, with the one under the pointer among them', () => {
+    expect(cellsUnderBrush(GridType.SQUARE, 5, 5, 1)).toEqual([[5, 5]]);
+    expect(cellsUnderBrush(GridType.SQUARE, 5, 5, 3)).toHaveLength(9);
+    expect(cellsUnderBrush(GridType.SQUARE, 5, 5, 3)[0]).toEqual([4, 4]);
+    expect(cellsUnderBrush(GridType.SQUARE, 5, 5, 2)).toContainEqual([5, 5]);
+    expect(cellsUnderBrush(GridType.SQUARE, 5, 5, 99)).toHaveLength(WIDEST_BRUSH ** 2);
+  });
+
+  it('covers rings of hexes on hexes, each once', () => {
+    for (const grid of [GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL]) {
+      expect(cellsUnderBrush(grid, 5, 5, 1)).toHaveLength(1);
+      expect(cellsUnderBrush(grid, 5, 5, 3)).toHaveLength(7);
+      expect(cellsUnderBrush(grid, 5, 5, 5)).toHaveLength(19);
+    }
+  });
 });

@@ -7,6 +7,7 @@ import { PieceLinksService } from '@axe/application/tabletop/piece-links.service
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { SolidRangeService } from '@axe/application/tabletop/solid-range.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -37,6 +38,7 @@ export class PieceTargetService {
   private readonly effectTargeting = inject(EffectTargetingService);
   private readonly zones = inject(EngagementZoneService);
   private readonly vision = inject(VisionService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly solidRanges = inject(SolidRangeService);
   private readonly links = inject(PieceLinksService);
   private readonly place = inject(PiecePlaceService);
@@ -248,8 +250,8 @@ export class PieceTargetService {
   /**
    * Aims at every piece a range takes in that the reader can see, counted in squares of `squarePx`,
    * and at nothing else, each read by its body (see `bodyReader`). A range laid on the table takes in
-   * a piece whose feet stand over what it covers, a piece on a wall or a board where its feet stand
-   * out from the face; a piece in an engagement zone where the range takes in the zone's centre; a
+   * a piece on the storey it is laid on whose feet stand over what it covers, a piece on a wall or a board where its
+   * feet stand out from the face; a piece in an engagement zone where the range takes in the zone's centre; a
    * piece taken out of the fight not at all. A range standing up off the table takes in a piece any
    * part of whose body reaches into it, high or low. The piece a range follows is passed over, as the
    * caster of an attack is, unless the range is set to take it in (see `RangeArea.takesInFollowed`).
@@ -270,8 +272,9 @@ export class PieceTargetService {
       origin: { x: range.location.x, y: range.location.y },
     };
     const bodyOf = this.bodyReader();
-    const inside = this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
+    const storey = this.storeys.storeyAt(range.location.x, range.location.y, range.posZ);
+    const inside = this.storeys
+      .onStorey(this.objectStore.getObjects<GameCharacter>(GameCharacter), storey)
       .filter((piece) => aimable(piece) && this.mayAimAt(piece))
       .filter((piece) => {
         const { feet } = bodyOf(piece);

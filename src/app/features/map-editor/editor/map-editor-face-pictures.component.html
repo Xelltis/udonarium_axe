@@ -1,0 +1,92 @@
+@for (face of faces; track face) {
+  <div class="flex items-center gap-2">
+    <span class="text-ui-muted w-14 shrink-0 text-[11px]">{{
+      'feature.mapEditor.function.face_' + face | transloco
+    }}</span>
+    <button
+      class="bg-ui-input hover:bg-ui-hover rounded-ui-sm flex grow items-center gap-1 px-2 py-1"
+      [class.text-ui-accent]="open() === face"
+      (click)="toggle(face)"
+    >
+      @if (urlOf(face); as url) {
+        <img class="rounded-ui-sm size-6 shrink-0 object-cover" [src]="url" alt="" />
+      } @else {
+        <i class="material-icons text-[16px]!">texture</i>
+      }
+      <span class="truncate text-[11px]">
+        {{
+          (urlOf(face) ? 'feature.mapEditor.function.faceChange' : 'feature.mapEditor.function.faceNone') | transloco
+        }}
+      </span>
+    </button>
+    @if (urlOf(face)) {
+      <button
+        class="text-ui-dim hover:text-ui-danger flex shrink-0 cursor-pointer items-center border-0 bg-transparent p-0"
+        [attr.aria-label]="'feature.mapEditor.function.faceClear' | transloco"
+        (click)="wear(face, '')"
+      >
+        <i class="material-icons text-[16px]!">close</i>
+      </button>
+    }
+  </div>
+  @if (open() === face) {
+    <div class="border-ui-border-panel rounded-ui-sm max-h-64 overflow-y-auto border border-solid p-1.5">
+      <div class="text-ui-muted mb-1 text-[11px]">
+        {{ 'feature.mapEditor.function.paletteWall' | transloco }}
+      </div>
+      <div class="mb-2 grid grid-cols-4 gap-1">
+        @for (id of wallTextureIds; track id) {
+          <button
+            class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent size-11 overflow-hidden border-2 border-solid bg-cover bg-center"
+            [style.background-image]="'url(' + wallTextureAssetUrls[id] + ')'"
+            [style.background-color]="wallTextureBaseColor[id]"
+            [title]="'common.textures.' + id | transloco"
+            (click)="wearBundled(face, wallTextureAssetUrls[id])"
+          ></button>
+        }
+      </div>
+      <div class="text-ui-muted mt-2 mb-1 text-[11px]">
+        {{ 'feature.mapEditor.function.paletteGround' | transloco }}
+      </div>
+      <div class="grid grid-cols-4 gap-1">
+        @for (id of groundTextureIds; track id) {
+          <button
+            class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent size-11 overflow-hidden border-2 border-solid bg-cover bg-center"
+            [style.background-image]="'url(' + textureAssetUrls[id] + ')'"
+            [style.background-color]="textureBaseColor[id]"
+            [title]="'common.textures.' + id | transloco"
+            (click)="wearBundled(face, textureAssetUrls[id])"
+          ></button>
+        }
+      </div>
+      <div class="text-ui-muted mt-2 mb-1 text-[11px]">
+        {{ 'feature.mapEditor.function.paletteOwn' | transloco }}
+      </div>
+      <div class="grid grid-cols-4 gap-1">
+        @for (file of roomTextures(); track file.identifier) {
+          <button
+            class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent size-11 overflow-hidden border-2 border-solid bg-cover bg-center"
+            [style.background-image]="'url(' + file.url + ')'"
+            [title]="file.name"
+            (click)="wear(face, file.identifier)"
+          ></button>
+        }
+        <button
+          class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent flex size-11 flex-col items-center justify-center border-2 border-dashed"
+          [title]="'feature.mapEditor.props.textureAdd' | transloco"
+          (click)="askForFile(face)"
+        >
+          <i class="material-icons text-[20px]!">add</i>
+        </button>
+      </div>
+      <button
+        class="text-ui-muted hover:text-ui-accent mt-2 flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[11px]"
+        (click)="chooseFromLibrary(face)"
+      >
+        <i class="material-icons text-[14px]!">add_photo_alternate</i>
+        {{ 'feature.mapEditor.function.faceFromLibrary' | transloco }}
+      </button>
+    </div>
+  }
+}
+<input #fileInput class="hidden" type="file" accept="image/*" (change)="onFileSelected($event)" />

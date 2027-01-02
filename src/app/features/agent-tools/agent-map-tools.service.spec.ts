@@ -77,6 +77,13 @@ describe('AgentMapTools', () => {
     expect(answer).toMatchObject({ table: { name: '洞窟1' }, seed: 42, switched: true, summary: 'notes' });
   });
 
+  it('makes a map flat only where it is asked to', async () => {
+    await call({ kind: 'dungeon', flat: true });
+    await call({ kind: 'dungeon' });
+
+    expect(build.mock.calls.map(([made]: [MapSettings]) => made.isFlat)).toEqual([true, false]);
+  });
+
   it('answers an atmosphere or a season it does not know with those it does', async () => {
     await expect(call({ kind: 'dungeon', atmosphere: 'village' })).rejects.toThrow(/stoneDungeon/);
     await expect(call({ kind: 'field', season: 'monsoon' })).rejects.toThrow(/spring, summer, autumn, winter/);

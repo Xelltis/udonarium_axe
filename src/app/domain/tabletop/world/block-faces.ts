@@ -1,13 +1,15 @@
 import { movedByDoor, openDoorMotion } from '@axe/domain/tabletop/door-motion';
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { floorCutOf, storeyFloorOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
-import { Terrain, TerrainImageSlot } from '@axe/domain/tabletop/terrain';
+import { TerrainImageSlot } from '@axe/domain/tabletop/terrain';
 import { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
 import { SlopePoint, slopeProfileAlong, SlopeRoof } from '@axe/domain/tabletop/terrain-slope-roof';
 import { terrainSlopeRoofOf, terrainTopOutline } from '@axe/domain/tabletop/terrain-slope-surface';
 import { terrainTileOf, tilePhaseOf } from '@axe/domain/tabletop/terrain-tile';
-import type { TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
+import { boardBoxOf, type TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
 import type { TableWorldCap, TableWorldSheet, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
 
 /** The sides of a rectangular block, in the order its top's outline runs round them. */
@@ -33,6 +35,11 @@ export const SHEET_LIFT_PX = 0.5;
  */
 const FLAT_LEVEL_STEP_PX = 0.1;
 const FLAT_LEVELS = 4;
+
+/** Whether a block is as high as nothing, its top lying on whatever it lies on, by which its faces are told by the others too. */
+export function isFlatBlock({ height }: Pick<DrawnBlock, 'height'>, gridSize: number): boolean {
+  return height * gridSize < SHEET_LIFT_PX;
+}
 
 /** Where the top of a block as high as nothing lies on the board, for telling which others it lies over. */
 interface FlatTop {
@@ -73,14 +80,16 @@ function overlapping(a: FlatTop['box'], b: FlatTop['box']): boolean {
  * its top and underside where it is as high as nothing, from outside only where it hangs above the
  * floor and so has both, and from both sides where it lies on the floor with a top alone. The flat
  * top of a block with some height sunk into the floor up to its top is marked as lying on the floor.
+ *
+ * The top of a piece of the floor of a storey shows what of the picture of that whole floor lies there.
  */
-export function blockFacesOf(
-  terrains: readonly Terrain[],
+export function blockFacesOf<Block extends DrawnBlock>(
+  terrains: readonly Block[],
   gridSize: number,
   gridType: GridType,
   pictureOf: (identifier: string) => string,
-  coverOf: (terrain: Terrain) => TerrainFogCover | null = () => null,
-  liftOf: (terrain: Terrain) => number = () => 0
+  coverOf: (terrain: Block) => TerrainFogCover | null = () => null,
+  liftOf: (terrain: Block) => number = () => 0
 ): { walls: TableWorldWall[]; caps: TableWorldCap[] } {
   const walls: TableWorldWall[] = [];
   const caps: TableWorldCap[] = [];
@@ -90,9 +99,10 @@ export function blockFacesOf(
     const cover = coverOf(terrain);
     if (cover && !cover.cleared.some((cell) => cell)) continue;
     const block = laidOut(terrain, gridSize, gridType, liftOf(terrain));
-    const boxSides = block.outline.length === 4 && !block.hex;
+    const boxSides = block.isBox;
     const cut = cover && !cover.cleared.every((cell) => cell) && boxSides && !block.roof ? cover : null;
     const tile = terrainTileOf(terrain, gridSize);
+    const floor = storeyFloorOf(terrain);
     const tilePx = tile?.acrossPx ?? 0;
     const look = { tilePx, glass: !terrain.hasFaceImage };
     const tall = tile && tile.upPx !== tile.acrossPx ? { tileUpPx: tile.upPx } : {};
@@ -110,16 +120,20 @@ export function blockFacesOf(
     };
     const capOf = (id: string, outline: readonly SlopePoint[], zPx: number, facing: 'up' | 'down', url: string) => {
       const onBoard = outline.map((point) => toPoint(block.onBoard(point)));
+      const ofFloor = facing === 'up' && floor && boardBoxOf(floor.cols, floor.rows, gridSize, gridType);
       caps.push({
         id: `${terrain.identifier}:${id}`,
         outline: onBoard,
         zPx,
-        uvs: tile
-          ? onBoard.map((point) => ({ x: point.x / tile.acrossPx, y: -point.y / tile.upPx }))
-          : block.stretched(outline),
+        uvs: ofFloor
+          ? onBoard.map(({ x, y }) => ({ x: (x - ofFloor.x) / ofFloor.width, y: 1 - (y - ofFloor.y) / ofFloor.height }))
+          : tile
+            ? onBoard.map((point) => ({ x: point.x / tile.acrossPx, y: -point.y / tile.upPx }))
+            : block.stretched(outline),
         facing,
         pictureUrl: url,
         ...look,
+        ...(ofFloor ? { tilePx: 0 } : {}),
         ...capSheet,
         ...(facing === 'up' && block.topOnFloor && !block.roof ? { onFloor: true } : {}),
         ...(facing === 'up' && terrain.isGrid ? { gridded: true } : {}),
@@ -278,7 +292,8 @@ function along(from: SlopePoint, to: SlopePoint, part: number): SlopePoint {
 interface LaidOutBlock {
   /** The top's outline in the block's own frame, in pixels from the corner it is drawn from. */
   readonly outline: readonly SlopePoint[];
-  readonly hex: boolean;
+  /** Whether that is all it is wide and deep, and no patch of hexes nor a piece of a floor cut along a stair. */
+  readonly isBox: boolean;
   /** How wide and deep the block's own frame is, in pixels. */
   readonly width: number;
   readonly depth: number;
@@ -299,16 +314,18 @@ interface LaidOutBlock {
   stretched(points: readonly SlopePoint[]): TableWorldPoint[];
 }
 
-function laidOut(terrain: Terrain, gridSize: number, gridType: GridType, groundLiftPx: number): LaidOutBlock {
+function laidOut(terrain: DrawnBlock, gridSize: number, gridType: GridType, groundLiftPx: number): LaidOutBlock {
   const width = terrain.width * gridSize;
   const depth = terrain.depth * gridSize;
-  const outline = sheetOutline(terrainTopOutline(terrain, gridSize, gridType), width, depth);
+  const top = terrainTopOutline(terrain, gridSize, gridType);
+  const isBox = top.length === 4 && !floorCutOf(terrain);
+  const outline = isBox ? sheetOutline(top, width, depth) : top;
   const door = openDoorMotion(terrain, gridSize);
   const lift = (door?.lift ?? 0) + groundLiftPx;
   const topPx = terrainTopPx(terrain, gridSize) + lift;
   const basePx = topPx - terrain.height * gridSize;
   const roof = terrainSlopeRoofOf(terrain, gridSize, gridType);
-  const flat = terrain.height * gridSize < SHEET_LIFT_PX;
+  const flat = isFlatBlock(terrain, gridSize);
   const turn = (terrain.rotate * Math.PI) / 180;
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
@@ -316,13 +333,13 @@ function laidOut(terrain: Terrain, gridSize: number, gridType: GridType, groundL
   const middleY = terrain.location.y + depth / 2;
   return {
     outline,
-    hex: outline.length !== 4,
+    isBox,
     width,
     depth,
     basePx,
     topPx,
     flat,
-    thin: outline.length === 4 && (width < SHEET_LIFT_PX * 2 || depth < SHEET_LIFT_PX * 2),
+    thin: isBox && (width < SHEET_LIFT_PX * 2 || depth < SHEET_LIFT_PX * 2),
     topOnFloor: !flat && Math.abs(topPx - groundLiftPx) < SHEET_LIFT_PX,
     roof,
     onBoard(point) {
@@ -344,11 +361,9 @@ function laidOut(terrain: Terrain, gridSize: number, gridType: GridType, groundL
 
 /**
  * The outline of a rectangular block, its sides with no thickness between them stood apart by a hair
- * either way, so each faces out from the line it stands on rather than lying on the other; any other
- * outline as it is.
+ * either way, so each faces out from the line it stands on rather than lying on the other.
  */
 function sheetOutline(outline: SlopePoint[], width: number, depth: number): SlopePoint[] {
-  if (outline.length !== 4) return outline;
   const thinAcross = width < SHEET_LIFT_PX * 2;
   const thinDeep = depth < SHEET_LIFT_PX * 2;
   if (!thinAcross && !thinDeep) return outline;

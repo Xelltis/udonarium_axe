@@ -4,6 +4,7 @@ import { ShownPictureService } from '@axe/application/character/shown-picture.se
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { StrayEyesService } from '@axe/application/tabletop/stray-eyes.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
@@ -48,7 +49,7 @@ import {
   FOG_VEIL_COLOR,
   fogRules,
 } from '@axe/domain/tabletop/fog/fog-mode';
-import { computeVisibleCellsFor, VisibleCellsOptions } from '@axe/domain/tabletop/fog/visible-cells';
+import { computeVisibleCellsFor } from '@axe/domain/tabletop/fog/visible-cells';
 import { visibleCellsLightKey, VisibleCellsMemo, visionSourceKey } from '@axe/domain/tabletop/fog/visible-cells-memo';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
@@ -56,11 +57,22 @@ import { FLAT_GROUND, GroundSurface, groundSurfaceOf } from '@axe/domain/tableto
 import { SegmentIndexes } from '@axe/domain/tabletop/los/segment-index';
 import { groundHeightsOn } from '@axe/domain/tabletop/move/landing-height';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
+import { EyeStoreys, type EyeSurroundings } from '@axe/domain/tabletop/storeys/eye-storeys';
+import { floorSeenAt } from '@axe/domain/tabletop/storeys/floor-between';
+import { type ByStorey, cellsOnStorey } from '@axe/domain/tabletop/storeys/storey-cells';
+import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { standsInPlay, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { brightestCleared, CoverLighting, terrainCoverOf, TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
-import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
+import {
+  brightestCleared,
+  CoverLighting,
+  terrainCoverOf,
+  TerrainFogCover,
+  type TerrainFootprint,
+  terrainFootprintOf,
+} from '@axe/domain/tabletop/terrain-cover';
+import { terrainBasePx, terrainTopPx } from '@axe/domain/tabletop/terrain-height';
 import { seenByParty, tokenVisibleTo } from '@axe/domain/tabletop/token-sight';
 import {
   computeLightBeam,
@@ -82,6 +94,7 @@ import {
   type SceneLight,
   type SceneViewer,
   type SceneVisionSource,
+  type ShadowCaster,
   viewerShares,
   type VisionScene,
   type WallFace,
@@ -96,7 +109,6 @@ import {
   collectSegments,
   type PictureUrlOf,
 } from '@axe/domain/tabletop/vision-scene-assembly';
-import { collectBlockingCells } from '@axe/domain/tabletop/vision-scene-standing';
 import type { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 const GEOMETRY_THROTTLE_MS = 40;
@@ -120,8 +132,8 @@ interface CoverScope {
   readonly eyes: string;
   readonly viewer: SceneViewer;
   readonly grid: CellGrid | null;
-  readonly visible: CellBits | null;
-  readonly explored: CellBits | null;
+  readonly visible: ByStorey | null;
+  readonly explored: ByStorey | null;
   readonly clearedStaysLit: boolean;
 }
 
@@ -142,8 +154,8 @@ function sameCoverScope(a: CoverScope, b: CoverScope): boolean {
     a.viewer === b.viewer &&
     a.clearedStaysLit === b.clearedStaysLit &&
     sameCoverGrid(a.grid, b.grid) &&
-    sameCells(a.visible, b.visible) &&
-    sameCells(a.explored, b.explored)
+    sameByStorey(a.visible, b.visible) &&
+    sameByStorey(a.explored, b.explored)
   );
 }
 const RELEVANT_ALIASES = new Set([
@@ -192,14 +204,22 @@ function sameViewer(a: SceneViewer, b: SceneViewer): boolean {
   );
 }
 
-type VisionCells = { grid: CellGrid; perSource: Map<string, CellBits>; shared: CellBits } | null;
+/**
+ * The cells each pair of eyes reaches, and those the party's reach between them, told apart by storey where the table
+ * has more than one.
+ */
+type VisionCells = { grid: CellGrid; perSource: Map<string, CellBits>; shared: ByStorey } | null;
+
+function sameByStorey(a: ByStorey | null, b: ByStorey | null): boolean {
+  return a === b || (!!a && !!b && a.length === b.length && a.every((cells, at) => cells.equals(b[at])));
+}
 
 /** Whether two answers hold the very cells of the same eyes, which is what eyes that stood still are handed back. */
 function sameVisionCells(a: VisionCells, b: VisionCells): boolean {
   if (a === b) return true;
   if (!a || !b || a.grid !== b.grid || a.perSource.size !== b.perSource.size) return false;
   for (const [id, cells] of a.perSource) if (b.perSource.get(id) !== cells) return false;
-  return a.shared.equals(b.shared);
+  return sameByStorey(a.shared, b.shared);
 }
 
 function sameCells(a: CellBits | null, b: CellBits | null): boolean {
@@ -223,6 +243,7 @@ export class VisionService {
   }
   private readonly destroyRef = inject(DestroyRef);
   private readonly links = inject(PieceLinksService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly held = inject(HeldPlacesService);
   private readonly stray = inject(StrayEyesService);
   private readonly names = inject(PieceNameService);
@@ -406,8 +427,45 @@ export class VisionService {
     }
     const ground = this.raisedGround();
     const scene = assembleScene(table, characters, standing, this.characterAsSeen, ground, this.pictureUrlOf);
+    const floors = this.storeys.floors();
+    if (floors) {
+      scene.floors = floors;
+      scene.shadowCasters = scene.shadowCasters.map((caster) => this.shadowCasterStood(caster));
+    }
     return withStrayEyes(scene, this.stray.eyes());
   }
+
+  /** A thing throwing a shadow as high as it stands, on a table whose storeys lie over one another. */
+  private shadowCasterStood(caster: ShadowCaster): ShadowCaster {
+    const piece = this.characterAsSeen(caster.ownerId);
+    if (!piece) return caster;
+    const basePx = this.storeys.pointOf(piece).z;
+    const heightPx = basePx + caster.radiusPx * 2;
+    return { ...caster, segments: caster.segments.map((edge) => ({ ...edge, basePx, heightPx })) };
+  }
+
+  /**
+   * The scene as whoever looks down on the table has it: with the lamps left out that shine on another storey than the
+   * one met there, and the rest shining on the floor they hang over. The scene itself where nothing has more than one.
+   */
+  readonly sceneFromAbove = computed<VisionScene | null>(() => {
+    const scene = this.scene();
+    const floors = scene?.floors;
+    if (!scene || !floors) return scene;
+    const level = this.storeys.level();
+    const isMet = (caster: ShadowCaster) => {
+      const piece = this.characterAsSeen(caster.ownerId);
+      return !piece || this.storeys.isPieceInView(piece);
+    };
+    return {
+      ...scene,
+      lights: scene.lights
+        .filter((light) => this.storeys.isPointInView(light))
+        .map((light) => ({ ...light, floorPx: floorSeenAt(floors, light.x, light.y, level).topPx })),
+      visionSources: scene.visionSources.filter((eye) => this.storeys.isPointInView(eye)),
+      shadowCasters: scene.shadowCasters.filter(isMet),
+    };
+  });
 
   /** Every character, each read where the sight and the lights take it to stand (see `HeldPlacesService`). */
   private charactersAsSeen(): GameCharacter[] {
@@ -442,22 +500,29 @@ export class VisionService {
   });
 
   /**
-   * The cells a sight-stopping wall stands on: how high the tallest reaches, and how low the lowest hangs.
-   *
-   * A cell nothing is standing on is ground, and a block hanging clear of the floor leaves
-   * the ground under it just as walkable. Both ends are wanted, since which of them answers
-   * turns on where the eye is: over the roof, under the arch, or up against the face.
+   * The eyes on the table by the storey each is on, with the cells a sight-stopping wall stands on there.
    *
    * Kept with the walls rather than with the scene, so that a piece walking about does not
    * cut every terrain on the table into cells again.
    */
-  readonly blockingCells = computed<{ cells: CellBits; tops: Float32Array; bases: Float32Array } | null>(() => {
+  private readonly eyeStoreys = computed<EyeStoreys | null>(() => {
     this.standingEpoch();
     const grid = this.cellGrid();
     const table = this.currentTable();
     if (!grid || !table) return null;
-    return collectBlockingCells(table.terrains, grid, this.raisedGround());
+    const [ground, heights] = [this.raisedGround(), this.groundHeights()];
+    return new EyeStoreys({ floors: this.storeys.floors(), grid, blocks: table.terrains, ground, heights });
   });
+
+  /** What an eye is in the middle of, for working out the cells it reaches. */
+  surroundingsOf(eye: SceneVisionSource): EyeSurroundings {
+    return this.eyeStoreys()?.surroundingsOf(eye) ?? {};
+  }
+
+  /** The cells of the storeys as they lie over one another where this seat looks down on the table. */
+  private seenFromAbove(by: ByStorey): CellBits {
+    return this.eyeStoreys()?.seenFrom(by, this.storeys.level()) ?? by[0];
+  }
 
   /** How high the raised ground stands under the middle of each cell of the fog, or null where it is flat. */
   private readonly groundHeights = computed<Float64Array | null>(() => {
@@ -484,31 +549,12 @@ export class VisionService {
       const scene = this.scene();
       const grid = this.cellGrid();
       const indexes = this.sightIndexes();
-      const table = this.currentTable();
-      if (!scene || !grid || !indexes || !table || !this.active()) return null;
+      const eyes = this.eyeStoreys();
+      if (!scene || !grid || !indexes || !eyes || !this.active()) return null;
       return perfTimed('cells', () => {
-        const standing = this.blockingCells();
-        const options: VisibleCellsOptions = {
-          scene,
-          grid,
-          indexes,
-          blocking: standing?.cells,
-          blockingTops: standing?.tops,
-          blockingBases: standing?.bases,
-          groundHeights: this.groundHeights(),
-        };
-        const surroundings = [
-          grid,
-          indexes,
-          scene.lightSegments,
-          standing?.cells,
-          standing?.tops,
-          standing?.bases,
-          options.groundHeights,
-          visibleCellsLightKey(scene),
-        ];
+        const lightKey = visibleCellsLightKey(scene);
         const perSource = new Map<string, CellBits>();
-        const shared = new CellBits(cellCount(grid));
+        const partys: [SceneVisionSource, CellBits][] = [];
         const players = this.partyOwnerIds(scene.visionSources);
         const viewer = this.viewer();
         const shown = this.shownVisionIds();
@@ -516,67 +562,89 @@ export class VisionService {
           const party = isPartyEye(source, players);
           const wanted = party || shown.has(source.sourceId) || viewerShares(viewer, source.owner, source.partyId);
           if (!wanted) continue;
+          const around = eyes.surroundingsOf(source);
+          const { blocking, blockingTops, blockingBases, groundHeights } = around;
+          const surroundings = [
+            ...[grid, indexes, scene.lightSegments, scene.floors],
+            ...[blocking, blockingTops, blockingBases, groundHeights, lightKey],
+          ];
           const cells = this.cellsMemo.recall(source.sourceId, visionSourceKey(source), surroundings, () => {
             perfCounters.bump(PERF_VISION_CELLS_MISS);
-            return computeVisibleCellsFor(source, options);
+            return computeVisibleCellsFor(source, { scene, grid, indexes, ...around });
           });
           perSource.set(source.sourceId, cells);
-          if (party) shared.or(cells);
+          if (party) partys.push([source, cells]);
         }
         this.cellsMemo.keepOnly(new Set(scene.visionSources.map((source) => source.sourceId)));
-        return { grid, perSource, shared };
+        return { grid, perSource, shared: eyes.reachedBy(partys) };
       });
     },
     { equal: sameVisionCells }
   );
 
   /** Null when the reader has no eyes of their own, which is when nothing is cut back to them. */
-  private readonly viewerCells = computed<CellBits | null>(
+  private readonly viewerCells = computed<ByStorey | null>(
     () => {
       const cells = this.visionCells();
       const scene = this.scene();
       if (!cells || !scene) return null;
       const viewer = this.viewer();
       if (viewer.isGameMaster) return null;
-      const mine = new CellBits(cellCount(cells.grid));
-      let any = false;
+      const mine: [SceneVisionSource, CellBits][] = [];
       for (const source of scene.visionSources) {
         if (!isOwnEye(viewer, source)) continue;
         const own = cells.perSource.get(source.sourceId);
-        if (!own) continue;
-        mine.or(own);
-        any = true;
+        if (own) mine.push([source, own]);
       }
-      return any ? mine : null;
+      return mine.length > 0 ? (this.eyeStoreys()?.reachedBy(mine) ?? null) : null;
     },
-    { equal: sameCells }
+    { equal: sameByStorey }
   );
 
-  readonly sharedVisibleCells = computed<{ grid: CellGrid; cells: CellBits } | null>(() => {
+  /** The cells the party's eyes reach between them, those of each storey by themselves. */
+  readonly partyCells = computed<{ readonly grid: CellGrid; readonly cells: ByStorey } | null>(() => {
     const cells = this.visionCells();
     return cells ? { grid: cells.grid, cells: cells.shared } : null;
   });
 
+  readonly sharedVisibleCells = computed<{ grid: CellGrid; cells: CellBits } | null>(() => {
+    const cells = this.visionCells();
+    return cells ? { grid: cells.grid, cells: this.seenFromAbove(cells.shared) } : null;
+  });
+
+  /** The ground the party has been shown, as this seat looks down on it; null where the table keeps no fog. */
   readonly exploredCells = computed<CellBits | null>(
+    () => {
+      const explored = this.exploredByStorey();
+      return explored && this.seenFromAbove(explored);
+    },
+    { equal: sameCells }
+  );
+
+  /** The same of each storey by itself. */
+  private readonly exploredByStorey = computed<ByStorey | null>(
     () => {
       const cells = this.visionCells();
       const table = this.currentTable();
       if (!cells || !table || !table.fogEnabled) return null;
-      const explored = cells.shared.copy();
+      const explored = cells.shared.map((storey) => storey.copy());
       if (fogRules(table.fogMode).remembersGround) {
         this.objectChange.collectionOf('fog-memory')();
         const memory = fogMemoryOn(table);
         if (memory) {
           this.objectChange.versionOf(memory.identifier)();
-          explored.or(memory.read(cells.grid));
+          memory.readStoreys(cells.grid, explored.length).forEach((known, at) => explored[at].or(known));
         }
       }
       return explored;
     },
-    { equal: sameCells }
+    { equal: sameByStorey }
   );
 
-  readonly overlayVision = computed<OverlayVision | undefined>(() => {
+  readonly overlayVision = computed<OverlayVision | undefined>(() => this.visionOf((by) => this.seenFromAbove(by)));
+
+  /** What this reader sees and remembers, the cells of the storeys told as one by `of`. */
+  private visionOf(of: (by: ByStorey) => CellBits): OverlayVision | undefined {
     const cells = this.visionCells();
     const table = this.currentTable();
     if (!cells || !table) return undefined;
@@ -584,14 +652,15 @@ export class VisionService {
     const isGameMaster = this.viewer().isGameMaster;
     const dim = isGameMaster ? FOG_GM_ALPHA_FACTOR : 1;
     const rules = fogRules(table.fogMode);
-    const explored = this.exploredCells() ?? cells.shared;
+    const known = this.exploredByStorey();
+    const explored = of(known ?? cells.shared);
     // Ground the party has taken is held in plain sight: it counts as seen, so no veil falls
     // back over it and the light it was cleared under is not asked about again. Not for the
     // game master, who is shown the board as it stands rather than as the party holds it.
     const held = table.fogEnabled && rules.clearedStaysLit && !isGameMaster;
     return {
       grid: cells.grid,
-      visible: held ? explored : (own ?? cells.shared),
+      visible: held ? explored : of(own ?? cells.shared),
       explored,
       clipReveals: held ? true : own !== null,
       fogEnabled: table.fogEnabled,
@@ -603,7 +672,12 @@ export class VisionService {
       rememberSeen: table.fogEnabled && rules.remembersGround,
       clearedStaysLit: held,
     };
-  });
+  }
+
+  /** What this reader sees and remembers of one storey. */
+  private visionOn(storey: number): OverlayVision | undefined {
+    return this.storeys.floors() ? this.visionOf((by) => cellsOnStorey(by, storey)) : this.overlayVision();
+  }
 
   /**
    * The pieces the party can see between them right now, by identifier.
@@ -621,7 +695,8 @@ export class VisionService {
       this.objectChange.versionOf(character.identifier)();
       const centre = pieceCentreOf(this.held.asSeen(character), scene.gridSize);
       const cell = cellIndexAt(cells.grid, centre.x, centre.y);
-      if (cell >= 0 && cells.shared.get(cell)) found.add(character.identifier);
+      if (cell < 0) continue;
+      if (cellsOnStorey(cells.shared, this.storeys.storeyOf(character)).get(cell)) found.add(character.identifier);
     }
     return found;
   });
@@ -661,7 +736,21 @@ export class VisionService {
     const scene = this.scene();
     if (!scene?.fogEnabled || !object.isVisibleOnTable || surfaceOf(object) !== 'floor') return false;
     const half = (scene.gridSize * Math.max(sizeCells, 0.25)) / 2;
-    return this.isHiddenByFog(object.location.x + half, object.location.y + half);
+    const storey = this.storeys.storeyOf(object);
+    return this.isHiddenByFog(object.location.x + half, object.location.y + half, storey);
+  }
+
+  /**
+   * Whether a thing standing on the floor is kept from this seat's view of the table: by the fog, or by the building it
+   * stands in, on a storey this seat is not shown or under the floor of one it is.
+   */
+  isPieceOutOfView(object: TabletopObject, sizeCells = 1): boolean {
+    return !this.storeys.isPieceInView(object) || this.isPieceHiddenByFog(object, sizeCells);
+  }
+
+  /** Whether a character is in this seat's view of the table: one it can see, that the building it stands in does not cover. */
+  isTokenInView(character: GameCharacter): boolean {
+    return this.storeys.isPieceInView(this.links.seenAs(character)) && this.isTokenVisible(character);
   }
 
   /**
@@ -671,9 +760,55 @@ export class VisionService {
    * for a block put on a wall or a board.
    */
   isTerrainHiddenByFog(terrain: Terrain): boolean {
+    if (!this.cutsBlocks()) return false;
+    const scope = this.fogScope();
+    const version = this.objectChange.versionOf(terrain.identifier)();
+    const { x, y } = terrain.location;
+    const told = this.fogTold.get(terrain);
+    // Where it stands is compared as well: one a hand carries is moved before the change to it is told of.
+    if (told?.scope === scope && told.version === version && told.x === x && told.y === y) return told.isHidden;
     const cover = this.terrainFogCover(terrain);
-    return cover !== null && !cover.cleared.some((cell) => cell);
+    const isHidden = cover !== null && !cover.cleared.some((cell) => cell);
+    this.fogTold.set(terrain, { scope, version, x, y, isHidden });
+    return isHidden;
   }
+
+  /**
+   * Whether the fog keeps any block of this table from this seat, whole or in part. Told apart from what it keeps, so
+   * that where it keeps nothing, what hangs on it stays as it is while pieces walk and the lamps and sights go with them.
+   */
+  private readonly cutsBlocks = computed(
+    () =>
+      this.active() &&
+      !this.viewer().isGameMaster &&
+      this.scene()?.fogEnabled === true &&
+      this.visionCells() !== null &&
+      this.exploredByStorey() !== null
+  );
+
+  /** The cells of a terrain as {@link terrainFogCover} has them, for cutting it to alone: null where no fog cuts any. */
+  terrainFogCut(terrain: Terrain): TerrainFogCover | null {
+    return this.cutsBlocks() ? this.terrainFogCover(terrain) : null;
+  }
+
+  /**
+   * What was told of each block by {@link isTerrainHiddenByFog}, and when: it is asked of every block of the table with
+   * every frame the view moves in, by what is laid over the canvas, and hangs on nothing of the view.
+   */
+  private readonly fogTold = new WeakMap<
+    Terrain,
+    {
+      readonly scope: object;
+      readonly version: number;
+      readonly x: number;
+      readonly y: number;
+      readonly isHidden: boolean;
+    }
+  >();
+  /** All that answer hangs on but the block itself, as one object that is new whenever any of it is. */
+  private readonly fogScope = computed<object>(() => ({
+    of: [this.active(), this.scene(), this.visionCells(), this.viewer(), this.exploredByStorey(), this.coverScope()],
+  }));
 
   /**
    * Whether the fog lies over the whole of a box laid on the floor and turned about its middle, as a
@@ -792,12 +927,16 @@ export class VisionService {
     // still read their light cell by cell, or a long wall is answered for by its middle and
     // a wide one by ground beyond its own edge.
     const gm = this.viewer().isGameMaster;
-    const explored = !gm && scene.fogEnabled ? this.exploredCells() : null;
-    if (!gm && scene.fogEnabled && !explored) return null;
+    const known = !gm && scene.fogEnabled ? this.exploredByStorey() : null;
+    if (!gm && scene.fogEnabled && !known) return null;
+    const storey = storeyOf(terrain);
+    const explored = known && cellsOnStorey(known, storey);
+    // What is built on a storey is lit over the floor of that, as it is not through it.
+    if (storey > 1 && planeZ <= 0) planeZ = terrainBasePx(terrain, scene.gridSize) + 1;
 
     const grid = cells.grid;
-    const cols = Math.max(1, Math.round(terrain.width));
-    const rows = Math.max(1, Math.round(terrain.depth));
+    const footprint = terrainFootprintOf(terrain, grid.sizePx);
+    const { cols, rows } = footprint;
     const memoKey = this.coverScope();
     let byTerrain = this.coverMemo.get(memoKey);
     if (!byTerrain) {
@@ -808,7 +947,7 @@ export class VisionService {
     const held = byTerrain.get(key);
     if (held) return held;
     perfCounters.bump(PERF_TERRAIN_COVER_MISS);
-    const built = this.coverOf(terrain, grid, explored, cols, rows, planeZ);
+    const built = this.coverOf(terrain, grid, explored, footprint, planeZ);
     byTerrain.set(key, built);
     return built;
   }
@@ -826,7 +965,7 @@ export class VisionService {
     () => {
       const scene = this.scene();
       const viewer = this.viewer();
-      const fog = this.overlayVision();
+      const cells = this.visionCells();
       return {
         active: this.active(),
         lights: scene ? visibleCellsLightKey(scene) : '',
@@ -837,10 +976,10 @@ export class VisionService {
         walls: this.standingEpoch(),
         eyes: scene && !viewer.isGameMaster ? ownedSources(scene, viewer).map(visionSourceKey).join('|') : '',
         viewer,
-        grid: this.visionCells()?.grid ?? null,
-        visible: fog?.visible ?? null,
-        explored: this.exploredCells(),
-        clearedStaysLit: fog?.clearedStaysLit ?? false,
+        grid: cells?.grid ?? null,
+        visible: this.viewerCells() ?? cells?.shared ?? null,
+        explored: this.exploredByStorey(),
+        clearedStaysLit: this.overlayVision()?.clearedStaysLit ?? false,
       };
     },
     { equal: sameCoverScope }
@@ -850,24 +989,22 @@ export class VisionService {
     terrain: Terrain,
     grid: CellGrid,
     explored: CellBits | null,
-    cols: number,
-    rows: number,
+    footprint: TerrainFootprint,
     planeZ = 0
   ): TerrainFogCover {
     const viewer = this.viewer();
-    const fog = this.overlayVision();
+    const fog = this.visionOn(storeyOf(terrain));
     const lighting: CoverLighting = {
       scene: this.scene(),
       seenScene: () => this.seenScene(),
       viewer,
-      blocking: this.blockingCells()?.cells ?? null,
+      blocking: this.eyeStoreys()?.upTo(storeyOf(terrain)).blocking ?? null,
       // The game master sees every cell; a reader sees what the fog says they see.
       // Nothing to ask where the table keeps no fog: an empty set answers "nowhere is in sight",
       // which held every face of every block at the bare darkness however well a lamp lit it.
       visible: viewer.isGameMaster ? null : (fog?.visible ?? null),
       litExplored: fog?.clearedStaysLit ? fog.explored : null,
     };
-    const footprint = { x: terrain.location.x, y: terrain.location.y, rotate: terrain.rotate, cols, rows };
     return terrainCoverOf(lighting, grid, explored, footprint, planeZ);
   }
 
@@ -875,13 +1012,14 @@ export class VisionService {
    * Whether a point on the table is under ground the party has not explored yet.
    *
    * Never for the game master, and never where there is no fog to read or the point is off the
-   * grid.
+   * grid. Asked of what is met there from where this seat looks down, unless a storey is told.
    */
-  isHiddenByFog(x: number, y: number): boolean {
+  isHiddenByFog(x: number, y: number, storey?: number): boolean {
     if (this.viewer().isGameMaster) return false;
-    const explored = this.exploredCells();
+    const known = this.exploredByStorey();
     const cells = this.visionCells();
-    if (!explored || !cells) return false;
+    if (!known || !cells) return false;
+    const explored = storey === undefined ? this.exploredCells()! : cellsOnStorey(known, storey);
     return isUnexploredAt({ grid: cells.grid, explored }, x, y);
   }
 
@@ -1039,7 +1177,8 @@ export class VisionService {
     if (!table) return { lights: [], gridSize: 50 };
     const lights = collectLights(table, this.charactersAsSeen(), table.gridSize, this.characterAsSeen);
     const scene = this.scene();
-    const seen = scene && this.active() ? lights.filter((light) => this.lightIsSeen(scene, light)) : lights;
+    const met = this.storeys.floors() ? lights.filter((light) => this.storeys.isPointInView(light)) : lights;
+    const seen = scene && this.active() ? met.filter((light) => this.lightIsSeen(scene, light)) : met;
     return { lights: seen, gridSize: table.gridSize };
   }
 
@@ -1049,7 +1188,7 @@ export class VisionService {
    * While darkness or fog is on, lights this reader cannot see are left out.
    */
   lightBeams(): LightBeam[] {
-    return this.recall('beams', () => {
+    return this.recall(`beams:${this.storeys.level()}`, () => {
       const beams: LightBeam[] = [];
       for (const light of this.emissiveLights().lights) {
         const beam = computeLightBeam(light);
@@ -1065,7 +1204,7 @@ export class VisionService {
    * While darkness or fog is on, lights this reader cannot see are left out.
    */
   lightGlows(): LightGlow[] {
-    return this.recall('glows', () => {
+    return this.recall(`glows:${this.storeys.level()}`, () => {
       const { lights, gridSize } = this.emissiveLights();
       const glows: LightGlow[] = [];
       for (const light of lights) {
@@ -1102,7 +1241,7 @@ export class VisionService {
         scene: () => (this.active() ? this.scene() : null),
         viewer,
         found: () => this.foundPieces(),
-        fog: () => this.overlayVision(),
+        fog: () => this.visionOn(this.storeys.storeyOf(judged)),
         pointVisible: (x, y, z) => {
           const scene = this.scene();
           return !scene || this.recall(`tok:${x}:${y}:${z}`, () => isPointVisible(scene, x, y, viewer, z));
@@ -1194,10 +1333,15 @@ export class VisionService {
       {
         scene: this.scene(),
         found: () => this.foundPieces(),
-        cells: () => this.visionCells(),
+        cells: () => {
+          const cells = this.visionCells();
+          return cells && { grid: cells.grid, shared: cellsOnStorey(cells.shared, this.storeys.storeyOf(character)) };
+        },
         explored: () => {
           const table = this.currentTable();
-          return table?.fogEnabled && fogRules(table.fogMode).remembersGround ? this.exploredCells() : null;
+          const known = this.exploredByStorey();
+          if (!known || !table?.fogEnabled || !fogRules(table.fogMode).remembersGround) return null;
+          return cellsOnStorey(known, this.storeys.storeyOf(character));
         },
         playersSide: (piece) => this.isPlayersSide(piece),
       },

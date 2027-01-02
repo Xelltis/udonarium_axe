@@ -1,3 +1,4 @@
+import { storeyFloorsAmong } from '@axe/domain/tabletop/storeys/floor-between';
 import type {
   SceneLight,
   SceneViewer,
@@ -148,5 +149,31 @@ describe('objectBrightnessFor()', () => {
     expect(objectBrightnessFor(half, player, 150, 0, 0)).toBeCloseTo(0.7);
     expect(objectBrightnessFor(half, player, 500, 0, 0)).toBe(0);
     expect(objectBrightnessFor(scene({ darknessLevel: 0.5 }), player, 500, 0, 0)).toBeCloseTo(0.5);
+  });
+});
+
+describe('through the floor of an upper storey', () => {
+  /** A floor two cells up that ends a little past the middle of the board. */
+  const floors = storeyFloorsAmong([
+    { storey: 2, topPx: 100, footPx: 87.5, minX: -200, minY: -200, maxX: 60, maxY: 200 },
+  ]);
+  const upstairs = source({ z: 125 });
+
+  it('is not seen, though it is past the edge of the floor and all over it', () => {
+    const lit = scene({ darknessEnabled: false, floors });
+
+    expect(isPointVisibleFrom(lit, 40, 0, [upstairs], 25)).toBe(false);
+    expect(isPointVisibleFrom(lit, 40, 0, [upstairs], 125)).toBe(true);
+    expect(isPointVisibleFrom(lit, 400, 0, [upstairs], 25)).toBe(true);
+    expect(isPointVisibleFrom(scene({ darknessEnabled: false }), 40, 0, [upstairs], 25)).toBe(true);
+  });
+
+  it('is not lit, but by a lamp nothing stops', () => {
+    const lamp = light({ z: 125 });
+
+    expect(objectLightLevel(scene({ floors, lights: [lamp] }), 20, 0, 0, true, 0)).toBe(0);
+    expect(objectLightLevel(scene({ floors, lights: [lamp] }), 20, 0, 0, true, 100)).toBe(1);
+    const through = light({ z: 125, ignoreOcclusion: true });
+    expect(objectLightLevel(scene({ floors, lights: [through] }), 20, 0, 0, true, 0)).toBeGreaterThan(0);
   });
 });

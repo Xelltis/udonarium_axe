@@ -12,6 +12,7 @@ import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor, standWall } from '@axe/testing/upper-storey';
 
 const GRID = 50;
 
@@ -73,6 +74,54 @@ describe('PieceArrangeService', () => {
     const { col, row } = cellColRow(grid(), pieceCellOf(grid(), character, GRID));
     return [col, row];
   };
+
+  describe('on a table whose building has an upper storey', () => {
+    const FLOOR_PX = 2 * GRID;
+
+    beforeEach(() => {
+      layUpperFloor(table, { col: 4, row: 4, width: 4, height: 3 });
+      standWall(table, { col: 5, row: 4, width: 1, height: 1 }, 2);
+    });
+
+    afterEach(() => {
+      for (const terrain of [...table.terrains]) terrain.destroy();
+    });
+
+    it('lines them up on the floor seen where it is pressed, among the walls and the pieces of that storey alone', () => {
+      pieceAt('below', 4, 4);
+      const above = pieceAt('above', 6, 4);
+      above.posZ = FLOOR_PX;
+      const chosen = [pieceAt('a', 0, 0), pieceAt('b', 1, 0)];
+
+      service.arrangeAt(pressAt(4, 4), chosen);
+
+      expect(chosen.map(cellOf)).toEqual([
+        [4, 4],
+        [7, 4],
+      ]);
+      expect(chosen.map(({ posZ }) => posZ)).toEqual([FLOOR_PX, FLOOR_PX]);
+
+      service.arrangeAt(pressAt(12, 4), chosen);
+      expect(chosen.map(({ posZ }) => posZ)).toEqual([0, 0]);
+    });
+
+    it('shifts those standing on one another apart on the storey they are on, off none of its edges', () => {
+      const big = pieceAt('big', 4, 4);
+      const [one, two] = [pieceAt('one', 7, 6), pieceAt('two', 7, 6)];
+      for (const piece of [one, two]) piece.posZ = FLOOR_PX;
+      const under = pieceAt('under', 7, 6);
+
+      expect(service.shiftApart()).toEqual({ moved: 1, left: 0 });
+
+      expect([cellOf(big), cellOf(one), cellOf(under)]).toEqual([
+        [4, 4],
+        [7, 6],
+        [7, 6],
+      ]);
+      const [col, row] = cellOf(two);
+      expect([col >= 4 && col < 8, row >= 4 && row < 7, two.posZ]).toEqual([true, true, FLOOR_PX]);
+    });
+  });
 
   describe('lining up the pieces chosen', () => {
     it('lines them up from the cell pressed in the order they stand, and says how many', () => {

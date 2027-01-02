@@ -32,7 +32,7 @@ export class LightSlotsService {
   /** The lights that throw shadows of their own now, best first; none where the table is not dark. */
   readonly lights = computed<readonly SceneLight[]>(
     () => {
-      const scene = this.vision.scene();
+      const scene = this.vision.sceneFromAbove();
       this.camera.version();
       this.afresh();
       if (!scene?.darknessEnabled) {

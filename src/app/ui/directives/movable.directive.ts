@@ -8,6 +8,7 @@ import {
   inject,
   input,
   output,
+  untracked,
 } from '@angular/core';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerCoordinate, PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -15,6 +16,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeEvent, ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
+import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
@@ -43,7 +45,6 @@ import {
   wheelSpin,
 } from '@axe/ui/directives/movable-helpers';
 import {
-  dragPointer2d,
   handleContextMenu,
   handleInputEnd,
   handleInputMove,
@@ -108,6 +109,7 @@ export class MovableDirective implements MovableInteractionContext {
   private readonly tabletopOverlap = inject(TabletopOverlapService);
   private readonly tablePick = inject(TablePickService);
   private readonly tableSurfaces = inject(TableSurfaceService);
+  private readonly standingGround = inject(StandingGroundService);
   private readonly transient = inject(TransientPlacementService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly dock = inject(PanelDockService);
@@ -124,6 +126,7 @@ export class MovableDirective implements MovableInteractionContext {
     floorOnly: () => this.floorOnly,
     gridSize: () => this.tableGridSize(),
     gridType: () => this.tableSelecter.viewTable?.gridType ?? GridType.SQUARE,
+    ground: () => untracked(this.standingGround.surface),
   });
 
   private static layerHash: { [layerName: string]: MovableLayerItem[] } = {};
@@ -382,6 +385,16 @@ export class MovableDirective implements MovableInteractionContext {
     return this.footing.supportZ(centerX, centerY);
   }
 
+  /** Where the held piece comes to stand under a point of the screen, on a table it goes up and down on; null on any other. */
+  heldUnder({ x, y }: { readonly x: number; readonly y: number }): { x: number; y: number; z: number } | null {
+    return this.footing.heldUnder((height) => this.coordinateService.boardPointAtHeight(x, y, height));
+  }
+
+  /** How high over its face the held piece is drawn. */
+  heldAt(): number {
+    return this.footing.heldAt();
+  }
+
   private readonly onWheelWhileGrabbed = (e: WheelEvent) => this.liftByWheel(e);
 
   private liftByWheel(e: WheelEvent): void {
@@ -394,8 +407,7 @@ export class MovableDirective implements MovableInteractionContext {
     const spin = wheelSpin(e);
     if (!self || spin === 0) return;
     if (e.shiftKey && this.footing.sendAloft(self, spin < 0)) return;
-    const center = () => this.coordinateService.convertToFace(dragPointer2d(this), this.currentSurface());
-    if (!this.footing.stepLevel(self, center, spin < 0)) return;
+    if (!this.footing.stepLevel(self, spin < 0)) return;
     this.onInputMoveNow(e);
   }
 

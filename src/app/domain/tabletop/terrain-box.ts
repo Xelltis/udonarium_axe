@@ -1,5 +1,7 @@
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { type CellGrid, forEachCellInBox } from '@axe/domain/tabletop/fog/cell-grid';
 import { rectangleSegments } from '@axe/domain/tabletop/los/segments';
+import { floorCutOf, isOnCut } from '@axe/domain/tabletop/storeys/storey-tag';
 import type { Terrain } from '@axe/domain/tabletop/terrain';
 
 export interface TerrainBox {
@@ -102,13 +104,16 @@ export function turnedBoxCovers(box: TerrainBox, rotateDeg: number, x: number, y
  * Whether a point of the table lies on the ground a block stands on, turned as the block is.
  *
  * Unlike {@link terrainBoxOf}, a block turned off the square does not cover the corners of the
- * box that holds it.
+ * box that holds it, nor does a piece of a floor cut to what a stair leaves of its cell cover the stair.
  */
-export function terrainCovers(terrain: Terrain, gridSize: number, x: number, y: number): boolean {
+export function terrainCovers(terrain: DrawnBlock, gridSize: number, x: number, y: number): boolean {
   const left = terrain.location.x;
   const top = terrain.location.y;
   const box = { minX: left, minY: top, maxX: left + terrain.width * gridSize, maxY: top + terrain.depth * gridSize };
-  return turnedBoxCovers(box, terrain.rotate, x, y);
+  const cut = floorCutOf(terrain);
+  if (!cut) return turnedBoxCovers(box, terrain.rotate, x, y);
+  const point = unturnedPoint((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, terrain.rotate, x, y);
+  return isOnCut(cut, (point.x - left) / gridSize, (point.y - top) / gridSize);
 }
 
 /**
@@ -131,7 +136,7 @@ export function forEachCellUnderTurnedBox(
 /** Calls back for every cell whose middle a block covers, as the ground under it is read: the cell and its middle. */
 export function forEachCellUnder(
   grid: CellGrid,
-  terrain: Terrain,
+  terrain: DrawnBlock,
   visit: (index: number, cx: number, cy: number) => void
 ): void {
   const box = terrainBoxOf(terrain, grid.sizePx);

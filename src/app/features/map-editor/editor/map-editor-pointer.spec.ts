@@ -1,4 +1,4 @@
-import { CellLayer, FreehandLayer, ShapeLayer, StampLayer } from '@axe/domain/map-editor/scene';
+import { CellLayer, createLayer, FreehandLayer, ShapeLayer, StampLayer } from '@axe/domain/map-editor/scene';
 import { MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-gesture';
 import { MapEditorPointer, MapEditorPointerHost } from '@axe/features/map-editor/editor/map-editor-pointer';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
@@ -59,9 +59,54 @@ describe('MapEditorPointer', () => {
     });
   });
 
+  describe('painting free of the cells', () => {
+    const along = (...points: [number, number][]) => {
+      const { cellPx } = state.current;
+      const [first, ...rest] = points.map(([x, y]) => ({ x: x * cellPx, y: y * cellPx }));
+      pointer.down(first);
+      for (const point of rest) pointer.move(point);
+      pointer.up();
+    };
+    const strokes = () => layersOf<CellLayer>('cell').map((layer) => (layer.strokes ?? []).length);
+
+    it('lays one stroke along the way of the hand, as wide as the brush and in its fill, as one step', () => {
+      state.tool.set('cellPaint');
+      state.softRadius.set(1.5);
+      along([2, 2], [4, 2], [6, 5]);
+
+      const [layer] = layersOf<CellLayer>('cell');
+      expect(layer.strokes).toMatchObject([{ radius: 1.5, fill: state.currentFill(), points: [2, 2, 4, 2, 6, 5] }]);
+      expect(Object.keys(layer.cells)).toEqual([]);
+      state.undo();
+      expect(strokes().every((count) => count === 0)).toBe(true);
+    });
+
+    it('wipes paint off the layer that shows there, though another lies over it elsewhere', () => {
+      state.tool.set('cellPaint');
+      along([2, 2], [4, 2]);
+      const over = createLayer('cell', 'over') as CellLayer;
+      state.applyCommitted((scene) => scene.layers.push({ ...over, cells: { '9,9': state.currentFill() } }));
+      state.activeLayerId.set(over.id);
+
+      state.tool.set('cellErase');
+      along([2, 2], [3, 2]);
+      expect(strokes()).toEqual([2, 0]);
+      expect(layersOf<CellLayer>('cell')[0].strokes?.[1].fill).toBeNull();
+      along([15, 2], [16, 2]);
+      expect(strokes()).toEqual([2, 0]);
+
+      state.paintsSoft.set(false);
+      along([2.5, 2.5]);
+      expect(layersOf<CellLayer>('cell')[0].after).toEqual({ '2,2': 2 });
+      along([9.5, 9.5]);
+      expect(Object.keys(layersOf<CellLayer>('cell')[1].cells)).toEqual([]);
+    });
+  });
+
   describe('painting cells', () => {
     it('paints every cell a drag crosses, each once, and keeps the stroke as one step', () => {
       state.tool.set('cellPaint');
+      state.paintsSoft.set(false);
       const cellPx = state.current.cellPx;
       const paint = vi.spyOn(state, 'paintCell');
 

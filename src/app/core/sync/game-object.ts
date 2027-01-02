@@ -168,6 +168,7 @@ export class GameObject {
    * once when the outermost batch ends.
    */
   update() {
+    ObjectStore.instance.noteChange(this.aliasName);
     GameObject.watcher?.touched(this);
     if (GameObject.batching > 0) {
       if (!this.batchPending) {
@@ -213,6 +214,7 @@ export class GameObject {
       this.context.majorVersion = context.majorVersion;
       this.context.minorVersion = context.minorVersion;
       this.context.syncData = context.syncData;
+      ObjectStore.instance.noteChange(this.aliasName);
     }
   }
 

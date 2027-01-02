@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -8,6 +9,8 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { TableTriggerOverlayComponent } from '@axe/features/tabletop/table-trigger-overlay/table-trigger-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
+import { Z_OFFSET_MASK_PX } from '@axe/ui/tabletop/z-offset';
 
 describe('TableTriggerOverlayComponent', () => {
   let fixture: ComponentFixture<TableTriggerOverlayComponent>;
@@ -57,6 +60,20 @@ describe('TableTriggerOverlayComponent', () => {
     fixture.detectChanges();
 
     expect(canvas()).not.toBeNull();
+  });
+
+  it('draws the ground of its own storey alone, level at the height of the floor of that', () => {
+    layUpperFloor(table, { col: 0, row: 0, width: 10, height: 10 });
+    const upstairs = trap(true);
+    upstairs.storey = '2';
+    fixture.detectChanges();
+    expect(canvas()).toBeNull();
+
+    fixture.componentRef.setInput('storey', 2);
+    fixture.detectChanges();
+    expect(canvas()!.style.transform).toBe(`translateZ(${100 + Z_OFFSET_MASK_PX}px)`);
+    const [laid] = TestBed.inject(FloorCanvasesService).all();
+    expect(laid).toMatchObject({ id: 'trigger-2', heightPx: 100 + Z_OFFSET_MASK_PX, isLevel: true });
   });
 
   it("keeps a hidden trap off every screen but the master's", () => {

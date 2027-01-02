@@ -2,7 +2,12 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { SlopeSide } from '@axe/domain/tabletop/terrain-slope';
-import { terrainLeanAt, terrainTopOutline, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
+import {
+  hasLevelTop,
+  terrainLeanAt,
+  terrainTopOutline,
+  terrainTopPxAt,
+} from '@axe/domain/tabletop/terrain-slope-surface';
 
 const GRID = 50;
 
@@ -29,6 +34,18 @@ describe('the surface of a sloping block', () => {
 
       expect(terrainTopPxAt(terrain, GRID, GridType.SQUARE, 0, 0)).toBe(100);
       expect(terrainTopPxAt(terrain, GRID, GridType.SQUARE, 100, 100)).toBe(100);
+    });
+
+    it('stands at the floor of a step with furniture on it, and not on top of that', () => {
+      const terrain = block([], { x: 0, y: 0 }, 2, 1);
+      terrain.altitude = 1;
+      terrain.modelIdentifier = 'prop_tatamiCounter';
+
+      expect(hasLevelTop(terrain, GRID, GridType.SQUARE)).toBe(false);
+      expect(terrainTopPxAt(terrain, GRID, GridType.SQUARE, 50, 50)).toBeCloseTo(50 + 50 * 0.33);
+      terrain.modelIdentifier = 'prop_bed';
+      expect(hasLevelTop(terrain, GRID, GridType.SQUARE)).toBe(true);
+      expect(terrainTopPxAt(terrain, GRID, GridType.SQUARE, 50, 50)).toBeCloseTo(100);
     });
 
     it('climbs a ramp along it, from the ground at the side it runs down to', () => {

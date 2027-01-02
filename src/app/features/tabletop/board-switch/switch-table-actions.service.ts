@@ -7,6 +7,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PartyService } from '@axe/application/party/party.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { callFocusViews, type SaidTrail } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -49,6 +50,8 @@ export interface SwitchTablePress {
   host: TabletopObject | TableTrigger | null;
   /** The cells of the table being looked at that the switch's thing stands over. */
   hostCells: ReadonlySet<number>;
+  /** The storey it is on, counted from the ground up. */
+  hostStorey: number;
   /** The cells of the table being looked at, or null where it has none to count. */
   grid: CellGrid | null;
   tab: ChatTab | null;
@@ -79,6 +82,7 @@ export class SwitchTableActionsService {
   private readonly concealment = inject(ConcealmentService);
   private readonly fire = inject(TriggerFireService);
   private readonly cards = inject(CardGameService);
+  private readonly storeys = inject(StoreyViewService);
   private readonly hands = inject(CardHandsService);
   private readonly images = inject(ImageStorage);
   private readonly handouts = inject(SwitchHandoutService);
@@ -103,8 +107,9 @@ export class SwitchTableActionsService {
     const steps = stepsWithin(grid, centre, action.radius);
     const sideOf = this.sideOfPiece();
     const presserSide = press.presser ? sideOf(press.presser) : null;
-    const struck = this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
+    const storey = action.centre === 'host' || !press.presser ? press.hostStorey : this.storeys.storeyOf(press.presser);
+    const struck = this.storeys
+      .onStorey(this.objectStore.getObjects<GameCharacter>(GameCharacter), storey)
       .filter((piece) => piece.location.name === 'table' && benchIdOf(piece) === '')
       .map((piece) => ({ piece, step: steps.get(pieceCellOf(grid, piece, grid.sizePx)) }))
       .filter(

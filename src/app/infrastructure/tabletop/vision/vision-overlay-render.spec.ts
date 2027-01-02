@@ -300,12 +300,12 @@ describe('vision-overlay-render', () => {
         ['moveTo', 0, 0],
         ['lineTo', 10, 0],
         ['lineTo', 5, 10],
-        ['closePath'],
+        ['lineTo', 0, 0],
         ['moveTo', 20, 0],
         ['lineTo', 30, 0],
         ['lineTo', 25, 10],
         ['lineTo', 22, 12],
-        ['closePath'],
+        ['lineTo', 20, 0],
       ]);
     });
 
@@ -433,7 +433,7 @@ describe('vision-overlay-render', () => {
       drawOverlayPlan(ctx, plan, 800, 600, { surface: { originX: -25, originY: -30, cells } });
 
       expect(ops.some((o) => o.name === 'fillRect')).toBe(false);
-      expect(ops.filter((o) => o.name === 'lineTo')).toHaveLength(2);
+      expect(ops.filter((o) => o.name === 'lineTo')).toHaveLength(3);
       expect(ops.some((o) => o.name === 'fill' && o.composite === 'source-over')).toBe(true);
     });
 

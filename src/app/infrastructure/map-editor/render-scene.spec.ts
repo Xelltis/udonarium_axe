@@ -129,7 +129,7 @@ describe('renderScene', () => {
     expect(() => renderScene(null as unknown as CanvasRenderingContext2D, createScene(), helpers)).not.toThrow();
   });
 
-  it('draws cells via fillRect', () => {
+  it('fills the cells of one fill in one go, reading its texture once, and those side by side as one', () => {
     const layer: CellLayer = {
       id: 'c',
       kind: 'cell',
@@ -139,13 +139,34 @@ describe('renderScene', () => {
       opacity: 1,
       cells: {
         '0,0': { type: 'solid', color: '#f00' },
+        '2,1': { type: 'texture', textureId: 'steppe', scale: 1, rotation: 0 },
         '1,1': { type: 'texture', textureId: 'steppe', scale: 1, rotation: 0 },
+        '0,2': { type: 'texture', textureId: 'steppe', scale: 1, rotation: 0 },
       },
     };
+    const texturePattern = vi.fn(helpers.texturePattern);
     const ctx = createMockCtx();
-    renderScene(ctx, sceneWith(layer), helpers, { drawGrid: false });
-    const cellFills = ctx.calls.filter((c) => c.method === 'fillRect' && c.args[2] === 10 && c.args[3] === 10);
-    expect(cellFills.length).toBe(2);
+    renderScene(ctx, sceneWith(layer), { ...helpers, texturePattern }, { drawGrid: false });
+    const rects = ctx.calls.filter(({ method }) => method === 'rect').map(({ args }) => args);
+    expect(rects).toEqual([
+      [0, 0, 10, 10],
+      [10, 10, 20, 10],
+      [0, 20, 10, 10],
+    ]);
+    expect([ctx.counts('fill'), texturePattern.mock.calls.length]).toEqual([2, 1]);
+  });
+
+  it('draws no more than the part of the map asked for, whatever is drawn elsewhere staying as it is', () => {
+    const fill = { type: 'solid', color: '#f00' } as const;
+    const layer = { ...createLayer('cell', 'cells'), cells: { '0,0': fill, '3,3': fill } } as CellLayer;
+    const ctx = createMockCtx();
+    renderScene(ctx, sceneWith(layer), helpers, { within: { x: 28, y: 28, width: 14, height: 14 } });
+    const rects = ctx.calls.filter(({ method }) => method === 'rect').map(({ args }) => args);
+    expect(rects).toEqual([
+      [28, 28, 14, 14],
+      [30, 30, 10, 10],
+    ]);
+    expect(ctx.counts('clip')).toBe(1);
   });
 
   describe('the cells painted for what they do', () => {
@@ -590,7 +611,7 @@ describe('renderScene', () => {
     const cellRects = ctx.calls.filter((c) => c.method === 'fillRect' && c.args[2] === 10 && c.args[3] === 10);
     expect(cellRects.length).toBe(0);
     expect(ctx.counts('fill')).toBe(2);
-    expect(ctx.counts('closePath')).toBeGreaterThanOrEqual(2);
+    expect(ctx.counts('lineTo')).toBe(12);
   });
 
   it('draws hex grid overlay as stroked hex outlines', () => {
@@ -601,7 +622,7 @@ describe('renderScene', () => {
     expect(ctx.counts('stroke')).toBe(scene.cols * scene.rows);
   });
 
-  it('draws a hex board with the same calls as before', () => {
+  it('draws a hex board call by call as it always is', () => {
     const found: Record<string, string> = {};
     for (const [name, type] of [
       ['flat', GridType.HEX_VERTICAL],
@@ -618,13 +639,13 @@ describe('renderScene', () => {
     }
     expect(found).toMatchInlineSnapshot(`
       {
-        "flat": "4555:bfdd9d92",
-        "pointy": "4500:c2149282",
+        "flat": "5099:e5e1b23a",
+        "pointy": "4983:b5863c32",
       }
     `);
   });
 
-  it('clips an image to the hex cells with the same calls as before', () => {
+  it('clips an image to the hex cells call by call as it always is', () => {
     const layer: ImageLayer = {
       id: 'i',
       kind: 'image',
@@ -645,7 +666,7 @@ describe('renderScene', () => {
     scene.layers = [layer];
     const ctx = createMockCtx();
     renderScene(ctx, scene, localHelpers, { drawGrid: false });
-    expect(fingerprint(JSON.stringify(ctx.calls))).toMatchInlineSnapshot(`"2946:515f90d6"`);
+    expect(fingerprint(JSON.stringify(ctx.calls))).toMatchInlineSnapshot(`"3141:6c344665"`);
   });
 
   it('renders image-layer items via drawImage with rotation and honors opacity', () => {
@@ -882,7 +903,7 @@ describe('renderScene', () => {
     const ctx = createMockCtx();
     renderScene(ctx, scene, helpers, { drawGrid: false });
     const s = 12 / Math.sqrt(3);
-    const verts = ctx.calls.filter((c) => c.method === 'moveTo' || c.method === 'lineTo');
+    const verts = ctx.calls.filter((c) => c.method === 'moveTo' || c.method === 'lineTo').slice(0, 6);
     const xs = verts.map((c) => c.args[0] as number);
     const ys = verts.map((c) => c.args[1] as number);
     const cx = xs.reduce((a, b) => a + b, 0) / xs.length;

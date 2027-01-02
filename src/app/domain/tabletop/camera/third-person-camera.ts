@@ -36,10 +36,13 @@ export const MAX_THIRD_PERSON_BOOM_CELLS = 12;
 /** How tall the camera that follows a piece sees, in degrees. */
 export const THIRD_PERSON_FOV_DEG = 60;
 
-/** An orbit turned round the piece and tipped up or down, held between how far it may look up and down. */
+/**
+ * An orbit turned round the piece and tipped up or down, held between how far it may look up and down. Turns are counted
+ * on past a whole one, as those of the table's own camera are, for what follows the view never to see it leap back.
+ */
 export function orbitTurned(orbit: ThirdPersonOrbit, turnDeg: number, downDeg: number): ThirdPersonOrbit {
   const down = clamp(orbit.downDeg + downDeg, MIN_THIRD_PERSON_DOWN_DEG, MAX_THIRD_PERSON_DOWN_DEG);
-  return { ...orbit, turnDeg: (((orbit.turnDeg + turnDeg) % 360) + 360) % 360, downDeg: down };
+  return { ...orbit, turnDeg: orbit.turnDeg + turnDeg, downDeg: down };
 }
 
 /** An orbit brought nearer the piece, or taken further back, held between how near and far it may stand. */

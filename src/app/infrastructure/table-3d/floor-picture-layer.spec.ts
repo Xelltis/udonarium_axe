@@ -21,8 +21,7 @@ function boardOf(gridType: GridType): TableWorldBoard {
     pictureUrl: '',
     veiled: true,
     seesUnder: false,
-    ground: null,
-    floorGround: null,
+    groundSurface: FLAT_GROUND,
     floorSurface: FLAT_GROUND,
   };
 }

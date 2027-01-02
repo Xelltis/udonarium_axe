@@ -30,6 +30,7 @@ import {
   MeshStandardNodeMaterial,
   Skeleton,
   SkinnedMesh,
+  Texture,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
@@ -302,6 +303,47 @@ describe('ModelLayer', () => {
     layer.dispose();
   });
 
+  it('reads a model afresh as its pictures are to be drawn at another size, and hands the card none longer than that', async () => {
+    const layer = new ModelLayer(
+      () => undefined,
+      () => undefined,
+      () => ({}) as WebGPURenderer
+    );
+    const internals = layer as unknown as {
+      reader: { read: (url: string) => Promise<unknown> };
+      loaded: Map<string, { gltf: { scene: Group } } | null>;
+    };
+    class Bitmap {
+      readonly close = vi.fn();
+      constructor(
+        readonly width: number,
+        readonly height = width
+      ) {}
+    }
+    vi.stubGlobal('ImageBitmap', Bitmap);
+    vi.stubGlobal('createImageBitmap', (_read: unknown, to: { resizeWidth: number }) =>
+      Promise.resolve(new Bitmap(to.resizeWidth))
+    );
+    const worn: Texture[] = [];
+    vi.spyOn(internals.reader, 'read').mockImplementation(() => {
+      const scene = new Group();
+      const map = new Texture(new Bitmap(2048) as unknown as HTMLImageElement);
+      worn.push(map);
+      scene.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial({ map })));
+      return Promise.resolve({ scene, animations: [] });
+    });
+    const standing = () => vi.waitFor(() => expect(internals.loaded.get(modelReadKeyOf(knight()))).toBeTruthy());
+
+    layer.set([knight()]);
+    await standing();
+    layer.setDetail('full', 1024);
+    await standing();
+
+    expect(worn.map(({ image }) => (image as { width: number }).width)).toEqual([2048, 1024]);
+    layer.dispose();
+    vi.unstubAllGlobals();
+  });
+
   it('lets go of a model that comes after the detail changed, and stands the one read afresh', async () => {
     const layer = new ModelLayer(
       () => undefined,
@@ -558,6 +600,57 @@ describe('ModelLayer', () => {
 
       layer.set([knight(), other]);
       expect([apart(), together()]).toEqual([[], 2]);
+    });
+
+    it('keeps what draws its copies together ready while none is laid or all go apart, for as long as the model is kept', () => {
+      const { layer } = figures();
+      const internals = layer as unknown as {
+        herds: Map<string, { parts: InstancedMesh[] }>;
+        loaded: Map<string, unknown>;
+        sweep: () => void;
+      };
+      const parts = () => [...internals.herds.values()].flatMap((herd) => herd.parts);
+      layer.set([knight()]);
+      const [part] = parts();
+      expect([part.count, part.parent]).toEqual([1, layer.group]);
+
+      for (const none of [[], [knight({ walking: true })]]) {
+        layer.set(none);
+        expect([parts(), part.count, part.parent]).toEqual([[part], 0, layer.group]);
+        layer.set([knight()]);
+        expect([parts(), part.count]).toEqual([[part], 1]);
+      }
+
+      layer.set([]);
+      vi.spyOn(performance, 'now').mockReturnValue(performance.now() + UNUSED_MODEL_KEEP_MS + 1);
+      internals.sweep();
+      vi.restoreAllMocks();
+      expect([parts(), part.parent, internals.loaded.size]).toEqual([[], null, 0]);
+      layer.dispose();
+    });
+
+    it('leaves the copies drawn together as they stand while none of them has changed, and stands them anew once one has', () => {
+      const { layer, other } = figures();
+      const { herds } = layer as unknown as { herds: Map<string, { parts: InstancedMesh[] }> };
+      const one = knight();
+      layer.set([one, other]);
+      const [part] = [...herds.values()][0].parts;
+      const placed = new Matrix4();
+      const written = part.instanceMatrix.version;
+
+      layer.set([one, other]);
+      expect(part.instanceMatrix.version).toBe(written);
+
+      layer.set([{ ...one, foot: { x: 900, y: 200, z: 0 } }, other]);
+      expect(part.instanceMatrix.version).toBeGreaterThan(written);
+      part.getMatrixAt(0, placed);
+      expect(new Vector3().setFromMatrixPosition(placed).x).toBeCloseTo(900, 0);
+
+      layer.set([other]);
+      expect(part.count).toBe(1);
+      layer.set([]);
+      layer.set([other]);
+      expect(part.count).toBe(1);
     });
 
     it('is stood apart for an act, carried towards the other in it, and drawn with the others again once it is through', () => {
@@ -976,7 +1069,7 @@ describe('ModelLayer', () => {
 
       layer.setLowWalls({ grid, cells: new Set([0, 1]) });
       layer.advance(0);
-      expect(counts()).toEqual([1, 0, 0]);
+      expect(counts()).toEqual([1, 0, 0, 0, 0]);
 
       layer.setLowWalls({ grid, cells: new Set(), doors: new Set([1]) });
       layer.advance(0);
@@ -1012,9 +1105,12 @@ describe('ModelLayer', () => {
       (layer as unknown as { loaded: Map<string, unknown> }).loaded.set(modelReadKeyOf(model), read);
     }
 
-    /** Whether each mesh the layer draws throws a shadow, and how many copies it draws, for the copies drawn together. */
+    /** Whether each mesh the layer draws now throws a shadow, and how many copies it draws, for the copies drawn together. */
     const herdsOf = (layer: ModelLayer) =>
-      (layer.group.children as InstancedMesh[]).map((part) => [part.castShadow, part.count]).sort();
+      (layer.group.children as InstancedMesh[])
+        .filter((part) => part.count > 0)
+        .map((part) => [part.castShadow, part.count])
+        .sort();
 
     it('draws its copies apart from those that throw one, and leaves the copies of a block throwing theirs', () => {
       const layer = new ModelLayer(
@@ -1072,7 +1168,7 @@ describe('a piece’s model drawn with the effects on its picture', () => {
     const internals = layer as unknown as {
       reader: { read: (url: string) => Promise<unknown> };
       loaded: Map<string, { gltf: { scene: Group }; effects?: unknown; depths?: unknown } | null>;
-      stood: Map<string, { root: Group }>;
+      stood: Map<string, { root: Group; effects?: { written: { opacity: number } } | null }>;
       herds: Map<string, { parts: InstancedMesh[]; copies: number }>;
     };
     const reads = vi.spyOn(internals.reader, 'read').mockImplementation(() => Promise.resolve(made()));
@@ -1167,6 +1263,23 @@ describe('a piece’s model drawn with the effects on its picture', () => {
     expect(meshesUnder(herd.parts[0] as unknown as Group).depthFirst).toEqual([]);
     expect(layer.meshes).toBe(2);
     expect(layer.effectedCount).toBe(1);
+    layer.dispose();
+  });
+
+  it('wears the same materials as it is thinned and made whole, where it may be at any moment', async () => {
+    const { layer, internals } = layerReading(box);
+    const followed = knight({ owner: 'followed', mayFade: true });
+    const worn = () => meshesUnder(internals.stood.get('followed')!.root).drawn[0].material;
+    const opacity = () => internals.stood.get('followed')!.effects!.written.opacity;
+
+    layer.set([followed]);
+    await vi.waitFor(() => expect(internals.stood.get('followed')).toBeTruthy());
+    const [material, held] = [worn(), internals.loaded.size];
+    expect(opacity()).toBe(1);
+    for (const opaque of [0.3, 1, 0.3]) {
+      layer.set([{ ...followed, opacity: opaque }]);
+      expect([worn(), opacity(), internals.loaded.size]).toEqual([material, opaque, held]);
+    }
     layer.dispose();
   });
 

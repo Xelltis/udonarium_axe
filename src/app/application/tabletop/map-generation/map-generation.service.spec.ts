@@ -7,6 +7,7 @@ import {
   DEFAULT_MAP_SETTINGS,
   mapFloorOf,
   mapPlanOf,
+  type MapSettings,
   mapWallOf,
 } from '@axe/application/tabletop/map-generation/map-settings';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
@@ -19,7 +20,8 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BATTLEFIELD_SIDE_COLORS } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
 import { BATTLEFIELD_COMPOSITIONS } from '@axe/domain/tabletop/battlefield/battlefield-request';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
-import { GameTable } from '@axe/domain/tabletop/game-table';
+import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
+import { groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import type { exportSceneToBlob } from '@axe/infrastructure/map-editor/export-image';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -149,6 +151,55 @@ describe('MapGenerationService', () => {
     await maps.build({ ...DEFAULT_MAP_SETTINGS, atmosphere: 'ruins', seed: 1 }, options);
 
     expect(build.mock.calls.map((call) => call[3].skyKind)).toEqual(['dark', 'clock']);
+  });
+
+  describe('a map made flat', () => {
+    const options = { name: 'flat', fogEnabled: false, musterParty: '', lightMotion: '' as const };
+
+    /** Makes a map flat and as terrain, answering what was drawn for the first and the two tables. */
+    async function bothWays(settings: Partial<MapSettings>) {
+      exportScene.mockReset().mockResolvedValue(new Blob(['picture'], { type: 'image/webp' }));
+      vi.spyOn(TestBed.inject(ImageStorage), 'addAsync').mockResolvedValue({ identifier: 'painted' } as never);
+      const all = { ...DEFAULT_MAP_SETTINGS, seed: 3, ...settings };
+      const flat = (await maps.build({ ...all, isFlat: true }, options))!;
+      const [scene, , opts] = exportScene.mock.calls[0];
+      const solid = (await maps.build(all, options))!;
+      return { flat: flat.table, solid: solid.table, scene, opts: opts!, plan: mapPlanOf({ ...all, isFlat: true }) };
+    }
+
+    it('draws all that would stand on it into its floor, and builds none of it', async () => {
+      for (const settings of [
+        { atmosphere: 'stoneDungeon' as const },
+        { kind: 'field' as const, fieldAtmosphere: 'city' as const },
+        { atmosphere: 'sewer' as const, gridType: GridType.HEX_VERTICAL },
+      ]) {
+        const { flat, solid, scene, opts, plan } = await bothWays(settings);
+
+        expect(flat.terrains).toHaveLength(0);
+        expect(solid.terrains.length).toBeGreaterThan(0);
+        expect(scene.things).toHaveLength(plan.blocks.blocks.length);
+        expect(opts.asSeen).toBe(true);
+        expect([flat.width, flat.height, flat.gridType]).toEqual([solid.width, solid.height, solid.gridType]);
+        expect(groundFieldOn(flat)).toBeNull();
+      }
+    });
+
+    it('leaves the picture of a map built as terrain as it was, its floor alone', async () => {
+      await bothWays({});
+
+      const [scene, , opts] = exportScene.mock.calls[1];
+      expect(scene.things ?? []).toHaveLength(0);
+      expect(opts?.asSeen).toBeFalsy();
+    });
+
+    it('makes one with more on it than a table may hold, and none at all where it cannot be drawn', async () => {
+      const { plan, flat } = await bothWays({ kind: 'field', fieldAtmosphere: 'woodland', fieldSize: 60 });
+      expect(plan.blocks.blocks.length).toBeGreaterThan(0);
+      expect(flat.imageIdentifier).toBe('painted');
+
+      exportScene.mockReset().mockRejectedValue(new Error('nothing to draw on'));
+      expect(await maps.build({ ...DEFAULT_MAP_SETTINGS, seed: 3, isFlat: true }, options)).toBeNull();
+    });
   });
 
   describe('a battlefield', () => {

@@ -34,6 +34,7 @@ import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.s
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
+import { TableGhostService } from '@axe/application/tabletop/table-ghost.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableVeilService } from '@axe/application/tabletop/table-veil.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -51,14 +52,12 @@ import { effectGroundOf } from '@axe/domain/effect/scene/effect-ground';
 import { EMPTY_EFFECT_FRAME } from '@axe/domain/effect/scene/effect-scene';
 import { dayFractionOf } from '@axe/domain/game-clock/game-clock';
 import { matrixColumns, tableEyeMatrix } from '@axe/domain/tabletop/camera/table-camera';
-import { type DoorMotion, movedByDoor, openDoorMotion } from '@axe/domain/tabletop/door-motion';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
-import { groundLiftOfBlock, type GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { type PieceModel, pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
-import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
-import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
+import { Terrain } from '@axe/domain/tabletop/terrain';
+import { forEachCellUnder } from '@axe/domain/tabletop/terrain-box';
 import { flickers } from '@axe/domain/tabletop/vision-scene/light-flicker';
 import type { WaterCell } from '@axe/domain/tabletop/water/water-cells';
 import { currentOf, type WaterCurrent } from '@axe/domain/tabletop/water/water-current';
@@ -70,6 +69,7 @@ import {
 } from '@axe/domain/tabletop/water/water-falls';
 import { waterShoreOf } from '@axe/domain/tabletop/water/water-shore';
 import { waterSidesOf } from '@axe/domain/tabletop/water/water-sides';
+import { blockModelOf, blockModelsOf } from '@axe/domain/tabletop/world/block-models';
 import { faintFaces, faintFloorPicture, faintModel } from '@axe/domain/tabletop/world/faint-parts';
 import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
 import { skyDomeAt } from '@axe/domain/tabletop/world/sky-dome';
@@ -86,7 +86,6 @@ import {
   tableWorldOf,
   type TableWorldWall,
 } from '@axe/domain/tabletop/world/table-world';
-import { type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
 import type { WeatherTint } from '@axe/domain/tabletop/world/weather/weather-air';
 import { readyAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import type {
@@ -124,7 +123,10 @@ const RESTARTS = 3;
 /** How often a flickering light the scene lights itself is brightened and dimmed, as the page redraws its own. */
 const FLICKER_INTERVAL_MS = 50;
 
-/** How long models about to come are waited for once the rest of the first table is drawn; see {@link Table3dService.whenFitToShow}. */
+/**
+ * How long models about to come are waited for once the rest of the first table is drawn; see {@link
+ * Table3dService.whenFitToShow}.
+ */
 const MODELS_GRACE_MS = 1000;
 
 /** Asks which interfaces this browser can draw the table through. */
@@ -136,21 +138,6 @@ export const TABLE_GRAPHICS = new InjectionToken<() => Promise<TableGraphics>>('
 /** Whether a browser can draw the table at all. */
 function canDraw(graphics: TableGraphics): boolean {
   return graphics.webgpu || graphics.webgl2;
-}
-
-/**
- * How far an open door's middle has gone from where it stands shut, on the board: moved as the door's
- * own frame is moved by its opening, then turned with the block, as the faces of the door are.
- */
-function doorSwungMiddle(terrain: Terrain, gridSize: number, door: DoorMotion | null): { x: number; y: number } {
-  if (!door) return { x: 0, y: 0 };
-  const width = terrain.width * gridSize;
-  const depth = terrain.depth * gridSize;
-  const moved = movedByDoor(door, width / 2, depth / 2);
-  const dx = moved.x - width / 2;
-  const dy = moved.y - depth / 2;
-  const turn = (terrain.rotate * Math.PI) / 180;
-  return { x: dx * Math.cos(turn) - dy * Math.sin(turn), y: dx * Math.sin(turn) + dy * Math.cos(turn) };
 }
 
 /**
@@ -189,6 +176,7 @@ export class Table3dService {
   private readonly quality = inject(Table3dQualityService);
   private readonly gameClock = inject(GameClockService);
   private readonly motion = inject(MotionService);
+  private readonly ghosts = inject(TableGhostService);
   private readonly waterCells = inject(WaterService);
   private readonly ambience = inject(AmbienceService);
   private readonly ambiences = inject(TableAmbienceService);
@@ -201,7 +189,10 @@ export class Table3dService {
    */
   readonly skyLight = computed(() => skyLightAt(this.dayFraction(), this.underClockSky()));
 
-  /** The sky drawn past the board of the table in view, as it is at the story's hour, or none where the table shows its background picture. */
+  /**
+   * The sky drawn past the board of the table in view, as it is at the story's hour, or none where the table shows its
+   * background picture.
+   */
   readonly sky = computed(() => (this.underClockSky() ? skyDomeAt(this.dayFraction()) : null));
 
   /**
@@ -280,7 +271,7 @@ export class Table3dService {
       table,
       (identifier) => this.images.urlOf(identifier),
       terrains,
-      (terrain) => this.vision.terrainFogCover(terrain),
+      (terrain) => this.vision.terrainFogCut(terrain),
       this.ground.surface(),
       this.standing.surface()
     );
@@ -316,6 +307,7 @@ export class Table3dService {
           ...this.terrainModelsSeen(),
           ...this.pieces.faintModels(),
           ...this.faintTerrainModels(),
+          ...this.ghosts.models(),
         ]),
         solids: this.solidRanges.solids(),
         guides: [...this.solidRanges.guides(), ...this.ruler.guides(), ...this.placedRulers.guides()],
@@ -353,65 +345,16 @@ export class Table3dService {
     const table = this.tabletop.currentTableMembers();
     const gridSize = table.gridSize;
     const ground = this.standing.surface();
-    const walls = this.joinedWalls.joined();
-    const joins = walls ? wallJoinsOf(walls.grid, walls.blocks) : new Map<string, WallJoinCell[]>();
-    return this.joinedWalls.modelled().map((drawn) => {
-      const { terrain, model, url } = drawn;
-      const gap = this.joinedWalls.gapOf(drawn);
-      const placed = this.terrainModelOf(terrain, model, url, gridSize, ground, joins.get(terrain.identifier));
-      return gap ? { ...placed, gap } : placed;
-    });
+    return blockModelsOf(
+      this.joinedWalls.modelled(),
+      this.joinedWalls.joined(),
+      gridSize,
+      ground,
+      Terrain.aliasName,
+      (url) => this.modelFits.isJoined(url),
+      (model) => this.pieces.motionsOf(model)
+    );
   });
-
-  /**
-   * A block drawn as a model held here in full: stood on the middle of its box, at the foot of the
-   * block, as wide as the box is wide or deep, and, for one made as a joined wall, with the arms it
-   * reaches out to the walls and doors beside it with.
-   */
-  private terrainModelOf(
-    terrain: Terrain,
-    model: PieceModel,
-    url: string,
-    gridSize: number,
-    ground: GroundSurface,
-    joined: WallJoinCell[] | undefined
-  ): TableWorldModel {
-    const box = terrainBoxOf(terrain, gridSize);
-    const door = openDoorMotion(terrain, gridSize);
-    const swung = doorSwungMiddle(terrain, gridSize, door);
-    return {
-      owner: terrain.identifier,
-      kind: Terrain.aliasName,
-      url,
-      model,
-      motions: this.pieces.motionsOf(model.identifier),
-      foot: {
-        x: (box.minX + box.maxX) / 2,
-        y: (box.minY + box.maxY) / 2,
-        z: terrain.posZ + groundLiftOfBlock(ground, gridSize, terrain),
-      },
-      footprintPx: Math.max(terrain.width, terrain.depth) * gridSize,
-      heightPx: Math.max(0, terrain.height) * gridSize,
-      boxPx: { widthPx: terrain.width * gridSize, depthPx: terrain.depth * gridSize, cellPx: gridSize },
-      rotateDeg: terrain.rotate,
-      rollDeg: 0,
-      pivotPx: 0,
-      altitudePx: terrain.altitude * gridSize,
-      walking: false,
-      ...(joined ? { joins: joined } : {}),
-      ...(terrain.doorStyle !== DoorStyle.NONE
-        ? {
-            door: {
-              open: door !== null,
-              shiftX: swung.x,
-              shiftY: swung.y,
-              turnDeg: door?.turnDeg ?? 0,
-              liftPx: door?.lift ?? 0,
-            },
-          }
-        : {}),
-    };
-  }
 
   /**
    * The blocks put out of sight on the table in view that this seat draws faint where they stood (see
@@ -442,7 +385,7 @@ export class Table3dService {
         table,
         faces,
         (identifier) => this.images.urlOf(identifier),
-        (terrain) => this.vision.terrainFogCover(terrain),
+        (terrain) => this.vision.terrainFogCut(terrain),
         this.standing.surface()
       )
     );
@@ -457,9 +400,10 @@ export class Table3dService {
     if (models.length === 0) return [];
     const gridSize = this.tabletop.currentTableMembers().gridSize;
     const ground = this.standing.surface();
-    return models.map(({ terrain, model, url }) =>
-      faintModel(this.terrainModelOf(terrain, model, url, gridSize, ground, undefined))
-    );
+    return models.map((drawn) => {
+      const motions = this.pieces.motionsOf(drawn.model.identifier);
+      return faintModel(blockModelOf(drawn, gridSize, ground, undefined, Terrain.aliasName, motions));
+    });
   });
 
   /**
@@ -591,8 +535,11 @@ export class Table3dService {
     { equal: sameEntries }
   );
 
-  /** The looks laid over parts of the table in view that this seat sees, where each is or is being dragged to. Water is drawn as water. */
-  private readonly areas = computed<readonly Table3dArea[]>(
+  /**
+   * The looks laid over parts of the table in view that this seat sees, where each is or is being dragged to. Water is
+   * drawn as water.
+   */
+  readonly areas = computed<readonly Table3dArea[]>(
     () => {
       this.transient.version();
       const cellPx = this.boardSize().gridSize;
@@ -621,7 +568,7 @@ export class Table3dService {
    * The weather over the table in view, up to its walls or ten cells, whichever is higher, holding
    * still where nothing may move.
    */
-  private readonly weather = computed<Table3dWeather | null>(
+  readonly weather = computed<Table3dWeather | null>(
     () => {
       const weather = this.ambience.weather();
       if (!weather) return null;
@@ -853,7 +800,10 @@ export class Table3dService {
     this.engine?.warmDice(fresh);
   }
 
-  /** Has the graphics card readied for what nobody has asked for yet, now or once the engine has started; see {@link Table3dEngine.readyTheRest}. */
+  /**
+   * Has the graphics card readied for what nobody has asked for yet, now or once the engine has started; see {@link
+   * Table3dEngine.readyTheRest}.
+   */
   readyTheRest(): void {
     this.restWanted = true;
     this.engine?.readyTheRest();
@@ -1023,7 +973,10 @@ export class Table3dService {
     });
   }
 
-  /** Settles once the graphics card has drawn every frame handed to it, or at once while there is no canvas; see {@link Table3dEngine.whenDrawn}. */
+  /**
+   * Settles once the graphics card has drawn every frame handed to it, or at once while there is no canvas; see {@link
+   * Table3dEngine.whenDrawn}.
+   */
   whenDrawn(): Promise<void> {
     return this.engine?.whenDrawn() ?? Promise.resolve();
   }
@@ -1255,7 +1208,10 @@ export class Table3dService {
     return [...this.drawingWith(), ...(coming.length > 0 ? [`bundled models to come: ${coming.join(', ')}`] : [])];
   }
 
-  /** The models bundled with the app that pieces are drawn as and that are still to come, none before the engine is there to draw them. */
+  /**
+   * The models bundled with the app that pieces are drawn as and that are still to come, none before the engine is
+   * there to draw them.
+   */
   private modelsToCome(): string[] {
     if (this.engine === null) return [];
     return untracked(() => this.pieces.missingModels()).filter((model) => this.bundledModels.isComing(model));
@@ -1279,7 +1235,10 @@ function tintOf(weather: WeatherAmbience): WeatherTint {
   return { own: ambiencePalette(weather.kind).primary, chosen: weather.chosenColor };
 }
 
-/** How many frames the graphics card may have in hand: the one it draws, and one more, so that it never stands idle between them. */
+/**
+ * How many frames the graphics card may have in hand: the one it draws, and one more, so that it never stands idle
+ * between them.
+ */
 const FRAMES_IN_HAND = 2;
 
 /** How high the weather falls from over a table with lower walls or none, in cells, so that it still has a sky. */
@@ -1288,7 +1247,10 @@ const WEATHER_CEILING_CELLS = 10;
 /** How near the camera that follows a piece about still draws, in table pixels: a few cells off it, a wall may stand close. */
 const FOLLOWING_NEAR_PX = 4;
 
-/** How opaque a block standing in front of a piece in a hand is drawn while the piece is carried, as a share of how opaque it is otherwise. */
+/**
+ * How opaque a block standing in front of a piece in a hand is drawn while the piece is carried, as a share of how
+ * opaque it is otherwise.
+ */
 const SEEN_PAST_OPACITY = 0.35;
 
 /** No faces, the same every time, as a table holding no block out of sight draws faint. */

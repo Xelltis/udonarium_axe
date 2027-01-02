@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { boardSurfaceOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
@@ -112,6 +113,40 @@ describe('TabletopObject', () => {
       obj.initialize();
       // builds no root element without an alias name
       expect(obj.rootDataElement).toBeFalsy();
+    });
+  });
+
+  describe('where its elements are found', () => {
+    it('is looked up once while no element changes, and again as one is changed, put in or taken out', () => {
+      const piece = GameCharacter.create('Alice', 1, '');
+      const walked = vi.spyOn(DataElement.prototype, 'contains');
+      expect([piece.name, piece.name, piece.size]).toEqual(['Alice', 'Alice', 1]);
+      const first = walked.mock.calls.length;
+      expect([piece.name, piece.size, walked.mock.calls.length]).toEqual(['Alice', 1, first]);
+
+      const common = piece.commonDataElement!;
+      const name = common.getFirstElementByName('name')!;
+      name.value = 'Bob';
+      expect(piece.name).toBe('Bob');
+
+      name.destroy();
+      expect(piece.name).toBe('');
+
+      common.appendChild(DataElement.create('name', 'Carol', {}, 'name_again'));
+      expect(piece.name).toBe('Carol');
+      walked.mockRestore();
+    });
+
+    it('is not mistaken between elements of one name under two others', () => {
+      const piece = GameCharacter.create('Alice', 1, '');
+      piece.detailDataElement!.appendChild(DataElement.create('size', 7, {}, 'size_of_detail'));
+      const reads = piece as unknown as { getElement(name: string, from?: DataElement | null): DataElement | null };
+      const sizes = (): unknown[] =>
+        [piece.commonDataElement, piece.detailDataElement].map((from) => reads.getElement('size', from)?.value);
+      expect([sizes(), sizes()]).toEqual([
+        [1, 7],
+        [1, 7],
+      ]);
     });
   });
 

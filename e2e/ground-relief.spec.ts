@@ -74,9 +74,15 @@ async function strokeAcrossMap(page: Page, across: number, down: number): Promis
   await page.mouse.up();
 }
 
-async function bringTableIn(page: Page): Promise<void> {
+/** Does what an entry of the file menu of the editor says. */
+async function chooseOfFile(page: Page, name: string): Promise<void> {
   const editor = page.locator('map-editor-panel');
-  await editor.getByRole('button', { name: 'テーブルを取り込む' }).click();
+  await editor.getByTestId('map-editor-file-menu').click();
+  await editor.getByRole('menuitem', { name }).click();
+}
+
+async function bringTableIn(page: Page): Promise<void> {
+  await chooseOfFile(page, 'テーブルを取り込む');
   await page.locator('confirm-dialog').getByRole('button', { name: 'OK' }).click();
   await expect(page.locator('confirm-dialog')).toHaveCount(0);
 }
@@ -135,12 +141,13 @@ test.describe('the ground of a table', () => {
     await expect(editor).toBeVisible({ timeout: 15000 });
     await bringTableIn(page);
 
-    await editor.locator('button[title^="起伏"]').click();
+    await editor.getByTestId('map-editor-group-relief').click();
+    await editor.locator('button[title^="なめらか"]').click();
     await expect(editor.getByTestId('map-editor-relief')).toBeVisible();
     await editor.getByTestId('map-editor-relief-raise').click();
     await strokeAcrossMap(page, 0.3, 0.4);
 
-    await editor.getByRole('button', { name: '機能だけ反映' }).click();
+    await chooseOfFile(page, '機能だけ反映');
     await expect.poll(async () => raisedSince(first, await groundHeights(page)), { timeout: 10000 }).toBeGreaterThan(0);
     const raised = await groundHeights(page);
     expect(await mostPainted(page)).toEqual(unpainted);
@@ -149,7 +156,7 @@ test.describe('the ground of a table', () => {
     await editor.getByTestId('map-editor-relief-layer-sand').click();
     await strokeAcrossMap(page, 0.3, 0.4);
 
-    await editor.getByRole('button', { name: '機能だけ反映' }).click();
+    await chooseOfFile(page, '機能だけ反映');
     await expect.poll(async () => (await mostPainted(page))[3], { timeout: 10000 }).toBeGreaterThan(unpainted[3]);
     expect((await mostPainted(page)).slice(0, 3)).toEqual(unpainted.slice(0, 3));
     expect(await groundHeights(page)).toEqual(raised);

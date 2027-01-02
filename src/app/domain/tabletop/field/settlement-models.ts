@@ -37,6 +37,30 @@ export const SETTLEMENT_MODEL_IDS = [
   'sign_smithy',
   'sign_bakery',
   'sign_shop',
+  'plaster_wall',
+  'shoji_wall',
+  'school_wall',
+  'clay_fence',
+  'bamboo_fence',
+  'ship_wall',
+  'ship_rail_wall',
+  'ship_baluster_wall',
+  'mud_wall',
+  'izba_wall',
+  'amakan_wall',
+  'shop_wall',
+  'conv_wall',
+  'tower_wall',
+  'tower_parapet',
+  'arcade_wall',
+  'cafe_wall',
+  'mansion_wall',
+  'mansion_ruin_wall',
+  'school_ruin_wall',
+  'plaster_ruin_wall',
+  'hospital_wall',
+  'temple_wall',
+  'temple_ruin_wall',
 ] as const;
 
 export type SettlementModelId = (typeof SETTLEMENT_MODEL_IDS)[number];
@@ -51,7 +75,10 @@ export function settlementModelUrl(id: SettlementModelId): string {
   return `assets/models/settlement/${id}.glb`;
 }
 
-/** How far a run of wall made of tiles alike on both sides is turned, in degrees: along a row as made, down a column a quarter round. */
+/**
+ * How far a run of wall made of tiles alike on both sides is turned, in degrees: along a row as made, down a column a
+ * quarter round.
+ */
 export function alongTurn(rect: MapRect): number {
   return rect.h > rect.w ? 90 : 0;
 }

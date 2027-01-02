@@ -115,7 +115,7 @@ export class EffectFrameService {
       const character = this.objectStore.get<GameCharacter>(identifier);
       if (!(character instanceof GameCharacter)) continue;
       this.objectChange.versionOf(identifier)();
-      if (this.vision.isTokenVisible(character)) continue;
+      if (this.vision.isTokenInView(character)) continue;
       hidden ??= new Set<string>();
       hidden.add(identifier);
     }

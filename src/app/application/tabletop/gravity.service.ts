@@ -17,7 +17,7 @@ import { SurfaceDims, surfaceWorldBox } from '@axe/domain/tabletop/surface-space
 import { boardSurfaceOf, surfaceOf, TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf, terrainCovers } from '@axe/domain/tabletop/terrain-box';
-import { terrainSlopeRoofOf, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
+import { hasLevelTop, terrainSlopeRoofOf, terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
 
 const POSZ_EPSILON = 0.5;
 const DEBOUNCE_MS = 80;
@@ -42,8 +42,8 @@ interface CachedEntry {
   posZ: number;
   surface: TableSurface;
   isGravity: boolean;
-  /** A sloping block, whose top is read where it is stood on rather than at its highest. */
-  sloping: Terrain | null;
+  /** A block that slopes, or winds up as a stair, whose top is read where it is stood on rather than at its highest. */
+  uneven: Terrain | null;
   /** A block turned off the square, which covers less of the table than the box that holds it. */
   turned: Terrain | null;
   /** Whether something that has come down inside this is stood on top of it instead. */
@@ -296,7 +296,7 @@ export class GravityService {
         posZ,
         surface,
         isGravity: surface === 'floor' && GravityService.isAffectedByGravity(obj),
-        sloping: obj instanceof Terrain && terrainSlopeRoofOf(obj, gridSizePx, gridType) != null ? obj : null,
+        uneven: obj instanceof Terrain && !hasLevelTop(obj, gridSizePx, gridType) ? obj : null,
         turned,
         liftsOut: obj instanceof Terrain && GravityService.liftsWhatIsInside(obj, gridSizePx, gridType),
         gridSizePx,
@@ -364,11 +364,11 @@ export class GravityService {
    * How high one thing reaches under a point.
    *
    * A sloping block is read where it is stood on, so something set down on a ramp rests on the
-   * ramp rather than level with its high end.
+   * ramp rather than level with its high end, and so is a stair that winds, tread by tread.
    */
   private static topOfEntry(cached: CachedEntry, x: number, y: number): number {
-    const sloping = cached.sloping;
-    if (!sloping) return cached.topZ;
-    return terrainTopPxAt(sloping, cached.gridSizePx, cached.gridType, x, y);
+    const { uneven } = cached;
+    if (!uneven) return cached.topZ;
+    return terrainTopPxAt(uneven, cached.gridSizePx, cached.gridType, x, y);
   }
 }
