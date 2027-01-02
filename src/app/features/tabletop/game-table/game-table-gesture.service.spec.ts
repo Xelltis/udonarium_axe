@@ -249,6 +249,23 @@ describe('GameTableGestureService', () => {
       await vi.waitFor(() => expect(gone()).toEqual([expect.closeTo(10, 6), expect.closeTo(-5, 6)]));
     });
 
+    it('leaves the view of the table as it was where a piece is followed no longer before the view has come round', async () => {
+      const thirdPerson = TestBed.inject(ThirdPersonService);
+      const piece = vi.spyOn(thirdPerson, 'piece').mockReturnValue({ identifier: 'followed' } as GameCharacter);
+      const following = vi.spyOn(thirdPerson, 'following').mockReturnValue(true);
+      const turned = vi.spyOn(thirdPerson, 'turnBy').mockReturnValue();
+      const before = service.tableView();
+      gesture().onTableMouseTransform(120, 0, 0, 0, 0, 0, 'drag', srcEvent);
+      await vi.waitFor(() => expect(turned).toHaveBeenCalled());
+      piece.mockReturnValue(null);
+      following.mockReturnValue(false);
+      for (let frame = 0; frame < 12; frame++) await nextFrame();
+      expect(service.tableView()).toEqual(before);
+
+      gesture().onTableMouseTransform(0, 0, 0, 0, 0, 10, 'rotate', srcEvent);
+      await vi.waitFor(() => expect(service.tableView().rotateZ).toBeCloseTo(before.rotateZ + 10, 6));
+    });
+
     it('goes no further after the right button once the view is put somewhere outright', async () => {
       service.lookIsometrically();
       gesture().onTableMouseTransform(0, 0, 0, 0, 0, 20, 'rotate', srcEvent);

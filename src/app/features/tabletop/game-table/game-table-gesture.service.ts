@@ -186,6 +186,8 @@ export class GameTableGestureService {
     (by) => this.turnOn(by),
     () => this.motion.enabled()
   );
+  /** The piece followed in the view a hand turns now, which goes on after the hand in that view alone; empty for the table's own. */
+  private turnedFor = '';
   /** Whether the view has been stood the isometric way, and has not been asked for another since. */
   private isometric = false;
 
@@ -329,12 +331,23 @@ export class GameTableGestureService {
    */
   private turnAfterHand(rotateX: number, rotateZ: number): void {
     this.isTableTransformed = true;
+    const followed = this.followedNow();
+    if (followed !== this.turnedFor) this.turning.stop();
+    this.turnedFor = followed;
     this.turning.heard({ across: rotateZ * DRAG_PX_PER_DEGREE, down: rotateX * DRAG_PX_PER_DEGREE });
   }
 
-  /** Turns and tips the view on after the hand, and shows it within the same frame. */
+  /** The piece the camera follows from behind, by its identifier; empty while it follows none. */
+  private followedNow(): string {
+    return this.thirdPerson.piece()?.identifier ?? '';
+  }
+
+  /**
+   * Turns and tips the view on after the hand, and shows it within the same frame. What a hand asked of one view is let go
+   * of once another is looked from, as when a piece is followed no longer: the table's own is to be as it was left.
+   */
   private turnOn({ across, down }: HandMove): void {
-    if (this.suspended || this.viewLocked) return this.turning.stop();
+    if (this.suspended || this.viewLocked || this.followedNow() !== this.turnedFor) return this.turning.stop();
     const [rotateX, rotateZ] = [down / DRAG_PX_PER_DEGREE, across / DRAG_PX_PER_DEGREE];
     if (!this.orbitFollowed(0, 0, 0, rotateX, rotateZ)) this.setTransform(0, 0, 0, rotateX, 0, rotateZ);
     if (this.frame !== null) cancelAnimationFrame(this.frame);
