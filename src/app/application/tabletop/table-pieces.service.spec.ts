@@ -41,6 +41,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { FAINT_OPACITY, FAINT_PLATE_COLOURS } from '@axe/domain/tabletop/world/faint-parts';
+import { dabGroundInView } from '@axe/testing/dab-ground';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -88,7 +89,7 @@ describe('TablePiecesService', () => {
   });
 
   it('lifts a die on the floor onto the raised ground under its middle', () => {
-    TestBed.inject(GroundService).dab({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
     const die = dieAt(100, 200);
 
     const [frame] = pieces.sprites().filter((sprite) => sprite.owner === die.identifier);
@@ -98,7 +99,7 @@ describe('TablePiecesService', () => {
 
   it('lifts a die standing on a block by as far as the block is lifted, keeping it on the block’s top', () => {
     const ground = TestBed.inject(GroundService);
-    ground.dab({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
     const block = Terrain.create('block', 1, 1, 1, '', '');
     block.location = { name: 'table', x: 100, y: 200 };
     TableSelecter.instance.viewTable!.appendChild(block);
@@ -112,7 +113,7 @@ describe('TablePiecesService', () => {
 
   it('keeps a die on a block that reaches over many cells, wherever on the block it stands', () => {
     const ground = TestBed.inject(GroundService);
-    ground.dab({ kind: 'raise', x: 4, y: 6, radius: 4, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 4, y: 6, radius: 4, strength: 1 });
     const block = Terrain.create('block', 4, 4, 1, '', '');
     block.location = { name: 'table', x: 100, y: 200 };
     TableSelecter.instance.viewTable!.appendChild(block);
@@ -129,7 +130,7 @@ describe('TablePiecesService', () => {
 
   it('keeps a die on a block too vast to lay out cell by cell, anywhere on the block', () => {
     const ground = TestBed.inject(GroundService);
-    ground.dab({ kind: 'raise', x: 10, y: 10, radius: 3, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 10, y: 10, radius: 3, strength: 1 });
     const vast = Terrain.create('vast', 20, 20, 1, '', '');
     vast.location = { name: 'table', x: 0, y: 0 };
     TableSelecter.instance.viewTable!.appendChild(vast);
@@ -142,8 +143,7 @@ describe('TablePiecesService', () => {
   });
 
   it('stands a piece on the floor where its place is, lifted onto the ground under it, and where it is being moved to', () => {
-    const ground = TestBed.inject(GroundService);
-    ground.dab({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
     const die = dieAt(100, 200);
     die.posZ = 7;
 
@@ -910,7 +910,7 @@ describe('TablePiecesService', () => {
   });
 
   it('lays a range on the floor over the raised ground, flat while it is moved onto a block, and over the ground again when moved off one', () => {
-    TestBed.inject(GroundService).dab({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
+    dabGroundInView({ kind: 'raise', x: 2.5, y: 4.5, radius: 3, strength: 1 });
     const range = RangeArea.create('range', 1, 3, 0.5);
     range.location = { name: 'table', x: 100, y: 200 };
     TestBed.inject(PiecePicturesService).show(range.identifier, {

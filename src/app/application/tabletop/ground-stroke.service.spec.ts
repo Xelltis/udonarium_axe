@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
+import { GroundStrokeService } from '@axe/application/tabletop/ground-stroke.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TableHistoryEngine } from '@axe/application/tabletop/history/table-history-engine';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -12,8 +13,9 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-describe('GroundBrushService', () => {
+describe('GroundStrokeService', () => {
   let brush: GroundBrushService;
+  let strokes: GroundStrokeService;
   let ground: GroundService;
   let history: TableHistoryService;
   let hand: TableHistoryEngine;
@@ -29,6 +31,7 @@ describe('GroundBrushService', () => {
     table.initialize();
     TableSelecter.instance.viewTableIdentifier = table.identifier;
     brush = TestBed.inject(GroundBrushService);
+    strokes = TestBed.inject(GroundStrokeService);
     ground = TestBed.inject(GroundService);
     history = TestBed.inject(TableHistoryService);
     await history.start();
@@ -44,9 +47,9 @@ describe('GroundBrushService', () => {
   /** Lays a stroke, and waits for the changes it made to be told of. */
   async function stroke(points: [number, number][]): Promise<void> {
     hand.press();
-    brush.begin(...points[0]);
-    for (const point of points.slice(1)) brush.dab(...point);
-    brush.end();
+    strokes.begin(...points[0]);
+    for (const point of points.slice(1)) strokes.dab(...point);
+    strokes.end();
     hand.letGo();
     await settle();
   }
@@ -88,12 +91,12 @@ describe('GroundBrushService', () => {
     brush.settings.set({ kind: 'raise', radius: 1, strength: 0.5, layer: 'grass' });
     await stroke([[4, 4]]);
     hand.press();
-    brush.begin(4, 4);
-    brush.dab(5, 4);
+    strokes.begin(4, 4);
+    strokes.dab(5, 4);
     await settle();
     expect(ground.surface().heightAt(4, 4)).toBe(1);
 
-    brush.cancel();
+    strokes.cancel();
     await settle();
     expect(ground.surface().heightAt(4, 4)).toBe(0.5);
 

@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { GroundService } from '@axe/application/tabletop/ground.service';
 import type { HudAnchor } from '@axe/application/tabletop/hud-frame.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
@@ -21,6 +20,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { RangeComponent } from '@axe/features/tabletop/range/range.component';
+import { dabGroundInView } from '@axe/testing/dab-ground';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
@@ -110,7 +110,7 @@ describe('RangeComponent', () => {
     });
 
     it('stands its handle and its guide on the raised ground the canvas draws it on', () => {
-      TestBed.inject(GroundService).dab({ kind: 'raise', x: 6, y: 5, radius: 3, strength: 1 });
+      dabGroundInView({ kind: 'raise', x: 6, y: 5, radius: 3, strength: 1 });
       range.altitude = 2;
 
       const lift = TestBed.inject(TablePiecesService).footOf(range).height;
@@ -271,7 +271,7 @@ describe('RangeComponent', () => {
       const flat = component.grabPoint();
       expect(flat.height).toBe(component.turnPoint().height);
 
-      TestBed.inject(GroundService).dab({ kind: 'raise', x: flat.x / 50, y: flat.y / 50, radius: 1, strength: 1 });
+      dabGroundInView({ kind: 'raise', x: flat.x / 50, y: flat.y / 50, radius: 1, strength: 1 });
 
       const raised = component.grabPoint();
       expect(raised.height).toBeCloseTo(TestBed.inject(StandingGroundService).heightPxAt(flat.x, flat.y), 6);

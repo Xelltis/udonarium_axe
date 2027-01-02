@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { GroundBrushService, GroundBrushSettings } from '@axe/application/tabletop/ground-brush.service';
+import { GroundStrokeService } from '@axe/application/tabletop/ground-stroke.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TableGroundPointService } from '@axe/application/tabletop/table-ground-point.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -56,6 +57,7 @@ const TOUCH_GUIDE: readonly GuideItem[] = [
 })
 export class GroundBrushBandComponent {
   private readonly brush = inject(GroundBrushService);
+  private readonly strokes = inject(GroundStrokeService);
   private readonly history = inject(TableHistoryService);
   private readonly ground = inject(GroundService);
   private readonly groundPoint = inject(TableGroundPointService);
@@ -92,7 +94,7 @@ export class GroundBrushBandComponent {
       end: () => this.endStroke(),
       cancel: () => {
         this.last = null;
-        this.brush.cancel();
+        this.strokes.cancel();
       },
     });
     effect((onCleanup) => {
@@ -132,7 +134,7 @@ export class GroundBrushBandComponent {
     const at = this.groundPoint.at(event.clientX, event.clientY);
     if (!at) return false;
     this.last = at;
-    this.brush.begin(at.x, at.y);
+    this.strokes.begin(at.x, at.y);
     return true;
   }
 
@@ -142,12 +144,12 @@ export class GroundBrushBandComponent {
     if (!at || !this.last) return;
     if (Math.hypot(at.x - this.last.x, at.y - this.last.y) < this.settings().radius / 4) return;
     this.last = at;
-    this.brush.dab(at.x, at.y);
+    this.strokes.dab(at.x, at.y);
   }
 
   private endStroke(): void {
     if (!this.last) return;
     this.last = null;
-    this.brush.end();
+    this.strokes.end();
   }
 }

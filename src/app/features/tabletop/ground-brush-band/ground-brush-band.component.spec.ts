@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
+import { GroundStrokeService } from '@axe/application/tabletop/ground-stroke.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -12,10 +13,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('GroundBrushBandComponent', () => {
   let brush: GroundBrushService;
+  let strokes: GroundStrokeService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [GroundBrushBandComponent], providers: [...TEST_PROVIDERS] });
     brush = TestBed.inject(GroundBrushService);
+    strokes = TestBed.inject(GroundStrokeService);
     vi.spyOn(TestBed.inject(RolePermissionService), 'canEditShared').mockReturnValue(true);
   });
 
@@ -121,7 +124,7 @@ describe('GroundBrushBandComponent', () => {
       );
       vi.spyOn(TestBed.inject(TabletopService), 'currentTable', 'get').mockReturnValue({ gridSize: 50 } as never);
       vi.spyOn(TestBed.inject(GroundService), 'heightPxAt').mockReturnValue(0);
-      for (const step of ['begin', 'dab', 'cancel'] as const) vi.spyOn(brush, step).mockImplementation(() => {});
+      for (const step of ['begin', 'dab', 'cancel'] as const) vi.spyOn(strokes, step).mockImplementation(() => {});
     });
 
     afterEach(() => table.remove());
@@ -132,8 +135,8 @@ describe('GroundBrushBandComponent', () => {
       );
 
     it('takes the stroke back once a second finger comes down, handing both fingers to the view', () => {
-      const begin = vi.mocked(brush.begin);
-      const cancel = vi.mocked(brush.cancel);
+      const begin = vi.mocked(strokes.begin);
+      const cancel = vi.mocked(strokes.cancel);
 
       finger('pointerdown', 1, 100);
       finger('pointermove', 1, 140);
@@ -148,8 +151,8 @@ describe('GroundBrushBandComponent', () => {
     });
 
     it('shapes no ground while a finger handed to the view stays down, and again once every one is lifted', () => {
-      const begin = vi.mocked(brush.begin);
-      const dab = vi.mocked(brush.dab);
+      const begin = vi.mocked(strokes.begin);
+      const dab = vi.mocked(strokes.dab);
       finger('pointerdown', 1, 100);
       finger('pointerdown', 2, 300);
 
