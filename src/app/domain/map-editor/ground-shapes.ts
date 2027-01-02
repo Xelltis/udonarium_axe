@@ -6,7 +6,10 @@ import { GROUND_TREADS_PER_CELL, type GroundFace, type GroundTread } from '@axe/
 import { layTreads, type TreadPlace } from '@axe/domain/tabletop/ground/tread-laying';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 
-/** What the ground of a map is shaped into in steps: raised, dug, climbed by stairs or by a slope, crossed by a bridge, or as it was before. */
+/**
+ * What the ground of a map is shaped into in steps: raised, dug, climbed by stairs or by a slope, crossed by a bridge,
+ * or as it was before.
+ */
 export const GROUND_SHAPES = ['terrace', 'pit', 'stairs', 'ramp', 'bridge', 'clear'] as const;
 export type GroundShape = (typeof GROUND_SHAPES)[number];
 
@@ -107,7 +110,10 @@ export interface FlightLook {
   readonly width: number;
   /** How far it climbs where it leads to nothing higher, in cells. */
   readonly rise: number;
-  /** How high over the board it climbs instead where it leads to nothing higher, in cells, as to the floor of a storey over it. */
+  /**
+   * How high over the board it climbs instead where it leads to nothing higher, in cells, as to the floor of a storey
+   * over it.
+   */
   readonly upTo?: number;
   /** Whether it runs as it is drawn, whichever way that is, rather than along the cells. */
   readonly free: boolean;
@@ -154,7 +160,10 @@ function pairOf({ x, y }: MapSpot): [number, number] {
 
 type Line = Pick<Flight, 'foot' | 'way' | 'length'>;
 
-/** The line something is drawn along from one point to another: along the cells of the board, or free just as drawn; null for none. */
+/**
+ * The line something is drawn along from one point to another: along the cells of the board, or free just as drawn;
+ * null for none.
+ */
 export function lineBetween(
   grid: CellGrid,
   from: MapSpot,
@@ -244,7 +253,10 @@ function flightLaid(
   return layTreads(chunks, places, (a, b) => treadAt(farOf([a, b])));
 }
 
-/** The chunks that change where a stair is cut into the ground, each of its steps as high as a foot is lifted, where there is room. */
+/**
+ * The chunks that change where a stair is cut into the ground, each of its steps as high as a foot is lifted, where
+ * there is room.
+ */
 export function stairsLaid(
   chunks: readonly GroundChunkData[],
   ground: GroundSurface,

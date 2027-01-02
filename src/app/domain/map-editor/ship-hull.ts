@@ -94,7 +94,10 @@ export class ShipHull {
     return this.placeOf(cell).i;
   }
 
-  /** Lays the sides of the bow from its very tip back to where the sides of the ship run straight; answers how far along that is to port and to starboard. */
+  /**
+   * Lays the sides of the bow from its very tip back to where the sides of the ship run straight; answers how far along
+   * that is to port and to starboard.
+   */
   private bowCells(side: Set<number>): number[] {
     const last = this.across - 1;
     const tip = this.long - 1;

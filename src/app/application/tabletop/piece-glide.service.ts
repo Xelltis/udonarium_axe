@@ -12,7 +12,10 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { PieceGlide } from '@axe/domain/tabletop/move/piece-glide';
 import { boardSurfaceOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 
-/** How far a piece may be moved at once and still be shown to go there, in cells: a step to a cell beside it, a corner's included. */
+/**
+ * How far a piece may be moved at once and still be shown to go there, in cells: a step to a cell beside it, a corner's
+ * included.
+ */
 const MOST_CELLS = 1.6;
 
 /** Where a piece was last told to stand: the face, as a location names it, and the place on it, in table pixels. */

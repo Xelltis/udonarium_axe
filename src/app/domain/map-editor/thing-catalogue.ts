@@ -110,7 +110,10 @@ export function modelledLook(
   };
 }
 
-/** The models stood in as much as beside: a piece walks into one at the height of the floor, rather than round it or up onto it. */
+/**
+ * The models stood in as much as beside: a piece walks into one at the height of the floor, rather than round it or up
+ * onto it.
+ */
 const WALKED_INTO: ReadonlySet<string> = new Set([
   ...['prop_transporter', 'prop_torii', 'prop_soccerGoal', 'prop_mast', 'prop_mastFurled', 'prop_mastSails'],
   ...[
@@ -138,14 +141,20 @@ export function isSteppedOnto({ look }: Pick<SceneThing, 'look'>): boolean {
   return floorShareOf({ modelIdentifier: bundledNameOf(look.model) }) !== null;
 }
 
-/** The models that hang on a wall or under a ceiling rather than stand on the floor, and how high over it, in cells, on a wall two cells tall. */
+/**
+ * The models that hang on a wall or under a ceiling rather than stand on the floor, and how high over it, in cells, on
+ * a wall two cells tall.
+ */
 const HANGS_AT: ReadonlyMap<string, number> = new Map([
   ...(['prop_awningGreen', 'prop_awningStripe', 'prop_awningNavy'] as const).map((id) => [id, 1.28] as const),
   ['prop_chandelier', 1.08],
   ['prop_landscapePicture', 0.96],
 ]);
 
-/** The models that give light where they stand, and the kind of lamp each is lit as; the lamp is put out or changed as any other is. */
+/**
+ * The models that give light where they stand, and the kind of lamp each is lit as; the lamp is put out or changed as
+ * any other is.
+ */
 const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
   ...(
     ['prop_andon', 'prop_stoneLantern', 'prop_candelabra', 'prop_snowLamp', 'prop_kamakura', 'prop_longTable'] as const

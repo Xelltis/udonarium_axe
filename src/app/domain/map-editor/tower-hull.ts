@@ -60,7 +60,10 @@ export class TowerHull {
     const held = sides.reduce((best, side) => (dot(side) > dot(best) + 1e-6 ? side : best));
     const far = sides[(sides.indexOf(held) + sides.length / 2) % sides.length];
     const past = cellCenterOf(grid, Math.max(0, held.middle));
-    /** The cell so far out from the middle of the side the stair is at, and so many cells to the left of whoever goes out to it. */
+    /**
+     * The cell so far out from the middle of the side the stair is at, and so many cells to the left of whoever goes
+     * out to it.
+     */
     const outAt = (times: number, left = 0) =>
       cellIndexAt(
         grid,

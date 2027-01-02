@@ -48,7 +48,10 @@ export interface ModelShown {
   readonly others: number;
   /** Whether an edge the effects make glow glows at the model's rim alone, as on the piece pointed out; not where not given. */
   readonly rimOnly?: boolean;
-  /** Whether how opaque it is drawn apart from the effects may change at any moment (`ModelEffectNodes.thin`); not where not given. */
+  /**
+   * Whether how opaque it is drawn apart from the effects may change at any moment (`ModelEffectNodes.thin`); not where
+   * not given.
+   */
   readonly mayFade?: boolean;
 }
 

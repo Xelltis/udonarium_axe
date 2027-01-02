@@ -120,7 +120,10 @@ export function frontOf(box: CellBox, kind: GardenKind, built: BuiltCells, grid:
   return ways.find((side) => isRoomForGarden(box, kind, side)) ?? ways[0];
 }
 
-/** The ground of a garden as whoever stands at its front sees it: `u` to the right from its left side, `v` away from them, in cells. */
+/**
+ * The ground of a garden as whoever stands at its front sees it: `u` to the right from its left side, `v` away from
+ * them, in cells.
+ */
 class Ground {
   readonly wide: number;
   readonly deep: number;
@@ -162,13 +165,19 @@ class Ground {
     return this.front === 'e' ? { u: foot - y, v: right - x } : { u: y - top, v: x - left };
   }
 
-  /** How far what faces whoever stands at the front is turned, in degrees, and the picture of a floor made to be seen from there. */
+  /**
+   * How far what faces whoever stands at the front is turned, in degrees, and the picture of a floor made to be seen
+   * from there.
+   */
   get turn(): number {
     return TURN_TO_FACE[this.front];
   }
 }
 
-/** Something that stands in a garden: where, how much ground it takes to the side and to the back of its middle, and how far it is turned from facing the front. */
+/**
+ * Something that stands in a garden: where, how much ground it takes to the side and to the back of its middle, and how
+ * far it is turned from facing the front.
+ */
 interface Stand {
   readonly model: string;
   readonly u: number;
@@ -217,7 +226,10 @@ class Layout {
     return least + (most - least) * this.random();
   }
 
-  /** Puts a model where there is most room for it out of several places come upon by chance within bounds, or nowhere where there is none. */
+  /**
+   * Puts a model where there is most room for it out of several places come upon by chance within bounds, or nowhere
+   * where there is none.
+   */
   putWithin(model: string, us: readonly [number, number], vs: readonly [number, number], apart = 0.06): boolean {
     const { a, b } = reachOf(model);
     if (us[1] < us[0] || vs[1] < vs[0]) return false;
@@ -313,7 +325,10 @@ function wayThrough(points: readonly { readonly u: number; readonly v: number }[
   };
 }
 
-/** How far a thing is turned from facing the front to face a way, told to the right of whoever stands there and away from them. */
+/**
+ * How far a thing is turned from facing the front to face a way, told to the right of whoever stands there and away
+ * from them.
+ */
 function turnTowards(du: number, dv: number): number {
   return (Math.atan2(-du, -dv) * 180) / Math.PI;
 }
@@ -463,11 +478,20 @@ const [JUNGLE_TREE, JUNGLE_LOG] = ['prop_buttressTree', 'prop_jungleLog'];
 /** How many cells of a jungle there are to a tree, by how thickly it grows, and to what grows under them. */
 const CELLS_TO_A_TREE: Readonly<Record<Thickness, number>> = { 1: 22, 2: 13, 3: 8 };
 const CELLS_TO_A_BUSH: Readonly<Record<Thickness, number>> = { 1: 9, 2: 5, 3: 3 };
-/** How far to either side of the middle of its path a jungle is kept from it, and how far out the path itself goes, in cells: wide enough for a piece to go along it, its edges worn. */
+/**
+ * How far to either side of the middle of its path a jungle is kept from it, and how far out the path itself goes, in
+ * cells: wide enough for a piece to go along it, its edges worn.
+ */
 const PATH_CLEAR = 0.85;
-/** How far what has to be walked round keeps from the middle of the path, for no cell that runs through to be covered by it, in cells. */
+/**
+ * How far what has to be walked round keeps from the middle of the path, for no cell that runs through to be covered by
+ * it, in cells.
+ */
 const PIECE_HALF = 0.62;
-/** How far what has to be walked round keeps from the middle of a cell of a house or of what is built up: a cell is left to walk along it, past its doors. */
+/**
+ * How far what has to be walked round keeps from the middle of a cell of a house or of what is built up: a cell is left
+ * to walk along it, past its doors.
+ */
 const PAST_HOUSE = 1.45;
 const PATH_HALF = 0.7;
 const PATH_ROUGH = 0.55;
@@ -526,7 +550,10 @@ function fillOf(textureId: TextureId, rotation = 0): FillStyle {
   return { type: 'texture', textureId, scale: 1, rotation };
 }
 
-/** Whether a cell lies along the side of a box a garden is looked at from, the two corners of it aside, which its walls run on to. */
+/**
+ * Whether a cell lies along the side of a box a garden is looked at from, the two corners of it aside, which its walls
+ * run on to.
+ */
 function isAlongFront(cell: number, { box, front }: GardenPlan, grid: CellGrid): boolean {
   const { col, row } = cellColRow(grid, cell);
   const [left, top] = [col - box.col, row - box.row];

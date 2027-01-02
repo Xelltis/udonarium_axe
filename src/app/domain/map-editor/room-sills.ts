@@ -17,7 +17,10 @@ export interface AtWindows {
   readonly looksOut: boolean;
 }
 
-/** How far in from the middle of the wall the side of a thing toward it lies: at the face of the wall, or for what looks out, right through the opening. */
+/**
+ * How far in from the middle of the wall the side of a thing toward it lies: at the face of the wall, or for what looks
+ * out, right through the opening.
+ */
 const FACE = 0.11;
 const THROUGH = -0.06;
 

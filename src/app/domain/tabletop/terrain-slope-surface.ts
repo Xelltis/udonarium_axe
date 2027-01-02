@@ -40,7 +40,10 @@ export function terrainSlopeRoofOf(terrain: DrawnBlock, gridSize: number, gridTy
   );
 }
 
-/** Whether a block is stood on as high as it is everywhere, rather than sloping, winding up as a stair does or having a floor lower than what is on it (see {@link terrainTopPxAt}). */
+/**
+ * Whether a block is stood on as high as it is everywhere, rather than sloping, winding up as a stair does or having a
+ * floor lower than what is on it (see {@link terrainTopPxAt}).
+ */
 export function hasLevelTop(terrain: DrawnBlock, gridSize: number, gridType: GridType): boolean {
   if (windsUp(terrain) || climbsFlight(terrain) || floorShareOf(terrain) !== null) return false;
   return terrainSlopeRoofOf(terrain, gridSize, gridType) === null;

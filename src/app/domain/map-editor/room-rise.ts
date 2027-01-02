@@ -56,7 +56,10 @@ export function risesOfBorder(
   return rises;
 }
 
-/** How the feet of the walls of a map are to be told as it is changed: which of its cells are built anew, and over which floor those were told how tall to stand. */
+/**
+ * How the feet of the walls of a map are to be told as it is changed: which of its cells are built anew, and over which
+ * floor those were told how tall to stand.
+ */
 export interface BuiltAnew {
   readonly cells: ReadonlySet<number>;
   /** How far over the ground that floor lies; the highest beside each cell where it is not told. */
@@ -74,7 +77,10 @@ export function wallsStanding(scene: RoomedScene, grid: CellGrid): WallsStanding
   return { built: builtOnScene(scene, grid), footings: footingsOf(scene, grid) };
 }
 
-/** How the things of a map are after a hand put a door in a wall of it or took one out: each standing on its foot, on the very floors it had. */
+/**
+ * How the things of a map are after a hand put a door in a wall of it or took one out: each standing on its foot, on
+ * the very floors it had.
+ */
 export function restoodAfter(
   scene: GroundedScene,
   before: readonly SceneThing[],
@@ -169,7 +175,10 @@ export function stoodOnFeet(
   });
 }
 
-/** What closes one room of a house with mats off from another: sliding panels where their floors lie as high, paper doors where one is stepped up onto from a room of earth. */
+/**
+ * What closes one room of a house with mats off from another: sliding panels where their floors lie as high, paper
+ * doors where one is stepped up onto from a room of earth.
+ */
 export type Partition = Extract<WallLook, 'panel' | 'window'>;
 
 /**

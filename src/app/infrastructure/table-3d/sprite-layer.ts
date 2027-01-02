@@ -666,7 +666,10 @@ export class SpriteLayer {
  */
 const PICTURE_FINER = 1;
 
-/** The picture a sprite's material wears, and how bright it is drawn, one node of each for every sprite; see {@link wornPicture}. */
+/**
+ * The picture a sprite's material wears, and how bright it is drawn, one node of each for every sprite; see {@link
+ * wornPicture}.
+ */
 const WORN = wornPicture(PICTURE_FINER);
 const BRIGHTNESS = wornNumber('brightness');
 

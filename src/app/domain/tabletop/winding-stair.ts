@@ -21,7 +21,10 @@ export function windsUp({ modelIdentifier }: Pick<DrawnBlock, 'modelIdentifier'>
   return !!modelIdentifier && (bundledMapModelName(modelIdentifier) ?? modelIdentifier) === SPIRAL_STAIR;
 }
 
-/** Where a point of the table lies about the post of a stair: how far from it, as a share of its width, and how far round it, of once round, from where it is come onto. */
+/**
+ * Where a point of the table lies about the post of a stair: how far from it, as a share of its width, and how far
+ * round it, of once round, from where it is come onto.
+ */
 function aboutPost(
   { location, width, depth, rotate, modelTurn }: Winding,
   cellPx: number,

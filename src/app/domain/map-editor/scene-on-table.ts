@@ -26,7 +26,10 @@ export function floorOf(scene: MapScene): string {
   return JSON.stringify([cols, rows, cellPx, gridType, background, painted]);
 }
 
-/** The layers of a map that do something on the table, told in full by id: neither what one is called nor whether it is shown is any of it. */
+/**
+ * The layers of a map that do something on the table, told in full by id: neither what one is called nor whether it is
+ * shown is any of it.
+ */
 export function paintedOf(scene: MapScene): Record<string, string> {
   const painted: Record<string, string> = {};
   for (const layer of [...scene.layers, ...triggersOver(scene)]) {
@@ -41,7 +44,10 @@ export function paintedOf(scene: MapScene): Record<string, string> {
   return painted;
 }
 
-/** The floors of the storeys over the ground, each told in full with how high and in which pieces it is laid, by the number of it. */
+/**
+ * The floors of the storeys over the ground, each told in full with how high and in which pieces it is laid, by the
+ * number of it.
+ */
 export function upperFloorsOf(scene: MapScene, ground = sceneGroundOf(scene)): Record<string, string> {
   if (!scene.upper) return {};
   const told = storeysLaid(scene, ground)
@@ -52,7 +58,10 @@ export function upperFloorsOf(scene: MapScene, ground = sceneGroundOf(scene)): R
   );
 }
 
-/** Whether two floors of storeys told by {@link upperFloorsOf} are painted alike, however high and in whichever pieces each is laid. */
+/**
+ * Whether two floors of storeys told by {@link upperFloorsOf} are painted alike, however high and in whichever pieces
+ * each is laid.
+ */
 export function arePaintedAlike(one: string | undefined, other: string | undefined): boolean {
   const paintOf = (told: string) => (JSON.parse(told) as unknown[])[0];
   return one !== undefined && other !== undefined && paintOf(one) === paintOf(other);

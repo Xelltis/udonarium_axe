@@ -1,6 +1,9 @@
 import type { GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
 
-/** What a bridge is made of, one bundled model to each: the stuffs the drops of the ground are made of, but earth, which bears none. */
+/**
+ * What a bridge is made of, one bundled model to each: the stuffs the drops of the ground are made of, but earth, which
+ * bears none.
+ */
 export const SPAN_FACES = ['rock', 'masonry', 'rampart', 'timber', 'concrete', 'ice', 'plating'] as const;
 export type SpanFace = (typeof SPAN_FACES)[number];
 
@@ -9,7 +12,10 @@ export const SPAN_THICK = 0.25;
 
 const SPAN_NAME = /^span_/;
 
-/** The stuff a bridge leading from ground of a stuff is made of: a bridge of earth is one of rock, and one from a floor on posts of boards. */
+/**
+ * The stuff a bridge leading from ground of a stuff is made of: a bridge of earth is one of rock, and one from a floor
+ * on posts of boards.
+ */
 export function spanFaceOf(face: GroundFace): SpanFace {
   if (face === 'underfloor') return 'timber';
   if (face === 'footing' || face === 'mossy') return 'masonry';

@@ -1,4 +1,7 @@
-/** What a hand has asked for one way that is still to come, in pixels it went, and how fast it is coming, in pixels a millisecond. */
+/**
+ * What a hand has asked for one way that is still to come, in pixels it went, and how fast it is coming, in pixels a
+ * millisecond.
+ */
 interface Following {
   readonly left: number;
   readonly speed: number;

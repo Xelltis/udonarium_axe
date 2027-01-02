@@ -276,7 +276,10 @@ export class MapEditorThings {
     return hung && { x: x / grid.sizePx, y: y / grid.sizePx, turn: hung.turn };
   }
 
-  /** Whether a thing is not one the hand set down, but what a wall was cut into for a door, or that door, which stays held as the wall was. */
+  /**
+   * Whether a thing is not one the hand set down, but what a wall was cut into for a door, or that door, which stays
+   * held as the wall was.
+   */
   isOfWall({ id }: SceneThing): boolean {
     return this.ofWalls.has(id);
   }
@@ -501,7 +504,10 @@ export class MapEditorThings {
     this.show(moved);
   }
 
-  /** Carries a door from wall to wall: it hangs in the cell of wall it comes to, and the wall it is taken out of closes behind it. */
+  /**
+   * Carries a door from wall to wall: it hangs in the cell of wall it comes to, and the wall it is taken out of closes
+   * behind it.
+   */
   private carryDoor({ before }: Carried, door: SceneThing, to: MapSpot, free: boolean): void {
     const grid = this.grid();
     const cell = cellUnder(to, grid);
@@ -512,7 +518,10 @@ export class MapEditorThings {
     if (things) this.showAll(this.restood(before, things));
   }
 
-  /** The things of the map with its walls and its doors standing on their feet, now that a door hangs in another of them than before. */
+  /**
+   * The things of the map with its walls and its doors standing on their feet, now that a door hangs in another of them
+   * than before.
+   */
   private restood(before: readonly SceneThing[], after: readonly SceneThing[]): SceneThing[] {
     const { current } = this.state;
     const placing = { grid: this.grid(), newId, nameOf: this.nameOfModel };

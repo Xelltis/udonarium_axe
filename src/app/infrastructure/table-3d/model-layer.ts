@@ -99,7 +99,10 @@ interface Herd {
    * as time goes without working out again where their models stand; left out where none turns.
    */
   turning?: readonly { readonly index: number; readonly spin: SpinPlacement }[];
-  /** The flames of its copies, each with which of its part's copies it is, turned to the eye and swayed as time goes; left out where none burns. */
+  /**
+   * The flames of its copies, each with which of its part's copies it is, turned to the eye and swayed as time goes;
+   * left out where none burns.
+   */
   flames?: readonly { readonly index: number; readonly flame: FlamePlacement }[];
   /** For the copies of a joined wall: where each of their parts stands, and what draws those sunk into the floor. */
   walls?: { readonly stands: readonly (readonly WallStand[])[]; readonly sunk: SunkWalls };
@@ -133,7 +136,10 @@ interface StoodModel {
   readonly flames: readonly { readonly mesh: Mesh; readonly flame: FlamePart; readonly within: Matrix4 }[];
   /** Where it is placed for its piece, before a hand moves it. */
   readonly placed: Matrix4;
-  /** The frame it is placed in, before it is scaled as it was made (see `placementPartsOf`), which the effects on its piece's picture move it in. */
+  /**
+   * The frame it is placed in, before it is scaled as it was made (see `placementPartsOf`), which the effects on its
+   * piece's picture move it in.
+   */
   readonly frame: Matrix4;
   /** Its piece's foot in the scene, which a hand moves it about. */
   readonly foot: Vector3;
@@ -171,22 +177,20 @@ export const UNUSED_MODEL_KEEP_MS = 120_000;
 export const FLAME_FRAME_MS = 66;
 
 /**
- * The pieces and blocks drawn as 3D models: each a binary glTF file read from bytes held here, its
- * materials made over to be lit and veiled as the rest of the scene is, as its piece has them drawn
- * (see `sceneMaterialFor`), stood with its foot at the
- * piece's, fitted inside the piece's box, and turned as the piece is. A piece's model walks while its
- * piece is moved, acts what its piece is asked to act, and otherwise stands in its idle, blinking and
- * breathing with the shapes it has (see `ModelActor`); one with no motion of its own for any of these
- * is moved whole, as a figure in the hand, and is drawn with the copies of its model while it only
- * stands. A standing motion is drawn a frame now and then, and held in its first pose where standing
- * motions are not played, so that table is not drawn again while nothing else moves. A part its model says turns, as the sails of a windmill do, is
- * turned to where it stands at each moment drawn, where the copies of the model are drawn together
- * and things may move; it throws no shadow, as the shadows are not drawn again as it turns. Nothing a model names outside its own bytes is ever fetched,
- * and one that draws more triangles than a model may, or cannot be read, is left drawn as its
- * picture. The decoders for compressed meshes and textures are fetched, from the app's own assets,
- * only once a model that needs them comes. The pixels its pictures were read into are let go of once
- * the graphics card holds them, and a model laid on the table no longer is let go of altogether once
- * it has gone unused for `UNUSED_MODEL_KEEP_MS`, to be read again if it is laid again.
+ * The pieces and blocks drawn as 3D models: each a binary glTF file read from bytes held here, its materials made over
+ * to be lit and veiled as the rest of the scene is, as its piece has them drawn (see `sceneMaterialFor`), stood with
+ * its foot at the piece's, fitted inside the piece's box, and turned as the piece is. A piece's model walks while its
+ * piece is moved, acts what its piece is asked to act, and otherwise stands in its idle, blinking and breathing with
+ * the shapes it has (see `ModelActor`); one with no motion of its own for any of these is moved whole, as a figure in
+ * the hand, and is drawn with the copies of its model while it only stands. A standing motion is drawn a frame now and
+ * then, and held in its first pose where standing motions are not played, so that table is not drawn again while
+ * nothing else moves. A part its model says turns, as the sails of a windmill do, is turned to where it stands at each
+ * moment drawn, where the copies of the model are drawn together and things may move; it throws no shadow, as the
+ * shadows are not drawn again as it turns. Nothing a model names outside its own bytes is ever fetched, and one that
+ * draws more triangles than a model may, or cannot be read, is left drawn as its picture. The decoders for compressed
+ * meshes and textures are fetched, from the app's own assets, only once a model that needs them comes. The pixels its
+ * pictures were read into are let go of once the graphics card holds them, and a model laid on the table no longer is
+ * let go of altogether once it has gone unused for `UNUSED_MODEL_KEEP_MS`, to be read again if it is laid again.
  *
  * A piece's model is drawn with the effects laid on its piece's picture as the picture would be: its
  * copy wears materials of its own, coloured, glowing and faded as the effects are at each moment (see
@@ -990,14 +994,13 @@ export class ModelLayer {
   }
 
   /**
-   * Reads a model from bytes held here, its materials made over for the scene as its piece has them
-   * drawn (`look`), and with the effects on its piece's picture and as opaque as it is drawn
-   * (`shown`), and asks for a frame once it is read, kept by `key` (see `modelReadKeyOf`). The
-   * glow it was made with is kept only for one of the app's own (`ownGlow`) whose fire is not out
-   * (`putOut`), and it is greyed by the world's moonlight only as a block (`moonlit`). Bytes another copy is held of, for a piece where
-   * this is for a block or drawn another way, are not read again: the copy is made of the other (see
-   * {@link variantOf}), and one waits for the other being read. A model that comes after all read were
-   * let go of is let go of as it comes.
+   * Reads a model from bytes held here, its materials made over for the scene as its piece has them drawn (`look`), and
+   * with the effects on its piece's picture and as opaque as it is drawn (`shown`), and asks for a frame once it is
+   * read, kept by `key` (see `modelReadKeyOf`). The glow it was made with is kept only for one of the app's own
+   * (`ownGlow`) whose fire is not out (`putOut`), and it is greyed by the world's moonlight only as a block
+   * (`moonlit`). Bytes another copy is held of, for a piece where this is for a block or drawn another way, are not
+   * read again: the copy is made of the other (see {@link variantOf}), and one waits for the other being read. A model
+   * that comes after all read were let go of is let go of as it comes.
    */
   private read(
     key: string,

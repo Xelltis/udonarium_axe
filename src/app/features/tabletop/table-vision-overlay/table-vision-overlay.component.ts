@@ -47,7 +47,10 @@ const SPILL_MARGIN_CAP_PX = 800;
 const GLOW_FINENESS = 0.5;
 const GLOW_LEAST_SCALE = 0.35;
 
-/** A sheet lying over the board for something to be drawn on: how far past the board it goes, how fine it is and where it lies. */
+/**
+ * A sheet lying over the board for something to be drawn on: how far past the board it goes, how fine it is and where
+ * it lies.
+ */
 interface Sheet {
   /** How far past the board it goes on every side, and how large it is, in table pixels. */
   readonly margin: number;

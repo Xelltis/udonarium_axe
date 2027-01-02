@@ -167,7 +167,10 @@ export function footingHeightAt(
   return standing.kept;
 }
 
-/** How high the underside of a block is at a point its top stands so high at, as both are kept: that of the tread there for a stair that winds. */
+/**
+ * How high the underside of a block is at a point its top stands so high at, as both are kept: that of the tread there
+ * for a stair that winds.
+ */
 function undersideOf(terrain: Terrain, topPx: number, gridSize: number): number {
   return windsUp(terrain) ? topPx - treadThickPx(terrain, gridSize) : terrain.altitude * gridSize;
 }

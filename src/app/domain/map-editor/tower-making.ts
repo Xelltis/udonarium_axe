@@ -15,7 +15,10 @@ import { type TextureId, tileCellsOf } from '@axe/domain/media/texture-catalog';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 
-/** A tower as it was asked for: round which cell, how far out its wall goes, which way its stair lies, how many floors it has, and whether anything is set out in it. */
+/**
+ * A tower as it was asked for: round which cell, how far out its wall goes, which way its stair lies, how many floors
+ * it has, and whether anything is set out in it.
+ */
 export interface TowerPlan {
   readonly middle: number;
   readonly reach: number;
@@ -40,7 +43,10 @@ const WIDE_FROM = 4;
 
 const ROOF: TextureId = 'flagstone_worn';
 
-/** What the rooms of a tower are, from the ground up, by how many floors it has: a hall to come into, and the one the stars are watched from under its roof. */
+/**
+ * What the rooms of a tower are, from the ground up, by how many floors it has: a hall to come into, and the one the
+ * stars are watched from under its roof.
+ */
 const ROOMS: Readonly<Record<number, readonly string[]>> = {
   2: ['greatHall', 'observatory'],
   3: ['greatHall', 'library', 'observatory'],
@@ -108,7 +114,10 @@ class Building {
     ];
   }
 
-  /** What a room of the tower is furnished with, as its style fits one of a kind out; the same things where it holds nothing of it. */
+  /**
+   * What a room of the tower is furnished with, as its style fits one of a kind out; the same things where it holds
+   * nothing of it.
+   */
   fitted(things: SceneThing[], kindId: string, height: number, seed: number): SceneThing[] {
     const { mason, style, plan } = this;
     const room = roomAt(builtOn(things, mason.grid), mason.grid, plan.middle);
@@ -139,7 +148,10 @@ class Building {
     };
   }
 
-  /** Its roof, a wall to look out over round it, the head of its stair going on up past that; open in the middle where a telescope looks out through it. */
+  /**
+   * Its roof, a wall to look out over round it, the head of its stair going on up past that; open in the middle where a
+   * telescope looks out through it.
+   */
   roof(height: number): BuildingStorey {
     const { hull, plan, mason, style } = this;
     const beside = [...hull.shaft].flatMap((cell) => aroundCell(mason.grid, cell));

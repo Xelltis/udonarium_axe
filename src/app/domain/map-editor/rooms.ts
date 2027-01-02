@@ -112,7 +112,10 @@ export function nearestCell(
   return cells.length < 1 ? -1 : cells.reduce((best, one) => (far(one) < far(best) ? one : best));
 }
 
-/** The cell of open floor or ground a thing stands on: the one its middle is over, or for one right against a wall, the one before that on the side it lies. */
+/**
+ * The cell of open floor or ground a thing stands on: the one its middle is over, or for one right against a wall, the
+ * one before that on the side it lies.
+ */
 export function groundUnder(thing: SceneThing, built: BuiltCells, grid: CellGrid): number {
   const cell = cellIndexAt(grid, thing.x * grid.sizePx, thing.y * grid.sizePx);
   if (!built.has(cell)) return cell;
@@ -178,7 +181,10 @@ export function boxBetween(grid: CellGrid, from: number, to: number): CellBox {
   return { col, row, width: Math.abs(a.col - b.col) + 1, height: Math.abs(a.row - b.row) + 1 };
 }
 
-/** How much of a side of a rectangle has to run right beside walls for it to lean on them: so many cells at least, and so much of it. */
+/**
+ * How much of a side of a rectangle has to run right beside walls for it to lean on them: so many cells at least, and
+ * so much of it.
+ */
 const LEANS_FROM = 3;
 const LEANS_SHARE = 0.4;
 
@@ -245,7 +251,10 @@ export function cellsOfBox(box: CellBox, grid: CellGrid, wall = ''): { edge: num
   return { edge: edge.filter((cell) => !isSpare(cell)), inside };
 }
 
-/** How the walls of each map run, with the grid they were read on: where they meet is told in pixels, by how large its cells are. */
+/**
+ * How the walls of each map run, with the grid they were read on: where they meet is told in pixels, by how large its
+ * cells are.
+ */
 const linesFound = new WeakMap<BuiltCells, { readonly grid: CellGrid; readonly lines: WallLines }>();
 
 /** How the walls built on the cells of a map run (see {@link wallLinesOf}). */
@@ -260,7 +269,10 @@ export function wallLinesIn(built: BuiltCells, grid: CellGrid): WallLines {
   return lines;
 }
 
-/** The ways a wall reaches out of a cell, in degrees clockwise from east, from 0 up to 180, each with how many sides it does so to. */
+/**
+ * The ways a wall reaches out of a cell, in degrees clockwise from east, from 0 up to 180, each with how many sides it
+ * does so to.
+ */
 function waysOutOf(built: BuiltCells, grid: CellGrid, cell: number): ReadonlyMap<number, number> {
   const lines = wallLinesIn(built, grid);
   const [middle, at] = [cellCenterOf(grid, cell), lines.middleOf(cell)];
@@ -276,7 +288,10 @@ function waysOutOf(built: BuiltCells, grid: CellGrid, cell: number): ReadonlyMap
   return ways;
 }
 
-/** Whether a wall runs straight on through a cell and no other meets it there, rather than turning a corner in it or ending there. */
+/**
+ * Whether a wall runs straight on through a cell and no other meets it there, rather than turning a corner in it or
+ * ending there.
+ */
 export function runsThrough(built: BuiltCells, grid: CellGrid, cell: number): boolean {
   const ways = [...waysOutOf(built, grid, cell).values()];
   return ways.length === 1 && ways[0] === 2;

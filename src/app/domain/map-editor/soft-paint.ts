@@ -215,7 +215,10 @@ export function thinnedPoints(points: readonly number[], radius: number): number
   return kept.map((value) => Math.round(value * 1000) / 1000);
 }
 
-/** Grounds that go into one another out of doors, painted free of the cells unless asked otherwise; what is laid by hand keeps to them. */
+/**
+ * Grounds that go into one another out of doors, painted free of the cells unless asked otherwise; what is laid by hand
+ * keeps to them.
+ */
 export const NATURAL_GROUNDS: ReadonlySet<string> = new Set<TextureId>([
   ...(['meadow', 'forest_litter', 'dirt_track', 'rocky_ground', 'marsh_ground'] as const),
   ...(['snow_field', 'sand_ripples', 'fine_gravel', 'lunar_dust', 'red_desert', 'school_yard'] as const),

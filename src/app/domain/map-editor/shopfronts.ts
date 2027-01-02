@@ -10,7 +10,10 @@ import type { Side } from '@axe/domain/tabletop/cell-steps';
 import { cellCenterOf, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { goesOnOver, wallLookOf } from '@axe/domain/tabletop/wall-look';
 
-/** The fewest cells of wall on a side for a front to be let into it, and the fewest for a cell of wall to be left at either end of that. */
+/**
+ * The fewest cells of wall on a side for a front to be let into it, and the fewest for a cell of wall to be left at
+ * either end of that.
+ */
 const LEAST_SIDE = 3;
 const LEAST_WITH_ENDS = 5;
 /** The most cells one arch is carried over. */
@@ -18,7 +21,10 @@ const WIDEST_ARCH = 4;
 /** The sides of a room looked at for the one on the street, where it is come into from out of doors on none. */
 const STREET_SIDES: readonly Side[] = ['s', 'e', 'w', 'n'];
 
-/** A stretch of wall parted into arches as wide as one another as far as may be, the first of them the wider, a cell of wall between one and the next. */
+/**
+ * A stretch of wall parted into arches as wide as one another as far as may be, the first of them the wider, a cell of
+ * wall between one and the next.
+ */
 export function archesOver<T>(cells: readonly T[]): T[][] {
   const count = Math.ceil((cells.length + 1) / (WIDEST_ARCH + 1));
   const open = cells.length - (count - 1);
@@ -31,7 +37,10 @@ export function archesOver<T>(cells: readonly T[]): T[][] {
   return arches;
 }
 
-/** What of a side of a room is made the front of a shop: the cells open over a counter, and the one a door is hung in, where it has none yet. */
+/**
+ * What of a side of a room is made the front of a shop: the cells open over a counter, and the one a door is hung in,
+ * where it has none yet.
+ */
 interface Front {
   readonly stalls: readonly number[];
   readonly door: number | null;
@@ -81,7 +90,10 @@ function frontAlong(run: readonly number[], hasWay: boolean, { isPlain, isWay, i
   return { stalls, door: way < 0 && beside.length > 0 ? run[at] : null };
 }
 
-/** How far along a front of glass its door is hung, as a share of it: nearer to one end, for whoever takes the money to stand between the two. */
+/**
+ * How far along a front of glass its door is hung, as a share of it: nearer to one end, for whoever takes the money to
+ * stand between the two.
+ */
 const GLASS_DOOR_AT = 0.68;
 
 /**
@@ -110,9 +122,10 @@ function inOrder(cells: readonly number[], side: Side, grid: CellGrid): number[]
 }
 
 /**
- * The things of a map with the front of a shop let into the wall of a room on the street: the side it is come into by from
- * out of doors, or where it is on none, the first with no other room past it, a door being hung there as well. What is
- * no plain wall there stays as it is, as does what is held in place. The same things for a room that has such a front, or has no side for one.
+ * The things of a map with the front of a shop let into the wall of a room on the street: the side it is come into by
+ * from out of doors, or where it is on none, the first with no other room past it, a door being hung there as well.
+ * What is no plain wall there stays as it is, as does what is held in place. The same things for a room that has such a
+ * front, or has no side for one.
  */
 export function frontLetIn(
   things: readonly SceneThing[],

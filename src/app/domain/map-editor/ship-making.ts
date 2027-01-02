@@ -14,7 +14,10 @@ import type { TextureId } from '@axe/domain/media/texture-catalog';
 import { type Side, TURN_TO_FACE } from '@axe/domain/tabletop/cell-steps';
 import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 
-/** A ship as it was asked for: over which cells, where its bow looks, whether it is built below its deck as well, and whether anything is set out in it. */
+/**
+ * A ship as it was asked for: over which cells, where its bow looks, whether it is built below its deck as well, and
+ * whether anything is set out in it.
+ */
 export interface ShipPlan {
   readonly box: CellBox;
   readonly bow: Side;
@@ -64,7 +67,10 @@ const ANCHOR_UNDER = 0.88;
 const GRATED_FROM = 5;
 /** How much room a gun takes to either side of its port, in cells. */
 const GUN_HALF = 0.55;
-/** How far the head of a stair lies from the line of the wall it goes up, in cells: at the face of it, where the deck over that ends. */
+/**
+ * How far the head of a stair lies from the line of the wall it goes up, in cells: at the face of it, where the deck
+ * over that ends.
+ */
 const PAST_WALL = 0.11;
 
 const INSIDE: TextureId = 'ship_planks';
@@ -236,7 +242,10 @@ class Fitting {
   }
 }
 
-/** What stands on a ship told as set out there, for it to go where another is built in its place; its stairs, and what it is built of, as they are. */
+/**
+ * What stands on a ship told as set out there, for it to go where another is built in its place; its stairs, and what
+ * it is built of, as they are.
+ */
 function asFitting(thing: SceneThing): SceneThing {
   return thing.step || builtKindOf(thing) ? thing : { ...thing, fitting: true };
 }
@@ -257,7 +266,10 @@ function mastsOf(fitting: Fitting): {
   };
 }
 
-/** The table of the captain, its chart laid out in the middle of what room there is between the seat under the windows and the door. */
+/**
+ * The table of the captain, its chart laid out in the middle of what room there is between the seat under the windows
+ * and the door.
+ */
 function chartTableOf(fitting: Fitting): SceneThing[] {
   const { hull, cabinTo, middle, plan } = fitting;
   const [stern, cabin] = [hull.onShip(hull.acrossAt(1)[0]).u - 1, fitting.lineAt(cabinTo)];

@@ -5,7 +5,10 @@ import { SafetyMarkComponent } from '@axe/features/safety/safety-mark/safety-mar
 import { Z_SAFETY_CARD } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
-/** The word that somebody gave a signal, in the middle of every screen, in the colour of that signal and saying nothing of who. */
+/**
+ * The word that somebody gave a signal, in the middle of every screen, in the colour of that signal and saying nothing
+ * of who.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'safety-card',

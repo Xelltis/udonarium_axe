@@ -136,9 +136,15 @@ const MOST_NEAR_PX = 10000;
 
 /** How much white the board is veiled with while nothing is laid under it, as the page veils it. */
 const BOARD_VEIL = 0.15;
-/** How clear the floor's picture has to be, from 0 solid to 1 clear, to be cut out of a board that shows what is under its floor. */
+/**
+ * How clear the floor's picture has to be, from 0 solid to 1 clear, to be cut out of a board that shows what is under
+ * its floor.
+ */
 const FLOOR_HOLE_CLEARNESS = 0.5;
-/** The alpha test a board with holes in it is drawn with: low enough to keep all of it but the holes, which are drawn wholly clear. */
+/**
+ * The alpha test a board with holes in it is drawn with: low enough to keep all of it but the holes, which are drawn
+ * wholly clear.
+ */
 const BOARD_HOLE_TEST = 0.01;
 
 /**
@@ -164,7 +170,10 @@ const drawingRoom = new Vector2();
 /** The eye's y, which runs down the page, turned to run up it as the camera's does. */
 const PAGE_UP = new Matrix4().makeScale(1, -1, 1);
 
-/** The eye of the view the camera is set to, and the board's points carried into the camera's space, worked out afresh each time it is set. */
+/**
+ * The eye of the view the camera is set to, and the board's points carried into the camera's space, worked out afresh
+ * each time it is set.
+ */
 const eyeOfView = new Matrix4();
 const toCamera = new Matrix4();
 /** Where the camera stands in the scene, read afresh each time it is set. */
@@ -1150,7 +1159,10 @@ class ThreeTableEngine implements Table3dEngine {
 const sampledPicture = (picture: Texture) => texture(picture);
 type SampledPicture = ReturnType<typeof sampledPicture>;
 
-/** What the board as it is drawn now is made of: what its material is built by, and the picture it wears, by where that is read from. */
+/**
+ * What the board as it is drawn now is made of: what its material is built by, and the picture it wears, by where that
+ * is read from.
+ */
 interface BoardFace {
   readonly look: string;
   /** What reads the picture, for another to be put in its place; null where the board wears none. */
@@ -1160,7 +1172,10 @@ interface BoardFace {
   next: { readonly url: string; readonly picture: Texture; isWorkedOut: boolean } | null;
 }
 
-/** All that the stuff a board is drawn with is built by; boards told alike differ in no more than their shape and their picture. */
+/**
+ * All that the stuff a board is drawn with is built by; boards told alike differ in no more than their shape and their
+ * picture.
+ */
 function lookOfBoard(board: TableWorldBoard): string {
   const { veiled, seesUnder, pictureUrl, gridSize } = board;
   const ground = boardGroundOf(board);

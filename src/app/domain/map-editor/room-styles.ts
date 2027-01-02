@@ -107,7 +107,10 @@ export interface RoomStyle {
 
 const GENERATOR = 'feature.tabletop.dungeonGenerator';
 
-/** The kinds of room a place furnishes, each once, those it keeps for a part named by themselves; those set out some other way among them. */
+/**
+ * The kinds of room a place furnishes, each once, those it keeps for a part named by themselves; those set out some
+ * other way among them.
+ */
 function kindsOf(
   { furnishings = [], roomSets }: Pick<DungeonAtmosphere, 'furnishings' | 'roomSets'>,
   labelKeyOf: (id: string) => string,
@@ -224,7 +227,10 @@ const SCHOOL_PLANS: readonly FurnishingPlan[] = [
   { piece: 'crate', arrangement: 'corners', roles: [DeadEnd], every: 14, set: 'gymStore' },
 ];
 
-/** What there is aboard a ship: a cabin for whoever commands her, the deck her guns are fought from, where her crew sleeps, and her hold. */
+/**
+ * What there is aboard a ship: a cabin for whoever commands her, the deck her guns are fought from, where her crew
+ * sleeps, and her hold.
+ */
 const SHIP_PLANS: readonly FurnishingPlan[] = [
   { piece: 'chartTable', arrangement: 'centre', roles: [Hall], every: 0, set: 'captain' },
   { piece: 'bed', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'captain' },
@@ -290,7 +296,10 @@ const SNOW_PLANS: readonly FurnishingPlan[] = [
   },
 ];
 
-/** What a hut of bamboo on posts is furnished with: a room everyone eats and sits in, one to sleep in, and one for what is caught and grown. */
+/**
+ * What a hut of bamboo on posts is furnished with: a room everyone eats and sits in, one to sleep in, and one for what
+ * is caught and grown.
+ */
 const STILT_PLANS: readonly FurnishingPlan[] = [
   { piece: 'bambooTable', arrangement: 'centre', roles: [Hall], every: 0, set: 'commonRoom' },
   { piece: 'clayStove', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'commonRoom' },
@@ -358,7 +367,10 @@ const SHOP_PLANS: readonly FurnishingPlan[] = [
   { piece: 'shelfGoods', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 12, most: 2, set: 'storeroom' },
 ];
 
-/** What the rooms of a shop that never closes behind its floor are furnished with: one for whoever works there, and one for its stock. */
+/**
+ * What the rooms of a shop that never closes behind its floor are furnished with: one for whoever works there, and one
+ * for its stock.
+ */
 const CONVENIENCE_PLANS: readonly FurnishingPlan[] = [
   { piece: 'goodsShelf', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 12, most: 2, set: 'backRoom' },
   { piece: 'desk', arrangement: 'wall', roles: [Chamber], every: 30, most: 1, set: 'backRoom' },
@@ -369,8 +381,8 @@ const CONVENIENCE_PLANS: readonly FurnishingPlan[] = [
 ];
 
 /**
- * What the houses in a street of shops are furnished with besides what their floors are set out with (see {@link SalesFloor}): what
- * is left in the corners, and where whoever keeps the shop lives over it or behind.
+ * What the houses in a street of shops are furnished with besides what their floors are set out with (see {@link
+ * SalesFloor}): what is left in the corners, and where whoever keeps the shop lives over it or behind.
  */
 const ARCADE_PLANS: readonly FurnishingPlan[] = [
   {
@@ -534,7 +546,10 @@ const JUNGLE_DEBRIS: readonly FurnishingPlan[] = [
   { piece: 'leafDrift', arrangement: 'scatter', roles: [Hall, Chamber, DeadEnd], every: 30 },
 ];
 
-/** What lies about in a house left to itself: what came down of its ceilings, where its floors gave way, and what the wind brought in. */
+/**
+ * What lies about in a house left to itself: what came down of its ceilings, where its floors gave way, and what the
+ * wind brought in.
+ */
 const RUIN_DEBRIS: readonly FurnishingPlan[] = [
   { piece: 'fallenCeiling', arrangement: 'scatter', roles: [Hall, Chamber, DeadEnd], every: 18 },
   { piece: 'floorHole', arrangement: 'scatter', roles: [Hall, Chamber], every: 46 },
@@ -543,7 +558,10 @@ const RUIN_DEBRIS: readonly FurnishingPlan[] = [
   { piece: 'toppledShelf', arrangement: 'scatter', roles: [Chamber], every: 60 },
 ];
 
-/** What the floors of a tower are furnished with: a hall to come into, where a wizard sleeps, reads, brews and watches the stars, and what one kept by soldiers has. */
+/**
+ * What the floors of a tower are furnished with: a hall to come into, where a wizard sleeps, reads, brews and watches
+ * the stars, and what one kept by soldiers has.
+ */
 const TOWER_PLANS: readonly FurnishingPlan[] = [
   { piece: 'fireplace', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'greatHall' },
   { piece: 'tableWood', arrangement: 'scatter', roles: [Hall], every: 22, set: 'greatHall' },
@@ -618,7 +636,10 @@ function house(id: string, wall: string, face: WallTextureId, floor: TextureId):
   return dwelling({ id, wall, face, floor, roomSets: { chamber: ['bedroom', 'kitchen'] } });
 }
 
-/** What any house is like once it is left to itself: its furniture long used, no light in it, what fell and blew in lying about, and ivy up its walls. */
+/**
+ * What any house is like once it is left to itself: its furniture long used, no light in it, what fell and blew in
+ * lying about, and ivy up its walls.
+ */
 const LEFT_TO_RUIN = {
   aged: true,
   debris: RUIN_DEBRIS,
@@ -704,7 +725,10 @@ const MANSION: Omit<Dwelling, 'id'> = {
   },
 };
 
-/** The styles a room may be built in: those of every place built out of a kit of walls, the houses of a village, one with mats on its floors, and a school. */
+/**
+ * The styles a room may be built in: those of every place built out of a kit of walls, the houses of a village, one
+ * with mats on its floors, and a school.
+ */
 export const ROOM_STYLES: readonly RoomStyle[] = [
   ...DUNGEON_ATMOSPHERE_IDS.flatMap((id) => {
     const place = DUNGEON_ATMOSPHERES[id];

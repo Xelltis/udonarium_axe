@@ -352,7 +352,10 @@ function isAlong(edge: TileEdge, i: number, j: number, across: number, deep: num
   return { north: j === 0, south: j === deep - 1, west: i === 0, east: i === across - 1 }[edge];
 }
 
-/** The edge of its block a mesh of a tile is laid along alone, as its node (or one it hangs from) says in its extras: `{ "edge": "north" }`. */
+/**
+ * The edge of its block a mesh of a tile is laid along alone, as its node (or one it hangs from) says in its extras: `{
+ * "edge": "north" }`.
+ */
 export function tileEdgeOf(object: Object3D): TileEdge | undefined {
   for (let node: Object3D | null = object; node; node = node.parent) {
     const { edge } = node.userData as { edge?: unknown };

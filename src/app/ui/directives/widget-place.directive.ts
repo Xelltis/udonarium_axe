@@ -87,8 +87,8 @@ function middleAcross(element: HTMLElement, range: TableRange): number {
  * drawn where docking says, and left alone here; where it was left before is kept, for it to come
  * back to.
  *
- * A widget is kept no wider than the table while it is placed here; one whose place is left to its host, as the hotbar across a phone, is as wide as
- * the host draws it.
+ * A widget is kept no wider than the table while it is placed here; one whose place is left to its host, as the hotbar
+ * across a phone, is as wide as the host draws it.
  */
 @Directive({
   selector: '[appWidgetPlace]',

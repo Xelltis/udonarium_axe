@@ -37,7 +37,10 @@ export class GroundService {
     return groundSurfaceOf(field.readChunks());
   });
 
-  /** Made here so this seat says it knows the ground from the moment its cursor is here, and a master shaping it knows whom it reaches. */
+  /**
+   * Made here so this seat says it knows the ground from the moment its cursor is here, and a master shaping it knows
+   * whom it reaches.
+   */
   private readonly protocolMarks = inject(ProtocolMarksService);
 
   /**

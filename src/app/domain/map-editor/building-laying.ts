@@ -38,7 +38,10 @@ export function heightsOnMap(whole: MapScene, count: number, tall: number, foot 
   });
 }
 
-/** Lays a building over some cells of a map from its ground up, a storey of the map to each of its own, in place of whatever was built where it lies. */
+/**
+ * Lays a building over some cells of a map from its ground up, a storey of the map to each of its own, in place of
+ * whatever was built where it lies.
+ */
 export function layBuilding(
   whole: MapScene,
   built: readonly BuildingStorey[],

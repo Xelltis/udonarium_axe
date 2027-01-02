@@ -60,7 +60,10 @@ export interface Builder {
     wall(texture: WallTextureId): { readonly side: string; readonly top: string };
     door(prop: DungeonPropId): string;
   };
-  /** Whether a cell of wall lies between a floor on posts and one of earth, come through as from out of doors; none does where it is not told. */
+  /**
+   * Whether a cell of wall lies between a floor on posts and one of earth, come through as from out of doors; none does
+   * where it is not told.
+   */
   readonly isStepped?: (cell: number) => boolean;
   /** Whether a cell is of the ground of a garden, which a room beside it looks out on; none is where it is not told. */
   readonly isGarden?: (cell: number) => boolean;
@@ -116,7 +119,10 @@ export function wallsOver(cells: Iterable<number>, look: ThingLook, builder: Pla
   );
 }
 
-/** What stays a wall's own as it is cut into others or built anew: how high its foot is, what it goes along with, and whether it is held in place. */
+/**
+ * What stays a wall's own as it is cut into others or built anew: how high its foot is, what it goes along with, and
+ * whether it is held in place.
+ */
 export function keptOf({ lift, group, pinned }: SceneThing): Pick<SceneThing, 'lift' | 'group' | 'pinned'> {
   return { lift, ...(group ? { group } : {}), ...(pinned ? { pinned } : {}) };
 }
@@ -163,7 +169,10 @@ export function withoutFitted(
   });
 }
 
-/** The things of a map that are on the board it is given now: a wall cut off at the edge of it, and anything else where its middle is on it. */
+/**
+ * The things of a map that are on the board it is given now: a wall cut off at the edge of it, and anything else where
+ * its middle is on it.
+ */
 export function thingsOnBoard(things: readonly SceneThing[], before: CellGrid, placing: Placing): SceneThing[] {
   const { grid } = placing;
   const isOn = ({ x, y }: SceneThing) =>
@@ -183,7 +192,10 @@ export function thingsOnBoard(things: readonly SceneThing[], before: CellGrid, p
   });
 }
 
-/** Builds a room over a rectangle of cells, its walls round the edge of it: on what is built there already they lean, and what stood inside is cleared of walls. */
+/**
+ * Builds a room over a rectangle of cells, its walls round the edge of it: on what is built there already they lean,
+ * and what stood inside is cleared of walls.
+ */
 export function roomBuilt(
   things: readonly SceneThing[],
   box: CellBox,
@@ -224,7 +236,10 @@ function archAt(cell: number, way: number, wall: ThingLook, builder: Builder): S
   return { ...thingOver({ col, row, width: 1, height: 1 }, look, builder), lift: ARCH_FOOT };
 }
 
-/** The openings a wall of a model may be given: every one for the parts of a kit, a window for one that has it, and a way through for any other. */
+/**
+ * The openings a wall of a model may be given: every one for the parts of a kit, a window for one that has it, and a
+ * way through for any other.
+ */
 export function openingsOf(model: string): readonly Opening[] {
   const name = bundledNameOf(model);
   const isLook = (opening: Opening) => !['wall', 'door', 'gap'].includes(opening);
@@ -246,7 +261,10 @@ function footOf({ lift, look }: SceneThing): number {
   return look.wallLook === 'arch' ? lift - ARCH_FOOT : lift;
 }
 
-/** The plain wall something built stands in, told by the walls beside it: one as tall as it is where there is any, those that reach further down past the edge of a floor being taller. */
+/**
+ * The plain wall something built stands in, told by the walls beside it: one as tall as it is where there is any, those
+ * that reach further down past the edge of a floor being taller.
+ */
 function wallBeside(built: BuiltCells, room: Iterable<number>, height?: number): ThingLook | null {
   const walls = [...room].flatMap((cell) => {
     const held = built.get(cell);
@@ -334,7 +352,10 @@ function doorOfStyle(
   return { ...style, ...doorByRoom(style, things, built, cell, grid) };
 }
 
-/** The door of a style made for what stands in a room beside a cell of wall, as an operating theatre has under its lamp; null where nothing there has one. */
+/**
+ * The door of a style made for what stands in a room beside a cell of wall, as an operating theatre has under its lamp;
+ * null where nothing there has one.
+ */
 function doorByRoom(
   { doorsBy }: RoomStyle,
   things: readonly SceneThing[],
@@ -480,7 +501,10 @@ export function doorCarried(
   ];
 }
 
-/** The things of a map with all that closes a room off built again in another style, its windows and its ways through where they were. */
+/**
+ * The things of a map with all that closes a room off built again in another style, its windows and its ways through
+ * where they were.
+ */
 export function roomRestyled(
   things: readonly SceneThing[],
   room: MapRoom,
@@ -528,12 +552,18 @@ export function roomRestyled(
 export function thingsInRoom(things: readonly SceneThing[], room: MapRoom, grid: CellGrid): SceneThing[] {
   let built: BuiltCells | null = null;
   const wallsOf = () => (built ??= builtOn(things, grid));
-  /** Whether what stands out of doors on a cell or right beside it stands before the walls of the room, rather than before those of the one beside it. */
+  /**
+   * Whether what stands out of doors on a cell or right beside it stands before the walls of the room, rather than
+   * before those of the one beside it.
+   */
   const isBefore = (thing: SceneThing, cell: number) => {
     const walls = [cell, ...aroundCell(grid, cell)].filter((one) => wallsOf().has(one));
     return room.border.has(nearestCell(thing, walls, grid, wallLinesIn(wallsOf(), grid).middleOf));
   };
-  /** Whether what stands on a cell of the walls of the room stands in it, or out of doors before them, and not in the room past them. */
+  /**
+   * Whether what stands on a cell of the walls of the room stands in it, or out of doors before them, and not in the
+   * room past them.
+   */
   const isOnItsSide = (thing: SceneThing, cell: number) => {
     const ground = groundUnder(thing, wallsOf(), grid);
     if (ground < 0 || room.cells.has(ground)) return true;
@@ -560,7 +590,10 @@ export interface RoomMove {
   readonly to: (cell: number) => number;
 }
 
-/** The nearest number of cells a room may be moved by: on hexes, whose rows or columns lie by turns half a cell on, an even number across them. */
+/**
+ * The nearest number of cells a room may be moved by: on hexes, whose rows or columns lie by turns half a cell on, an
+ * even number across them.
+ */
 export function roomStep(grid: CellGrid, cols: number, rows: number): { cols: number; rows: number } {
   if (!isHexGrid(grid.type)) return { cols, rows };
   const even = (by: number) => Math.round(by / 2) * 2;

@@ -17,7 +17,10 @@ import { Color, DirectionalLight, PointLight, type Scene, Vector3 } from 'three/
  */
 const LIGHT_SCALE = Math.PI;
 
-/** How much harder the sun or the moon and the sky light the scene at the height of a lightning strike, over what they light it. */
+/**
+ * How much harder the sun or the moon and the sky light the scene at the height of a lightning strike, over what they
+ * light it.
+ */
 const FLASH_BOOST = 3;
 
 /** How much the sky lights the scene at the height of a strike besides, under a sky lighting it with nothing. */
@@ -87,7 +90,10 @@ interface BoardBox {
  * lights come and go. Each change it is asked for answers whether the scene wants drawing again.
  */
 export class TableLights {
-  /** The lamps of the slots, each throwing its light all round or one way, so the scene never has to be built again as lamps change. */
+  /**
+   * The lamps of the slots, each throwing its light all round or one way, so the scene never has to be built again as
+   * lamps change.
+   */
   readonly lamps = Array.from({ length: SHADOW_LIGHTS }, () => new ConeLamp(0xffffff, 0, 1, 0));
   private laidLamps: readonly Table3dShadowLight[] = [];
   /** How strong each lamp lights in its colour, written anew each time the lamps are lit. */
@@ -139,7 +145,10 @@ export class TableLights {
     }
   }
 
-  /** Puts every light in the scene: the sun with its target and the sky, each lamp with its target, then the lights of effects. */
+  /**
+   * Puts every light in the scene: the sun with its target and the sky, each lamp with its target, then the lights of
+   * effects.
+   */
   addTo(scene: Scene): void {
     scene.add(this.sun, this.sun.target, this.sky);
     for (const lamp of this.lamps) scene.add(lamp, lamp.target);

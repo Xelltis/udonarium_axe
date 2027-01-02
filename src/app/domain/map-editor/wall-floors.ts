@@ -20,7 +20,10 @@ export interface WallFloor {
   readonly looksTo: 'room' | 'outside' | 'within';
 }
 
-/** What is laid out of doors along the walls of a model: boards as high as the floor within, before what opens onto them, or a strip on the ground all round. */
+/**
+ * What is laid out of doors along the walls of a model: boards as high as the floor within, before what opens onto
+ * them, or a strip on the ground all round.
+ */
 interface OutOfDoors {
   readonly floor: TextureId;
   readonly isVeranda: boolean;
@@ -141,7 +144,10 @@ export function floorsUnderWalls(scene: RoomedScene, grid: CellGrid): Map<number
 /** The walls built up from the ground whatever floors lie to either side of them, as those of logs are. */
 const BUILT_UP_FROM_GROUND: ReadonlySet<string> = new Set(['izba_wall']);
 
-/** How what is built on a cell stands: how far over the ground its foot is, and the lowest and the highest of the floors under it. */
+/**
+ * How what is built on a cell stands: how far over the ground its foot is, and the lowest and the highest of the floors
+ * under it.
+ */
 export interface Footing {
   readonly foot: number;
   readonly lowest: number;

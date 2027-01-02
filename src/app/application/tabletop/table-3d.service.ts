@@ -123,7 +123,10 @@ const RESTARTS = 3;
 /** How often a flickering light the scene lights itself is brightened and dimmed, as the page redraws its own. */
 const FLICKER_INTERVAL_MS = 50;
 
-/** How long models about to come are waited for once the rest of the first table is drawn; see {@link Table3dService.whenFitToShow}. */
+/**
+ * How long models about to come are waited for once the rest of the first table is drawn; see {@link
+ * Table3dService.whenFitToShow}.
+ */
 const MODELS_GRACE_MS = 1000;
 
 /** Asks which interfaces this browser can draw the table through. */
@@ -186,7 +189,10 @@ export class Table3dService {
    */
   readonly skyLight = computed(() => skyLightAt(this.dayFraction(), this.underClockSky()));
 
-  /** The sky drawn past the board of the table in view, as it is at the story's hour, or none where the table shows its background picture. */
+  /**
+   * The sky drawn past the board of the table in view, as it is at the story's hour, or none where the table shows its
+   * background picture.
+   */
   readonly sky = computed(() => (this.underClockSky() ? skyDomeAt(this.dayFraction()) : null));
 
   /**
@@ -529,7 +535,10 @@ export class Table3dService {
     { equal: sameEntries }
   );
 
-  /** The looks laid over parts of the table in view that this seat sees, where each is or is being dragged to. Water is drawn as water. */
+  /**
+   * The looks laid over parts of the table in view that this seat sees, where each is or is being dragged to. Water is
+   * drawn as water.
+   */
   readonly areas = computed<readonly Table3dArea[]>(
     () => {
       this.transient.version();
@@ -791,7 +800,10 @@ export class Table3dService {
     this.engine?.warmDice(fresh);
   }
 
-  /** Has the graphics card readied for what nobody has asked for yet, now or once the engine has started; see {@link Table3dEngine.readyTheRest}. */
+  /**
+   * Has the graphics card readied for what nobody has asked for yet, now or once the engine has started; see {@link
+   * Table3dEngine.readyTheRest}.
+   */
   readyTheRest(): void {
     this.restWanted = true;
     this.engine?.readyTheRest();
@@ -961,7 +973,10 @@ export class Table3dService {
     });
   }
 
-  /** Settles once the graphics card has drawn every frame handed to it, or at once while there is no canvas; see {@link Table3dEngine.whenDrawn}. */
+  /**
+   * Settles once the graphics card has drawn every frame handed to it, or at once while there is no canvas; see {@link
+   * Table3dEngine.whenDrawn}.
+   */
   whenDrawn(): Promise<void> {
     return this.engine?.whenDrawn() ?? Promise.resolve();
   }
@@ -1193,7 +1208,10 @@ export class Table3dService {
     return [...this.drawingWith(), ...(coming.length > 0 ? [`bundled models to come: ${coming.join(', ')}`] : [])];
   }
 
-  /** The models bundled with the app that pieces are drawn as and that are still to come, none before the engine is there to draw them. */
+  /**
+   * The models bundled with the app that pieces are drawn as and that are still to come, none before the engine is
+   * there to draw them.
+   */
   private modelsToCome(): string[] {
     if (this.engine === null) return [];
     return untracked(() => this.pieces.missingModels()).filter((model) => this.bundledModels.isComing(model));
@@ -1217,7 +1235,10 @@ function tintOf(weather: WeatherAmbience): WeatherTint {
   return { own: ambiencePalette(weather.kind).primary, chosen: weather.chosenColor };
 }
 
-/** How many frames the graphics card may have in hand: the one it draws, and one more, so that it never stands idle between them. */
+/**
+ * How many frames the graphics card may have in hand: the one it draws, and one more, so that it never stands idle
+ * between them.
+ */
 const FRAMES_IN_HAND = 2;
 
 /** How high the weather falls from over a table with lower walls or none, in cells, so that it still has a sky. */
@@ -1226,7 +1247,10 @@ const WEATHER_CEILING_CELLS = 10;
 /** How near the camera that follows a piece about still draws, in table pixels: a few cells off it, a wall may stand close. */
 const FOLLOWING_NEAR_PX = 4;
 
-/** How opaque a block standing in front of a piece in a hand is drawn while the piece is carried, as a share of how opaque it is otherwise. */
+/**
+ * How opaque a block standing in front of a piece in a hand is drawn while the piece is carried, as a share of how
+ * opaque it is otherwise.
+ */
 const SEEN_PAST_OPACITY = 0.35;
 
 /** No faces, the same every time, as a table holding no block out of sight draws faint. */

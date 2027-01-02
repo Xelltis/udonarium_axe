@@ -13,7 +13,10 @@ interface Leg {
   readonly ms: number;
 }
 
-/** How long a piece that stood still takes over a cell, in milliseconds: as long as it rests on one, walking, and a little more. */
+/**
+ * How long a piece that stood still takes over a cell, in milliseconds: as long as it rests on one, walking, and a
+ * little more.
+ */
 const CELL_MS = 120;
 /** A piece told of again after longer than this has stood still, in milliseconds, rather than walked slowly. */
 const STOOD_MS = 450;

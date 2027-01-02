@@ -53,7 +53,10 @@ const BEFORE_TILL = 1.35;
 /** How much room there is for whoever stands at the till, and how near the door its counter begins, in cells. */
 const AT_TILL = 0.72;
 const TILL_FROM = 0.35;
-/** How far in from the street what goes along the walls of a narrow shop begins, and what stands down the middle of it, in cells. */
+/**
+ * How far in from the street what goes along the walls of a narrow shop begins, and what stands down the middle of it,
+ * in cells.
+ */
 const INSIDE = 0.1;
 const MIDDLE_FROM = 1;
 /** How far out from a door, and half how wide, the floor is kept clear, in cells. */
@@ -209,7 +212,10 @@ function layDeepShop(floor: DeepShop, { plot, made, put, alongOf }: SetOut): voi
   for (const at of spots) put(floor.middle, (near + wide - far) / 2, at, OPPOSITE_SIDE[flank]);
 }
 
-/** What stands on the floor of a room fitted out as a shop whose floor is set out in some way; what there is no room for is left out of it. */
+/**
+ * What stands on the floor of a room fitted out as a shop whose floor is set out in some way; what there is no room for
+ * is left out of it.
+ */
 export function salesFloorLaid(
   things: readonly SceneThing[],
   room: MapRoom,

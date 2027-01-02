@@ -19,7 +19,10 @@ import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state
 /** What came of a pyramid drawn: it was built, its foot is too near its middle or off the map, or nothing was begun. */
 export type PyramidEnd = 'done' | 'tooSmall' | 'offBoard' | null;
 
-/** A pyramid as it would be built where it is being drawn: the cells of its shrine's walls and of all of it, and whether it can be. */
+/**
+ * A pyramid as it would be built where it is being drawn: the cells of its shrine's walls and of all of it, and whether
+ * it can be.
+ */
 export interface PyramidDraft {
   readonly edge: readonly number[];
   readonly inside: readonly number[];

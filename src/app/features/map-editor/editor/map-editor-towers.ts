@@ -115,7 +115,10 @@ export class MapEditorTowers {
     this.levels.set(Math.min(TOWER_LEVELS.most, Math.max(TOWER_LEVELS.least, Math.round(levels))));
   }
 
-  /** Builds a tower over the map from its ground up, and takes its roof in hand for the whole of it to be seen; answers whether all of it is on the map. */
+  /**
+   * Builds a tower over the map from its ground up, and takes its roof in hand for the whole of it to be seen; answers
+   * whether all of it is on the map.
+   */
   private build(plan: TowerPlan): boolean {
     const { state } = this;
     const grid = this.grid();

@@ -100,7 +100,10 @@ function written(value: unknown): string {
   });
 }
 
-/** What a model is told apart by: a map tells a bundled one by its name, and a block of the table by the file the room holds it as. */
+/**
+ * What a model is told apart by: a map tells a bundled one by its name, and a block of the table by the file the room
+ * holds it as.
+ */
 function modelTold(model: string): string {
   return bundledMapModelName(model) ?? model;
 }

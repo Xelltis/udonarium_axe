@@ -11,7 +11,10 @@ const NEW_AND_AGED = (Object.entries(AGED_MODELS) as [FurnishingId, string][]).f
   return fresh ? [{ fresh: fresh as string, aged }] : [];
 });
 
-/** A piece of furniture as it is after long years, what burned on it out, or as it was new and lit; the same one where it comes in one alone. */
+/**
+ * A piece of furniture as it is after long years, what burned on it out, or as it was new and lit; the same one where
+ * it comes in one alone.
+ */
 export function wornAs(thing: SceneThing, isAged: boolean): SceneThing {
   const name = bundledNameOf(thing.look.model);
   const pair = NEW_AND_AGED.find(({ fresh, aged }) => name === (isAged ? fresh : aged));

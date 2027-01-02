@@ -62,7 +62,10 @@ const ROOMY_FROM = 30;
 /** How far out from the middle of its cell a lamp hung on a wall is, in cells, on the stone of a joined wall and on a block. */
 const TO_JOINED_WALL = 0.68;
 const TO_BLOCK_WALL = 0.38;
-/** How far from the line of a wall what hangs on it begins, and how tall the walls are its height over the floor is made for, in cells. */
+/**
+ * How far from the line of a wall what hangs on it begins, and how tall the walls are its height over the floor is made
+ * for, in cells.
+ */
 const WALL_FACE = 0.14;
 const MADE_FOR = 2;
 /** How far what hangs over a room keeps from what stands as high as it, in cells. */
@@ -131,7 +134,10 @@ function layoutOf(
   };
 }
 
-/** The light a piece of furniture gives where it stands, as the same one taken off the shelf does; none for any that gives none. */
+/**
+ * The light a piece of furniture gives where it stands, as the same one taken off the shelf does; none for any that
+ * gives none.
+ */
 function litAsMade(model: string): Partial<ThingLook> {
   const made = placeableModelOf(model);
   const light = made && bundledThing(made, '').look.light;
@@ -187,7 +193,10 @@ interface Hook extends MapSpot {
   readonly facing: number;
 }
 
-/** Where a lamp hangs over a cell of floor on the wall on one beside it, or anything else so far `out` from the line of that: square to the line of a wall that runs straight, and toward the middle of the cell on any other. */
+/**
+ * Where a lamp hangs over a cell of floor on the wall on one beside it, or anything else so far `out` from the line of
+ * that: square to the line of a wall that runs straight, and toward the middle of the cell on any other.
+ */
 function hookOver(cell: number, stone: number, built: BuiltCells, grid: CellGrid, out = 1 - TO_JOINED_WALL): Hook {
   const inCells = ({ x, y }: MapSpot) => ({ x: x / grid.sizePx, y: y / grid.sizePx });
   const at = inCells(cellCenterOf(grid, cell));
@@ -213,7 +222,10 @@ function hookOver(cell: number, stone: number, built: BuiltCells, grid: CellGrid
   };
 }
 
-/** The plain walls of a room, as what hangs on them is hung: on which cell of wall over one of floor, and whether that has nothing tall before it. */
+/**
+ * The plain walls of a room, as what hangs on them is hung: on which cell of wall over one of floor, and whether that
+ * has nothing tall before it.
+ */
 interface Hanging {
   /** The cells of floor with a plain wall beside them. */
   walled(cells: readonly number[]): number[];
@@ -298,7 +310,10 @@ function hungOverhead(
   return place ? [{ ...made, id: fitter.newId(), ...place, lift, turn: 0, fitting: true }] : [];
 }
 
-/** The lamps of a room, spread over it as far apart as they go: a fire out in the open where there is room round it, and the rest along the walls where nothing tall stands before them, as all of them are in a style with a lamp of its own. */
+/**
+ * The lamps of a room, spread over it as far apart as they go: a fire out in the open where there is room round it, and
+ * the rest along the walls where nothing tall stands before them, as all of them are in a style with a lamp of its own.
+ */
 export function lampsOf(
   room: MapRoom,
   built: BuiltCells,
@@ -392,7 +407,10 @@ function lampAt(
   };
 }
 
-/** How far two pieces of furniture may stand into one another before one of them is moved, and how far one is moved at most, in cells. */
+/**
+ * How far two pieces of furniture may stand into one another before one of them is moved, and how far one is moved at
+ * most, in cells.
+ */
 const MAY_OVERLAP = 0.08;
 const MOVED_AT_MOST = 0.6;
 
@@ -424,7 +442,10 @@ function movedApart(furniture: readonly SceneThing[], stood: readonly SceneThing
   return placed;
 }
 
-/** What is set out in a room by plans, in none of the cells kept and clear of what stands at its windows; and the cells that takes. */
+/**
+ * What is set out in a room by plans, in none of the cells kept and clear of what stands at its windows; and the cells
+ * that takes.
+ */
 export function furnitureLaid(
   things: readonly SceneThing[],
   room: MapRoom,
@@ -454,10 +475,10 @@ export function furnitureLaid(
 }
 
 /**
- * The things of a map with a room fitted out as one of its kinds: the furniture of a place of its style set out in it by
- * the same rules as in a generated one, and lamps. What was set out in it before goes; what was put there by hand stays,
- * and nothing is stood on it. A room of a kind that looks out has windows let into one of its walls, and one that sells to the street its front. Null where the room
- * holds nothing of the kind.
+ * The things of a map with a room fitted out as one of its kinds: the furniture of a place of its style set out in it
+ * by the same rules as in a generated one, and lamps. What was set out in it before goes; what was put there by hand
+ * stays, and nothing is stood on it. A room of a kind that looks out has windows let into one of its walls, and one
+ * that sells to the street its front. Null where the room holds nothing of the kind.
  */
 export function roomFitted(
   things: readonly SceneThing[],

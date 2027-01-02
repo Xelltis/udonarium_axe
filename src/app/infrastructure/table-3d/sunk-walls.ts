@@ -3,7 +3,10 @@ import { SHADOW_CASTERS_LAYER } from '@axe/infrastructure/table-3d/sprite-layer'
 import type { WallStand } from '@axe/infrastructure/table-3d/wall-placement';
 import { type InstancedMesh, Matrix4, type Object3D } from 'three/webgpu';
 
-/** What draws the copies of one part of a wall that have sunk into the floor: what is seen of them, and the shadow they still throw. */
+/**
+ * What draws the copies of one part of a wall that have sunk into the floor: what is seen of them, and the shadow they
+ * still throw.
+ */
 interface SunkPart {
   readonly shown: InstancedMesh;
   readonly thrown: InstancedMesh | null;

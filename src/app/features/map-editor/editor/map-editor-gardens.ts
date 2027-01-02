@@ -123,7 +123,10 @@ export class MapEditorGardens {
   });
   /** The garden picked, as it was laid out; null for none, or once nothing of it is left. */
   readonly garden = computed<GardenPlan | null>(() => this.laid().get(this.picked() ?? '') ?? null);
-  /** Whether the garden picked is held in place, as the things of it are: it is neither moved nor changed nor taken away until it is let go. */
+  /**
+   * Whether the garden picked is held in place, as the things of it are: it is neither moved nor changed nor taken away
+   * until it is let go.
+   */
   readonly isHeld = computed(() => {
     this.state.sceneTick();
     const group = this.picked();
@@ -194,7 +197,10 @@ export class MapEditorGardens {
     });
   }
 
-  /** Begins what a press at a point asks for: picks the garden there, and takes hold of it where it is not held in place, or starts one. */
+  /**
+   * Begins what a press at a point asks for: picks the garden there, and takes hold of it where it is not held in
+   * place, or starts one.
+   */
   down(at: MapSpot, isNew = false): void {
     const group = isNew ? null : this.gardenAt(at);
     const cell = this.cellAt(at);
@@ -294,7 +300,10 @@ export class MapEditorGardens {
     state.bump();
   }
 
-  /** How far a garden may be moved of what is asked for: staying on the board, and on hexes by as many as leave it lying as it does. */
+  /**
+   * How far a garden may be moved of what is asked for: staying on the board, and on hexes by as many as leave it lying
+   * as it does.
+   */
   private stepWithin(box: CellBox, cols: number, rows: number): { readonly cols: number; readonly rows: number } {
     const { cols: across, rows: down, type } = this.grid();
     const within = (step: number, from: number, long: number, all: number) => {

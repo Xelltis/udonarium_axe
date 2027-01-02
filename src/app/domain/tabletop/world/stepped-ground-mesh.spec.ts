@@ -23,7 +23,10 @@ const meshOf = (
   hexes: SteppedMesh | null | readonly (readonly { x: number; y: number }[])[] = null
 ) => steppedGroundMesh(hexes as never, BOX, groundSurfaceOf(layTreads([], places, treadAt)), 50);
 
-/** How large the triangles of a mesh are together, seen from the way given, in square cells; those looking the other way count against them. */
+/**
+ * How large the triangles of a mesh are together, seen from the way given, in square cells; those looking the other way
+ * count against them.
+ */
 function areaOf(points: Float32Array, triangles: Uint32Array, way: readonly [number, number, number]): number {
   let sum = 0;
   for (let at = 0; at < triangles.length; at += 3) {
@@ -38,7 +41,10 @@ function areaOf(points: Float32Array, triangles: Uint32Array, way: readonly [num
   return Math.round((sum / 2500) * 1000) / 1000;
 }
 
-/** How many points of a mesh, looked down on aslant from a side, show the back of a drop: what a gap in those before it lets be seen. */
+/**
+ * How many points of a mesh, looked down on aslant from a side, show the back of a drop: what a gap in those before it
+ * lets be seen.
+ */
 function seenFromBehind({ points, triangles, faces }: SteppedMesh, turn: number): number {
   const [aside, over] = [(turn * Math.PI) / 180, (38 * Math.PI) / 180];
   // Down the screen is the way y runs: the eye is before the board, and looks along this.

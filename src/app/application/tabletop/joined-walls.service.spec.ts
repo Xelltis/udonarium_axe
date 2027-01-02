@@ -63,7 +63,10 @@ describe('JoinedWallsService', () => {
     return terrain;
   }
 
-  /** A room of open ground three cells across and three deep round (7, 7), a door in its east wall and an arch in its south one, and a piece in it. */
+  /**
+   * A room of open ground three cells across and three deep round (7, 7), a door in its east wall and an arch in its
+   * south one, and a piece in it.
+   */
   function room() {
     const east = [block(9, 5, 1, 2), block(9, 8, 1, 2)];
     const south = [block(5, 9, 2, 1), block(8, 9, 1, 1)];

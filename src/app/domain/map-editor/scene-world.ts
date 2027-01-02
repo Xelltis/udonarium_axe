@@ -95,7 +95,10 @@ export function sceneGroundOf(scene: GroundedScene): GroundSurface {
   return read.ground;
 }
 
-/** How far the floors on posts under a thing raise it over the ground as that lies without them, in cells: at the lowest under its own outline. */
+/**
+ * How far the floors on posts under a thing raise it over the ground as that lies without them, in cells: at the lowest
+ * under its own outline.
+ */
 export function raisedUnder(scene: GroundedScene, thing: SceneThing): number {
   return raisedUnderIn(scene)(thing);
 }
@@ -193,7 +196,10 @@ function joinsAmong(walls: readonly DrawnBlock[], grid: CellGrid): ReadonlyMap<s
   return joinsLast.joins;
 }
 
-/** The blocks drawn as models, those drawn as they were being the very same again, and all of them the very list where none is not. */
+/**
+ * The blocks drawn as models, those drawn as they were being the very same again, and all of them the very list where
+ * none is not.
+ */
 function modelsDrawn(
   modelled: readonly ModelledBlock[],
   walls: readonly DrawnBlock[],
@@ -266,7 +272,10 @@ function facesDrawn(
   return { walls: drawn.flatMap(({ walls }) => walls), caps: drawn.flatMap(({ caps }) => caps) };
 }
 
-/** Things held to be set down as they are drawn, faint where they would come to stand; none for one with no model, or none come yet. */
+/**
+ * Things held to be set down as they are drawn, faint where they would come to stand; none for one with no model, or
+ * none come yet.
+ */
 export function heldModelsOf(
   things: readonly SceneThing[],
   grid: CellGrid,

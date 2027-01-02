@@ -204,7 +204,10 @@ function sameViewer(a: SceneViewer, b: SceneViewer): boolean {
   );
 }
 
-/** The cells each pair of eyes reaches, and those the party's reach between them, told apart by storey where the table has more than one. */
+/**
+ * The cells each pair of eyes reaches, and those the party's reach between them, told apart by storey where the table
+ * has more than one.
+ */
 type VisionCells = { grid: CellGrid; perSource: Map<string, CellBits>; shared: ByStorey } | null;
 
 function sameByStorey(a: ByStorey | null, b: ByStorey | null): boolean {

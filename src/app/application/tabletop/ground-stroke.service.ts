@@ -21,7 +21,8 @@ export function dabGround(table: GameTable, dab: GroundDab): GroundChunkData[] {
 
 /**
  * The strokes of the brush that shapes and paints the ground of the table in view, laid as it is set (see
- * `GroundBrushService`): a stroke is the dabs laid from a press to its letting go. Only the band of the brush lays any, which has them read once the brush is first taken up.
+ * `GroundBrushService`): a stroke is the dabs laid from a press to its letting go. Only the band of the brush lays any,
+ * which has them read once the brush is first taken up.
  */
 @Injectable({ providedIn: 'root' })
 export class GroundStrokeService {

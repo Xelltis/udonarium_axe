@@ -19,7 +19,10 @@ import { boardExtentPx } from '@axe/domain/tabletop/map-grid';
 export const PYRAMID_TIERS = [3, 5, 7, 9] as const;
 export type PyramidTiers = (typeof PYRAMID_TIERS)[number];
 
-/** A pyramid as it was asked for: round which cell, how many cells out from that its foot goes, which way its stair lies, of how many steps, and whether a shrine stands on it. */
+/**
+ * A pyramid as it was asked for: round which cell, how many cells out from that its foot goes, which way its stair
+ * lies, of how many steps, and whether a shrine stands on it.
+ */
 export interface PyramidPlan {
   readonly middle: number;
   readonly reach: number;
@@ -141,7 +144,10 @@ export class PyramidShape {
   }
 }
 
-/** The chunks of the ground that change where a pyramid is built on it, every step level on the height of the ground under its middle. */
+/**
+ * The chunks of the ground that change where a pyramid is built on it, every step level on the height of the ground
+ * under its middle.
+ */
 export function pyramidGround(
   plan: PyramidPlan,
   chunks: readonly GroundChunkData[],
@@ -170,7 +176,10 @@ export function pyramidGround(
   return overlaid(stepped, climbed);
 }
 
-/** What stands on a map once a pyramid is built there, and what its cells are laid with: a shrine on its top come into from the stair, and nothing of what was built or fitted out where it lies. */
+/**
+ * What stands on a map once a pyramid is built there, and what its cells are laid with: a shrine on its top come into
+ * from the stair, and nothing of what was built or fitted out where it lies.
+ */
 export function pyramidStood(
   plan: PyramidPlan,
   things: readonly SceneThing[],

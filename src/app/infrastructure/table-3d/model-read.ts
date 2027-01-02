@@ -71,7 +71,10 @@ export interface LoadedModel {
   readonly joined?: boolean;
   /** How many stretches of wall a joined wall's kit deals its plain pictures out over (see `KitPart.of`). */
   readonly bays?: number;
-  /** How tall a joined wall's kit was made, in cells, for one with parts that hold to its foot or its top (see `KitPart.holds`). */
+  /**
+   * How tall a joined wall's kit was made, in cells, for one with parts that hold to its foot or its top (see
+   * `KitPart.holds`).
+   */
   readonly tall?: number;
   /** How far apart a joined wall's posts stand in a run of wall of a look, for one that has them so (see `WallKit.posts`). */
   readonly posts?: WallKit['posts'];

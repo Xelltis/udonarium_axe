@@ -491,12 +491,12 @@ export class TablePiecesService {
   }
 
   /**
-   * Whether this seat is shown a block, as the canvas draws it for this seat: not over the storey of its building it
-   * is shown, nor where the fog lies over the whole of it, and then drawn as its model where that is held here, or by its faces where
-   * any of them was given a picture or the seat sees what is kept back. A block given neither is glass,
-   * which stops what it stops while showing nothing, for the game master to wall a room in unseen: a
-   * seat it is not shown to does not press it, take it in, list it or open it, though a piece that seat
-   * moves is stopped by it and put on it all the same.
+   * Whether this seat is shown a block, as the canvas draws it for this seat: not over the storey of its building it is
+   * shown, nor where the fog lies over the whole of it, and then drawn as its model where that is held here, or by its
+   * faces where any of them was given a picture or the seat sees what is kept back. A block given neither is glass,
+   * which stops what it stops while showing nothing, for the game master to wall a room in unseen: a seat it is not
+   * shown to does not press it, take it in, list it or open it, though a piece that seat moves is stopped by it and put
+   * on it all the same.
    */
   isBlockShown(terrain: Terrain): boolean {
     const shows = !this.isGlass(terrain) || this.rolePermission.canSeeHidden();

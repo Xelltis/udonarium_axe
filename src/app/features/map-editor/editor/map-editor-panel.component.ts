@@ -206,10 +206,16 @@ const ASIDE_PX = 280;
 const HALF_BAR_PX = 190;
 /** How far a pointer goes, in pixels, before what it took off the shelf is carried rather than chosen. */
 const CARRIED_PX = 6;
-/** How large the longer side of what is laid over the floor in three dimensions is at most, in pixels, and how far over it it lies. */
+/**
+ * How large the longer side of what is laid over the floor in three dimensions is at most, in pixels, and how far over
+ * it it lies.
+ */
 const LONGEST_OVER_PX = 2048;
 const OVER_FLOOR_PX = 0.6;
-/** How much higher than the floor of a storey, which stands over the tops of the walls under it, what is laid over it is, in cells. */
+/**
+ * How much higher than the floor of a storey, which stands over the tops of the walls under it, what is laid over it
+ * is, in cells.
+ */
 const OVER_SLAB = 0.03;
 /** How long the map is left alone after a change before its layers are drawn small, in milliseconds. */
 const REST_MS = 250;
@@ -827,7 +833,10 @@ export class MapEditorPanelComponent {
     });
   }
 
-  /** Whether any of the spots given, or the bar over them, shows where the details stand at the right of the map, and none does at its left. */
+  /**
+   * Whether any of the spots given, or the bar over them, shows where the details stand at the right of the map, and
+   * none does at its left.
+   */
   private isUnderAside(picked: readonly MapSpot[]): boolean {
     const area = this.mapArea()?.nativeElement;
     if (!area || area.clientWidth < ASIDE_PX * 2) return false;
@@ -1310,7 +1319,10 @@ export class MapEditorPanelComponent {
     return { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
   }
 
-  /** Where a pointer lands in three dimensions on the storey worked on: on the ground as it is shaped, or on the floor of a storey over it. */
+  /**
+   * Where a pointer lands in three dimensions on the storey worked on: on the ground as it is shaped, or on the floor
+   * of a storey over it.
+   */
   private floorUnder(event: MouseEvent): GroundPoint | null {
     const view = this.view3d();
     if (!view) return null;
@@ -1369,7 +1381,10 @@ export class MapEditorPanelComponent {
     view: (move) => this.followFingers(move),
   });
 
-  /** Moves the view as the fingers holding it go; see {@link MapEditorView3dComponent.followFingers} for how in three dimensions. */
+  /**
+   * Moves the view as the fingers holding it go; see {@link MapEditorView3dComponent.followFingers} for how in three
+   * dimensions.
+   */
   private followFingers(move: FingersMove): void {
     if (this.in3d()) return this.view3d()?.followFingers(move);
     if (move.by !== 1) this.zoomAt(move.to, move.by);

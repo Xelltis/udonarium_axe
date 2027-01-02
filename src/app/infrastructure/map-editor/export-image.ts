@@ -29,7 +29,10 @@ interface ExportOptions {
   mimeType?: string;
   quality?: number;
   resolveImageUrl?: (id: string) => string | null;
-  /** Whether it is drawn as it is seen from straight above, its ground, its water and all that stands on it over its floor; its floor alone where left out. */
+  /**
+   * Whether it is drawn as it is seen from straight above, its ground, its water and all that stands on it over its
+   * floor; its floor alone where left out.
+   */
   asSeen?: boolean;
 }
 
@@ -118,9 +121,9 @@ function createTarget(width: number, height: number): OffscreenTarget | null {
 /**
  * Draws the whole map into an image file for exporting.
  *
- * Every stamp, picture and texture, and what the things on it are drawn by where those are drawn as well, is loaded first, so nothing is left out of the image. The image
- * is scaled down where its longest side would pass 8192px. WebP is asked for unless told otherwise,
- * and PNG is made where the browser cannot make the type asked for.
+ * Every stamp, picture and texture, and what the things on it are drawn by where those are drawn as well, is loaded
+ * first, so nothing is left out of the image. The image is scaled down where its longest side would pass 8192px. WebP
+ * is asked for unless told otherwise, and PNG is made where the browser cannot make the type asked for.
  */
 export async function exportSceneToBlob(scene: MapScene, defs: StampDef[], opts: ExportOptions = {}): Promise<Blob> {
   const scale = clampScale(scene, opts.scale ?? 1);

@@ -226,7 +226,10 @@ export class JoinedWallsService {
     });
   });
 
-  /** The doors drawn as whole doorways out of the kit the walls round them are, each with where it stands and what is hung in it. */
+  /**
+   * The doors drawn as whole doorways out of the kit the walls round them are, each with where it stands and what is
+   * hung in it.
+   */
   readonly doorways = computed<ReadonlyMap<string, Doorway>>(() => {
     const doorways = new Map<string, Doorway>();
     const cellPx = this.tabletop.currentTableMembers().gridSize;

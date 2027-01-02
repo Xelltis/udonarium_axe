@@ -30,10 +30,16 @@ const STEPS_MADE = 0.5;
 const HUNG_WITHIN = 0.6;
 const HUNG_ALONG = 0.45;
 
-/** How tall furniture is at least for it to be in the way of a door, and how high over the floor what hangs over one is, in cells. */
+/**
+ * How tall furniture is at least for it to be in the way of a door, and how high over the floor what hangs over one is,
+ * in cells.
+ */
 const IN_THE_WAY_FROM = 0.1;
 const HANGS_FROM = 0.5;
-/** How far before and behind a door the floor is kept clear, half how wide, and how far along a wall furniture is moved out of that at most, in cells. */
+/**
+ * How far before and behind a door the floor is kept clear, half how wide, and how far along a wall furniture is moved
+ * out of that at most, in cells.
+ */
 const WAY_LONG = 1.1;
 const WAY_HALF = 0.45;
 const MOVED_AT_MOST = 6;
@@ -49,13 +55,19 @@ function isOpening(held: Built | undefined): boolean {
   return held !== undefined && (held.kind !== 'wall' || wallLookOf(held.thing.look.wallLook) !== '');
 }
 
-/** The model of the door on a cell, by its name, where it may be hung another way than it is: empty for one held in place, or for none. */
+/**
+ * The model of the door on a cell, by its name, where it may be hung another way than it is: empty for one held in
+ * place, or for none.
+ */
 function looseDoorAt(cell: number, { built }: WallsStanding): string {
   const held = built.get(cell);
   return held?.kind === 'door' && !held.thing.pinned ? bundledNameOf(held.thing.look.model) : '';
 }
 
-/** Where beside a door under the end of an arch the front of its shop goes on, by the cells of wall it does so over; none for any other door. */
+/**
+ * Where beside a door under the end of an arch the front of its shop goes on, by the cells of wall it does so over;
+ * none for any other door.
+ */
 function frontBeside(cell: number, standing: WallsStanding, grid: CellGrid): readonly number[] {
   const model = looseDoorAt(cell, standing);
   if (!isPieredDoor(model)) return [];
@@ -64,7 +76,10 @@ function frontBeside(cell: number, standing: WallsStanding, grid: CellGrid): rea
   );
 }
 
-/** The things of a map with the door of a shop hung for the arch it stands under the end of to go on over the front beside it, hinged at whichever end that takes. */
+/**
+ * The things of a map with the door of a shop hung for the arch it stands under the end of to go on over the front
+ * beside it, hinged at whichever end that takes.
+ */
 function withDoorToFront(
   things: readonly SceneThing[],
   cell: number,
@@ -81,7 +96,10 @@ function withDoorToFront(
     : things.map((thing) => (thing === door ? doorMirroredTo(door, !door.look.doorMirrored) : thing));
 }
 
-/** Which way out of doors lies from a cell a door with an outer side hangs in, as a step in cells; null where it hangs between two rooms, or in none. */
+/**
+ * Which way out of doors lies from a cell a door with an outer side hangs in, as a step in cells; null where it hangs
+ * between two rooms, or in none.
+ */
 function waysOut(cell: number, standing: WallsStanding, grid: CellGrid): MapSpot | null {
   if (!isFacedDoor(looseDoorAt(cell, standing))) return null;
   const { built } = standing;
@@ -232,7 +250,10 @@ function withWayClear(
   return kept;
 }
 
-/** The things of a map with a lamp a room was fitted out with that hangs on a cell of wall put on a plain one beside it, or taken away where there is none. */
+/**
+ * The things of a map with a lamp a room was fitted out with that hangs on a cell of wall put on a plain one beside it,
+ * or taken away where there is none.
+ */
 function withLampsAside(
   things: readonly SceneThing[],
   cell: number,

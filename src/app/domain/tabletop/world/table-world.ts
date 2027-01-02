@@ -31,7 +31,10 @@ export interface TableWorldBoard {
    * floor shows through them; how the board is drawn only.
    */
   readonly seesUnder: boolean;
-  /** The ground the board lies over, flat or not. What it comes to as a mesh is worked out as it is drawn (see `boardGroundOf`). */
+  /**
+   * The ground the board lies over, flat or not. What it comes to as a mesh is worked out as it is drawn (see
+   * `boardGroundOf`).
+   */
   readonly groundSurface: GroundSurface;
   /**
    * The ground what is laid on the floor lies over, as where a piece may move: the board's own ground,
@@ -97,7 +100,10 @@ export interface TableWorldWall {
   readonly gridUvs?: readonly [TableWorldPoint, TableWorldPoint, TableWorldPoint, TableWorldPoint];
   /** How the face is drawn where its block has no thickness; see {@link TableWorldSheet}. */
   readonly sheet?: TableWorldSheet;
-  /** Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see `faintFaces`. */
+  /**
+   * Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see
+   * `faintFaces`.
+   */
   readonly faint?: boolean;
 }
 
@@ -135,7 +141,10 @@ export interface TableWorldCap {
    * the floor up to its top does, for a renderer to draw it over the floor there.
    */
   readonly onFloor?: boolean;
-  /** Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see `faintFaces`. */
+  /**
+   * Whether the face is of a block the master has put out of sight, drawn faint for a seat that knows of it; see
+   * `faintFaces`.
+   */
   readonly faint?: boolean;
 }
 

@@ -39,7 +39,10 @@ import { packSceneWithImages, unpackSceneWithImages } from '@axe/infrastructure/
 /** What laying what was painted on the table came to: done, no table to lay it on, or a table of another grid. */
 export type FunctionApplyResult = 'done' | 'noTable' | 'gridMismatch' | 'modelMissing';
 
-/** A map ready to be laid: its things those of all its storeys, as the table holds them, and what the floors of the upper ones are told by. */
+/**
+ * A map ready to be laid: its things those of all its storeys, as the table holds them, and what the floors of the
+ * upper ones are told by.
+ */
 interface ToLay {
   readonly scene: MapScene;
   readonly storeys: Readonly<Record<string, string>>;
@@ -113,7 +116,10 @@ export class MapEditorFilesService {
     return this.kept(this.state.whole, scale);
   }
 
-  /** Bakes the storey in hand as it looks from straight above, all that stands on it among it but for what is put out of sight. */
+  /**
+   * Bakes the storey in hand as it looks from straight above, all that stands on it among it but for what is put out of
+   * sight.
+   */
   async bakeSeen(scale: number, hidden: ReadonlySet<string>): Promise<ImageFile> {
     const scene = this.state.current;
     const things = (scene.things ?? []).filter(({ id }) => !hidden.has(id));

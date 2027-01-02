@@ -90,7 +90,10 @@ const STALLED_WALLS: ReadonlySet<string> = new Set(['shop_wall', 'arcade_wall'])
 /** Those of them whose windows are of paper, which lets the light through and nobody's eyes. */
 const PAPERED_WALLS: ReadonlySet<string> = new Set(['plaster_wall', 'plaster_ruin_wall']);
 
-/** Whether a wall of a model may be dressed so, its model holding the part: every way but panels, ports and the fronts of shops for the walls of a kit, and with windows, lattices, panels or ports for some of a village's. */
+/**
+ * Whether a wall of a model may be dressed so, its model holding the part: every way but panels, ports and the fronts
+ * of shops for the walls of a kit, and with windows, lattices, panels or ports for some of a village's.
+ */
 export function mayWear(model: string, dress: WallLook | ''): boolean {
   if (dress === '') return true;
   if ((DUNGEON_KIT_IDS as readonly string[]).includes(model))
@@ -101,7 +104,10 @@ export function mayWear(model: string, dress: WallLook | ''): boolean {
   return (dress === 'window' && WINDOWED_WALLS.has(model)) || (dress === 'panel' && PANELLED_WALLS.has(model));
 }
 
-/** What a wall wears dressed another way: one seen through no longer stops sight or light, one of paper stops sight alone, and an arch is walked under. */
+/**
+ * What a wall wears dressed another way: one seen through no longer stops sight or light, one of paper stops sight
+ * alone, and an arch is walked under.
+ */
 export function wallDressed(look: ThingLook, dress: WallLook | ''): ThingLook {
   if (dress === 'window' && PAPERED_WALLS.has(bundledNameOf(look.model))) {
     return { ...look, wallLook: dress, blocksSight: true, blocksLight: false };

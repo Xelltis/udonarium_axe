@@ -357,7 +357,10 @@ export type WaterwayKindValue = (typeof WaterwayKind)[keyof typeof WaterwayKind]
 export interface DungeonWaterway {
   /** What water each cell holds, as one of {@link WaterwayKind}. */
   kinds: Uint8Array;
-  /** Which way the water of each cell runs, in degrees clockwise from the top of the board, or -1 where it lies still or there is none. */
+  /**
+   * Which way the water of each cell runs, in degrees clockwise from the top of the board, or -1 where it lies still or
+   * there is none.
+   */
   flow: Int16Array;
 }
 
@@ -407,7 +410,10 @@ export interface DungeonLayout {
   links: [number, number][];
   entrance: DungeonPoint;
   exit: DungeonPoint;
-  /** Which side the stair at the way in and the one at the way out are climbed from, where each stands with its back to a wall. */
+  /**
+   * Which side the stair at the way in and the one at the way out are climbed from, where each stands with its back to
+   * a wall.
+   */
   stairsFrom?: { up?: Side; down?: Side };
   /**
    * The break in the outer wall, when the dungeon opens onto the world outside.

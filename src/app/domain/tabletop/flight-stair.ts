@@ -21,7 +21,10 @@ export function climbsFlight({ modelIdentifier }: Pick<DrawnBlock, 'modelIdentif
   return !!modelIdentifier && isFlightModel(bundledMapModelName(modelIdentifier) ?? modelIdentifier);
 }
 
-/** How high the tread under a point of a straight flight is over the foot of the stair, in table pixels: it is come onto from the side its model faces, which is the south as made. */
+/**
+ * How high the tread under a point of a straight flight is over the foot of the stair, in table pixels: it is come onto
+ * from the side its model faces, which is the south as made.
+ */
 export function flightHeightPxAt(stair: Flight, cellPx: number, x: number, y: number): number {
   const { location, width, depth, rotate, modelTurn, height } = stair;
   const [dx, dy] = [x - (location.x + (width * cellPx) / 2), y - (location.y + (depth * cellPx) / 2)];

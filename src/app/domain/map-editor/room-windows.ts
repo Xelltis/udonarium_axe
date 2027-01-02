@@ -64,7 +64,10 @@ function gardenSideOf(
   return onto.length > 0 ? onto.reduce((best, one) => (one.count > best.count ? one : best)).side : null;
 }
 
-/** Windows, or whatever else, let into as much of a run of wall as is plain, a cell of wall left at either end; the same things where none of it is. */
+/**
+ * Windows, or whatever else, let into as much of a run of wall as is plain, a cell of wall left at either end; the same
+ * things where none of it is.
+ */
 function windowsAlong(
   things: readonly SceneThing[],
   run: readonly number[],
@@ -88,7 +91,10 @@ function windowsAlong(
   return dressedAs(things, open, look, builder);
 }
 
-/** The things of a map with some cells of its walls dressed another way, each cut out of the wall it is of; the same things for no cells. */
+/**
+ * The things of a map with some cells of its walls dressed another way, each cut out of the wall it is of; the same
+ * things for no cells.
+ */
 export function dressedAs(
   things: readonly SceneThing[],
   cells: readonly number[],
@@ -204,7 +210,10 @@ function windowsOnto(
   return outOfTheWay(opened, room, bySide, onto, builder.grid);
 }
 
-/** The least a piece of furniture stands for it to be in the way of what is looked out by, and the most a lamp is wide that is put aside for one, in cells. */
+/**
+ * The least a piece of furniture stands for it to be in the way of what is looked out by, and the most a lamp is wide
+ * that is put aside for one, in cells.
+ */
 const IN_THE_WAY_FROM = 0.6;
 const PUT_ASIDE = 0.5;
 

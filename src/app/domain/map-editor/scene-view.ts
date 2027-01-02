@@ -34,7 +34,10 @@ const MOST_TIPPED = 82;
 /** How far a drag of a pixel turns and tips the view, in degrees: as far as it does the table. */
 export const TURNED_PER_PX = 0.25;
 const MARGIN_PX = 28;
-/** How many times further than the middle of the view the floor may lie that a hand takes hold of: toward the horizon a pixel is a great way. */
+/**
+ * How many times further than the middle of the view the floor may lie that a hand takes hold of: toward the horizon a
+ * pixel is a great way.
+ */
 const FURTHEST_HELD = 4;
 
 const RADIANS = Math.PI / 180;
@@ -75,7 +78,10 @@ function middleOf({ width, height }: TableLayout): ViewPoint {
   return { x: width / 2, y: height / 2 };
 }
 
-/** The point of the floor at a point of the view, no further off than a hand may take hold of; null past that and over the sky. */
+/**
+ * The point of the floor at a point of the view, no further off than a hand may take hold of; null past that and over
+ * the sky.
+ */
 export function floorHeldAt(view: TableCameraView, layout: TableLayout, at: ViewPoint): ViewPoint | null {
   const floor = floorPointUnder(view, layout, at.x, at.y);
   const middle = floor && floorPointUnder(view, layout, layout.width / 2, layout.height / 2);

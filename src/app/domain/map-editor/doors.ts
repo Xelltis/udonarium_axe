@@ -20,7 +20,10 @@ import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
 
-/** What hangs in a doorway: which door it is, how it opens, and whether it is drawn as that door rather than out of the parts of the walls. */
+/**
+ * What hangs in a doorway: which door it is, how it opens, and whether it is drawn as that door rather than out of the
+ * parts of the walls.
+ */
 export type DoorHung = Pick<RoomStyle, 'wall' | 'door' | 'doorStyle' | 'hangsOwnDoors'>;
 
 /** How thick most doors are, in cells, as a generated dungeon's are. */
@@ -85,7 +88,10 @@ function modelTurnOf(look: ThingLook, isDeep: boolean): string {
   return turn === 0 ? '' : `${turn}`;
 }
 
-/** Whether a door across a wall running a way is made deep rather than turned, as those of a wall running down the board read off a table are. */
+/**
+ * Whether a door across a wall running a way is made deep rather than turned, as those of a wall running down the board
+ * read off a table are.
+ */
 function isMadeDeep(way: number, grid: CellGrid): boolean {
   return isHexGrid(grid.type) ? isFlatTopGrid(grid.type) : way === 90;
 }
@@ -121,7 +127,10 @@ export function doorAcross(
   };
 }
 
-/** A door hung in place of another: the very thing it was, standing and looking as the new one does, for all else that is of it to stay with it. */
+/**
+ * A door hung in place of another: the very thing it was, standing and looking as the new one does, for all else that
+ * is of it to stay with it.
+ */
 export function inPlaceOf(was: SceneThing, { x, y, width, depth, turn, lift, look }: SceneThing): SceneThing {
   return { ...was, x, y, width, depth, turn, lift, look };
 }

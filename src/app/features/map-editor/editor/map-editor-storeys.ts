@@ -59,7 +59,10 @@ export class MapEditorStoreys {
     this.count() > 1 ? this.dungeonBuild.registerAsset(GROUND_FACE_PICTURES.timber) : ''
   );
 
-  /** Lays another storey on top, bare or with the outer walls of the one under it and a floor within them, and takes it in hand. */
+  /**
+   * Lays another storey on top, bare or with the outer walls of the one under it and a floor within them, and takes it
+   * in hand.
+   */
   add(copies: boolean): void {
     this.state.addStorey(copies ? (storey, below) => this.beginOver(storey, below) : undefined);
   }

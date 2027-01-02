@@ -128,7 +128,10 @@ function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<st
     const wall = beside.find(({ gap }) => !gap);
     return wall ? nameOf(wall.model) : '';
   });
-  /** Where a door or an arch over one cell stands where the wall it is in runs otherwise than through the middle of that; null for any other. */
+  /**
+   * Where a door or an arch over one cell stands where the wall it is in runs otherwise than through the middle of
+   * that; null for any other.
+   */
   const hungInLine = ({ cells: [cell, ...more] }: JoinableBlock): WallJoinCell | null => {
     if (more.length > 0 || !lines.isStraight(cell)) return null;
     const [middle, meet] = [cellCenterOf(grid, cell), lines.middleOf(cell)];
@@ -256,7 +259,10 @@ function isWayThrough(cell: number, grid: CellGrid, built: BuiltOver): boolean {
   return ways.length > 1 && past.every((next) => pinchedFrom(next) === null);
 }
 
-/** The cells of a board that lie out of doors: those come to from its edge with nothing built between, and not by a way through left in a wall. */
+/**
+ * The cells of a board that lie out of doors: those come to from its edge with nothing built between, and not by a way
+ * through left in a wall.
+ */
 function outOfDoors(grid: CellGrid, built: BuiltOver): Set<number> {
   const outside = new Set<number>();
   const waiting: number[] = [];

@@ -26,7 +26,10 @@ function roomFloorLayer({ layers }: MapScene): CellLayer | undefined {
   );
 }
 
-/** The layer to lay the floors of rooms on, made where there is none: over the ground of the map, and under what is drawn on it. */
+/**
+ * The layer to lay the floors of rooms on, made where there is none: over the ground of the map, and under what is
+ * drawn on it.
+ */
 function roomFloorLayerFor(scene: MapScene, name: string): CellLayer {
   const held = roomFloorLayer(scene);
   if (held) return held;
@@ -44,7 +47,10 @@ function setRise(layer: CellLayer, key: string, rise: number): void {
   if (layer.raised && Object.keys(layer.raised).length < 1) delete layer.raised;
 }
 
-/** Has the floors of rooms over cells of the map lie as far over the ground as told, a cell at a time, whatever they are laid with. */
+/**
+ * Has the floors of rooms over cells of the map lie as far over the ground as told, a cell at a time, whatever they are
+ * laid with.
+ */
 export function raiseRoomFloor(scene: MapScene, rises: ReadonlyMap<number, number>, grid: CellGrid): void {
   const layer = roomFloorLayer(scene);
   if (!layer) return;

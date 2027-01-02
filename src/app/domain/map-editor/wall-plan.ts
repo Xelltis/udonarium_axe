@@ -59,7 +59,10 @@ function middlesOf({ x, y, width, depth, turn }: SceneThing, isHex: boolean): Pl
   }));
 }
 
-/** How the walls that run straight wherever they go run over the cell of a point, by where they meet there; nothing for any other. */
+/**
+ * How the walls that run straight wherever they go run over the cell of a point, by where they meet there; nothing for
+ * any other.
+ */
 function straightPlan(
   things: readonly SceneThing[],
   gridType: GridType

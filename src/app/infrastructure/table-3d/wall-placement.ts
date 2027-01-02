@@ -35,7 +35,10 @@ export interface KitPart {
    * says nothing is stretched with the wall.
    */
   readonly holds?: 'foot' | 'top' | 'more' | readonly [from: number, to: number];
-  /** For one that holds to nothing and is laid again and again under those that hold to the top, how tall it was made, in cells. */
+  /**
+   * For one that holds to nothing and is laid again and again under those that hold to the top, how tall it was made,
+   * in cells.
+   */
   readonly step?: number;
   /**
    * Which side of a wall it is drawn on, by whether that looks into a room or out of doors, or, where the wall has a room
@@ -45,9 +48,15 @@ export interface KitPart {
   readonly hand?: 'l' | 'r';
   /** For a hub drawn only where the wall does not run straight on, as the post at a corner is. */
   readonly at?: 'corner';
-  /** For one drawn only where what its cell wears goes on past the side it runs to, or only where that ends there, as the haunch of an arch does. */
+  /**
+   * For one drawn only where what its cell wears goes on past the side it runs to, or only where that ends there, as
+   * the haunch of an arch does.
+   */
   readonly run?: 'on' | 'end';
-  /** Whether it is drawn only in a wall that reaches further down than its kit was made to, as past the edge of a floor on posts. */
+  /**
+   * Whether it is drawn only in a wall that reaches further down than its kit was made to, as past the edge of a floor
+   * on posts.
+   */
   readonly reaching?: boolean;
 }
 
@@ -69,9 +78,10 @@ export interface WallKit {
 }
 
 /**
- * Which part of a joined wall's kit a mesh is, as its node, or the nearest one it hangs from that says,
- * says in its extras: `{ "part": "hub" }`, `{ "part": "arm" }` for a stretch whatever it wears, or `{ "look": "grate" }` with the cells an arch is made over
- * as `cells` and the stretches a picture is for as `of`, and `holds` in either for how it stands in a wall of another height.
+ * Which part of a joined wall's kit a mesh is, as its node, or the nearest one it hangs from that says, says in its
+ * extras: `{ "part": "hub" }`, `{ "part": "arm" }` for a stretch whatever it wears, or `{ "look": "grate" }` with the
+ * cells an arch is made over as `cells` and the stretches a picture is for as `of`, and `holds` in either for how it
+ * stands in a wall of another height.
  */
 export function kitPartOf(object: Object3D): KitPart {
   for (let node: Object3D | null = object; node; node = node.parent) {
@@ -107,7 +117,10 @@ function drawnWhereOf(said: Readonly<Record<string, unknown>>): Partial<KitPart>
   };
 }
 
-/** How far apart a kit says its posts stand, in the extras of its scene as `{ "posts": { "panel": 2 } }`; nothing for one that does not. */
+/**
+ * How far apart a kit says its posts stand, in the extras of its scene as `{ "posts": { "panel": 2 } }`; nothing for
+ * one that does not.
+ */
 export function postsOf(said: unknown): WallKit['posts'] {
   if (typeof said !== 'object' || said === null) return undefined;
   const told = Object.entries(said).filter(([look, apart]) => wallLookOf(look) && Number.isInteger(apart) && apart > 1);
@@ -122,7 +135,10 @@ function holdsOf(said: unknown): KitPart['holds'] {
   return typeof from === 'number' && typeof to === 'number' && from >= 0 && to > from ? [from, to] : undefined;
 }
 
-/** A wall lower than this share of the height its kit was made to is drawn all of it stretched, there being nothing left between its foot and its top. */
+/**
+ * A wall lower than this share of the height its kit was made to is drawn all of it stretched, there being nothing left
+ * between its foot and its top.
+ */
 const LEAST_HELD = 0.85;
 
 /**
@@ -279,7 +295,10 @@ function hasPost(kit: WallKit, arms: readonly WallArm[], along: number | undefin
   return !apart || along === undefined || along % apart === 0;
 }
 
-/** Whether a part made for one side of a wall is drawn along an arm: on the hand it was made on, where that looks where it says. */
+/**
+ * Whether a part made for one side of a wall is drawn along an arm: on the hand it was made on, where that looks where
+ * it says.
+ */
 function isOnSide(kit: WallKit, { side, hand = 'r' }: KitPart, { indoors = [false, false] }: WallArm): boolean {
   if (!indoors[hand === 'l' ? 0 : 1]) return side === 'out';
   const isInner = indoors[0] && indoors[1] && kit.parts?.some((part) => part.kit?.side === 'inner');

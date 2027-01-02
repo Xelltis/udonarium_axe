@@ -81,7 +81,10 @@ export class MapEditorScene3d {
   /** How high the floor of the storey in hand is over the board, in cells. */
   private readonly floorAt = computed(() => this.storeys.inHand().floorAt);
 
-  /** Whether the walls between the eye and the room worked in are drawn low, for what stands there to be seen and taken hold of. */
+  /**
+   * Whether the walls between the eye and the room worked in are drawn low, for what stands there to be seen and taken
+   * hold of.
+   */
   readonly lowersWalls = signal(true);
   /** How far the board is turned on the screen, in degrees, or null while it is not looked at aslant. */
   readonly turned = signal<number | null>(null);
@@ -156,7 +159,10 @@ export class MapEditorScene3d {
     { equal: isToldAlike }
   );
 
-  /** The water of the map together with the table's own; null while the map answers for none, and the table's is drawn as it is. */
+  /**
+   * The water of the map together with the table's own; null while the map answers for none, and the table's is drawn
+   * as it is.
+   */
   private readonly water = computed(() => {
     if (!this.speaksForLooks()) return null;
     const painted = this.looks().filter(({ spec }) => spec.kind === 'water');
@@ -182,7 +188,10 @@ export class MapEditorScene3d {
     return painted.length > 0 ? [...this.guests.areas(), ...painted] : this.guests.areas();
   });
 
-  /** All that stands on the map up to the storey in hand, as it stands on the ground: the same list for as long as nothing of it changes. */
+  /**
+   * All that stands on the map up to the storey in hand, as it stands on the ground: the same list for as long as
+   * nothing of it changes.
+   */
   private readonly standing = computed<readonly SceneThing[]>(
     () => {
       this.state.sceneTick();
@@ -230,7 +239,10 @@ export class MapEditorScene3d {
     { equal: sameList }
   );
 
-  /** How far what stands on the storey in hand is lifted over the board, in cells: by the ground, or all alike by the floor of a storey over it. */
+  /**
+   * How far what stands on the storey in hand is lifted over the board, in cells: by the ground, or all alike by the
+   * floor of a storey over it.
+   */
   readonly liftOf = computed(() => {
     const [storey, floorAt] = [this.state.storey(), this.floorAt()];
     if (storey > 1) return () => floorAt;

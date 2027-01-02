@@ -82,9 +82,9 @@ export interface StepsTold {
 }
 
 /**
- * Raising the ground of the map in steps, digging it, cutting stairs and slopes into it, and laying bridges over it. What is drawn is made as
- * the hand goes, on the ground itself, so that it is seen as it will be from above and in the round alike; let go, it
- * is one step of the history.
+ * Raising the ground of the map in steps, digging it, cutting stairs and slopes into it, and laying bridges over it.
+ * What is drawn is made as the hand goes, on the ground itself, so that it is seen as it will be from above and in the
+ * round alike; let go, it is one step of the history.
  */
 @Injectable()
 export class MapEditorSteps {
@@ -93,7 +93,10 @@ export class MapEditorSteps {
   private readonly dungeonBuild = inject(DungeonBuildService);
   private readonly transloco = inject(TranslocoService);
 
-  /** The shapes there are to be made: over a storey there is no ground to shape, and stairs and bridges are built there of what is set down. */
+  /**
+   * The shapes there are to be made: over a storey there is no ground to shape, and stairs and bridges are built there
+   * of what is set down.
+   */
   readonly shapes = computed<readonly GroundShape[]>(() => (this.state.storey() > 1 ? STOREY_SHAPES : GROUND_SHAPES));
   readonly shape = linkedSignal<readonly GroundShape[], GroundShape>({
     source: this.shapes,
@@ -249,7 +252,10 @@ export class MapEditorSteps {
     };
   }
 
-  /** How high over the storey in hand the floor of the one over it is, for a stair or a slope to climb to; undefined where it is not to. */
+  /**
+   * How high over the storey in hand the floor of the one over it is, for a stair or a slope to climb to; undefined
+   * where it is not to.
+   */
   private upTo(): number | undefined {
     if (this.next() === null || !this.climbsToNext()) return undefined;
     const laid = this.storeys.laid();
@@ -330,7 +336,10 @@ export class MapEditorSteps {
     return cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx);
   }
 
-  /** The ground marked out from where the hand began to a point: whole cells, but for a brush on squares and a rectangle drawn free. */
+  /**
+   * The ground marked out from where the hand began to a point: whole cells, but for a brush on squares and a rectangle
+   * drawn free.
+   */
   private placesTo(at: MapSpot): TreadPlace[] {
     const { from, free } = this.hold!;
     const grid = this.grid();

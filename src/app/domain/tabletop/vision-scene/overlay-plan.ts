@@ -78,10 +78,16 @@ function coneFloorFootprint(
   return { cx, cy, maxR, points };
 }
 
-/** How many shapes of lights are kept among one lot of walls: those of a table of lamps, and of the last places of one carried. */
+/**
+ * How many shapes of lights are kept among one lot of walls: those of a table of lamps, and of the last places of one
+ * carried.
+ */
 const SHAPES_KEPT = 256;
 
-/** The shapes of the lights worked out among each lot of walls, by all that is told of the light; null for one that lights no floor. */
+/**
+ * The shapes of the lights worked out among each lot of walls, by all that is told of the light; null for one that
+ * lights no floor.
+ */
 const keptShapes = new WeakMap<readonly LightSegment[], Map<string, OverlayShape | null>>();
 
 /**

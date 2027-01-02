@@ -591,7 +591,10 @@ export class HudFrameService {
     return far;
   }
 
-  /** Leaves out of the page what lies within the roots of the pieces far off, and brings back the rest but those left as they are. */
+  /**
+   * Leaves out of the page what lies within the roots of the pieces far off, and brings back the rest but those left as
+   * they are.
+   */
   private leaveOut(far: ReadonlyMap<string, readonly HTMLElement[]>, isLeft: (anchor: HudAnchor) => boolean): void {
     for (const [root, owner] of this.farRoots) {
       if (far.get(owner)?.includes(root as HTMLElement)) continue;

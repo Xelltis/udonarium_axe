@@ -72,7 +72,10 @@ export function floorAtOf(scene: MapScene, storey: number): number {
   return storey > 1 ? (scene.upper?.[storey - 2]?.floorAt ?? 0) : 0;
 }
 
-/** How high over a storey the next is laid unless told otherwise: on the tallest of its walls, over the floors on posts they stand on. */
+/**
+ * How high over a storey the next is laid unless told otherwise: on the tallest of its walls, over the floors on posts
+ * they stand on.
+ */
 export function riseOver(scene: MapScene): number {
   const { things = [] } = scene;
   const grid = gridOfScene(scene);
@@ -145,7 +148,10 @@ export function gridOfScene({ cols, rows, cellPx, gridType }: MapScene): CellGri
   return cellGridOf(cols, rows, cellPx, gridType);
 }
 
-/** The middles of the cells of a map seen from above, in cells from the corner of its picture, two numbers to each: the very same for maps laid out alike. */
+/**
+ * The middles of the cells of a map seen from above, in cells from the corner of its picture, two numbers to each: the
+ * very same for maps laid out alike.
+ */
 let middlesLast: { readonly of: string; readonly points: readonly number[] } = { of: '', points: [] };
 
 function middlesOf({ cols, rows, gridType }: MapScene, grid: CellGrid): readonly number[] {
@@ -228,7 +234,10 @@ export interface PieceBeside {
   readonly cut: FloorCut;
 }
 
-/** The outline of a piece of a floor, in cells: a hex, a rectangle ending where its sides do, or what a stair or the walls leave of a cell. */
+/**
+ * The outline of a piece of a floor, in cells: a hex, a rectangle ending where its sides do, or what a stair or the
+ * walls leave of a cell.
+ */
 export function outlineOfSlab(slab: Slab, grid: CellGrid): readonly MapSpot[] {
   const { col, row, width, height, inset, beside } = slab;
   if (beside) return beside.cut.map(({ x, y }) => ({ x: beside.x + x, y: beside.y + y }));
@@ -461,7 +470,10 @@ function isSlabAlike(one: Slab, other: Slab): boolean {
   return !one.beside || JSON.stringify(one.beside) === JSON.stringify(other.beside);
 }
 
-/** The pieces of a floor, those laid as they were before being the very same ones, and all of them the very list where none is not. */
+/**
+ * The pieces of a floor, those laid as they were before being the very same ones, and all of them the very list where
+ * none is not.
+ */
 function slabsKept(now: readonly Slab[], before: readonly Slab[]): readonly Slab[] {
   const placeOf = ({ col, row, beside }: Slab) => `${col},${row},${beside?.part ?? ''}`;
   let byPlace: Map<string, Slab> | null = null;
@@ -534,7 +546,10 @@ const LOOKED_AT = [
   [0, 0.3],
 ] as const;
 
-/** The cells of a storey nothing is set out on: those the stairs under it come up through, and those whoever climbs them steps off onto. */
+/**
+ * The cells of a storey nothing is set out on: those the stairs under it come up through, and those whoever climbs them
+ * steps off onto.
+ */
 export function cellsClearForStairs(whole: MapScene, storey: number, ground: GroundSurface): Set<number> {
   const clear = new Set<number>();
   if (storey < 2) return clear;

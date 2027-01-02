@@ -26,9 +26,9 @@ export interface SewerDraft {
 export const LEAST_SEWER = 2;
 
 /**
- * Digs sewers: a stretch is drawn from cell to cell along its middle, and dug with its water, its walkways and its walls as
- * one step of the history, open to those and to the rooms it meets. What is dug is floors, walls and water as any other, and is changed by the
- * tools for those. It is laid by the editor's own panel, whose map it works on.
+ * Digs sewers: a stretch is drawn from cell to cell along its middle, and dug with its water, its walkways and its
+ * walls as one step of the history, open to those and to the rooms it meets. What is dug is floors, walls and water as
+ * any other, and is changed by the tools for those. It is laid by the editor's own panel, whose map it works on.
  */
 @Injectable()
 export class MapEditorSewers {

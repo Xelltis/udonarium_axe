@@ -37,7 +37,10 @@ export interface GroundFaceMesh {
   readonly triangles: Uint32Array;
 }
 
-/** A tread or a run of them as it lies, seen from above: its corners in table pixels, how high it is in cells, and what it is made of. */
+/**
+ * A tread or a run of them as it lies, seen from above: its corners in table pixels, how high it is in cells, and what
+ * it is made of.
+ */
 export interface StepTop {
   readonly corners: readonly Point[];
   readonly height: number;
@@ -47,7 +50,10 @@ export interface StepTop {
   readonly sloped: boolean;
 }
 
-/** A drop seen from above: the line it stands along, left to right from below it, and the heights of its top and its foot, in cells. */
+/**
+ * A drop seen from above: the line it stands along, left to right from below it, and the heights of its top and its
+ * foot, in cells.
+ */
 export interface StepEdge {
   readonly from: Point;
   readonly to: Point;
@@ -112,14 +118,20 @@ const STEP_COURSES: Readonly<
   footing: { top: [0.02, 0.48], rise: [1.02, 1.48] },
   mossy: { top: [0.28, 0.49], rise: [1.06, 1.29] },
 };
-/** The stuffs whose pictures hang from the top of a drop, as the posts under a floor do, rather than standing up from the board. */
+/**
+ * The stuffs whose pictures hang from the top of a drop, as the posts under a floor do, rather than standing up from
+ * the board.
+ */
 const HUNG_FACES: ReadonlySet<GroundFace> = new Set(['underfloor']);
 /** How far round a step the next one up or down is looked for, in treads, to tell which way the stair climbs. */
 const CLIMB_REACH = 6;
 /** Two heights this near, in cells, are one. */
 const LEVEL_CELLS = 1e-4;
 
-/** What a place of the board is, as the mesh sees it: a tread, lying flat or leaning in a slope, or ground as its samples have it. */
+/**
+ * What a place of the board is, as the mesh sees it: a tread, lying flat or leaning in a slope, or ground as its
+ * samples have it.
+ */
 interface Patch {
   readonly height: number | null;
   readonly face: GroundFace;
@@ -252,7 +264,10 @@ function blocksOf(laidFor: LaidFor, ...[hexes, box, ground, gridSize]: SteppedGr
   return made;
 }
 
-/** How many cells either way are laid as one, those the ground is told by, for ground shaped by hand to be laid anew only where it changed. */
+/**
+ * How many cells either way are laid as one, those the ground is told by, for ground shaped by hand to be laid anew
+ * only where it changed.
+ */
 const BLOCK_CELLS = TOLD_CELLS;
 /** A block and those round it, none of which any of it is shaped by lies beyond. */
 const WITH_BESIDE = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy] as const));
@@ -266,7 +281,10 @@ interface BlockLaid {
   readonly mesh: SteppedMesh;
 }
 
-/** The blocks laid last, by the board and their place on it, each as the ground was of late: as it is, and as it was before a hand began on it. */
+/**
+ * The blocks laid last, by the board and their place on it, each as the ground was of late: as it is, and as it was
+ * before a hand began on it.
+ */
 const blocksLaid = new Map<string, BlockLaid[]>();
 const MOST_BLOCKS = 1500;
 const KEPT_OF_BLOCK = 3;
@@ -811,7 +829,10 @@ class SteppedMaker {
     }
   }
 
-  /** A cell of a hex board parted along the walls on it, the part before each of its corners lying as that is told to, and the drops between them. */
+  /**
+   * A cell of a hex board parted along the walls on it, the part before each of its corners lying as that is told to,
+   * and the drops between them.
+   */
   private layParted({ outline }: HexShape, sides: readonly Patch[], middle: Point): void {
     const count = outline.length;
     const between = outline.map((from, k) => {
@@ -925,7 +946,10 @@ function hexBoardOf(hexes: readonly (readonly Point[])[], gridSize: number): Hex
   return board;
 }
 
-/** How far out towards a corner of a hex the tread lies that tells of all before it: clear of the walls on either side as of the next cell. */
+/**
+ * How far out towards a corner of a hex the tread lies that tells of all before it: clear of the walls on either side
+ * as of the next cell.
+ */
 const PART_AT = 0.62;
 
 /**
@@ -1088,7 +1112,10 @@ class HexPatches {
     return this.at(Math.floor((x + (middle.x - x) * k) / step), Math.floor((y + (middle.y - y) * k) / step));
   }
 
-  /** What lies all over the cell, one tread or ground that is level there; null where more than one tread does or some of it is bare. */
+  /**
+   * What lies all over the cell, one tread or ground that is level there; null where more than one tread does or some
+   * of it is bare.
+   */
   whole(): Patch | null {
     if (this.one === undefined) this.one = this.isBare ? (this.liesLevel() ? BARE : null) : this.oneTread();
     return this.one;

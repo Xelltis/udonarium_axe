@@ -10,7 +10,10 @@ import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 export const EAVES_MODEL = 'prop_tileEaves';
 /** The walls of the houses that have eaves over what opens out of them, where another storey stands on them. */
 const EAVED_WALLS: ReadonlySet<string> = new Set(['plaster_wall', 'plaster_ruin_wall']);
-/** How far out from the middle of the walls the middle of the eaves lies, and how far under the floor over them their foot is, in cells. */
+/**
+ * How far out from the middle of the walls the middle of the eaves lies, and how far under the floor over them their
+ * foot is, in cells.
+ */
 const EAVES_OUT = 0.5;
 const EAVES_UNDER = 0.56;
 

@@ -3,7 +3,10 @@ import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, cellColRow, type CellGrid, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 
-/** How wide a sewer is dug: how many cells of water lie to either side of the line it is drawn along, and of walkway past them. */
+/**
+ * How wide a sewer is dug: how many cells of water lie to either side of the line it is drawn along, and of walkway
+ * past them.
+ */
 export const SEWER_WIDTHS = {
   narrow: { water: 0, walk: 1 },
   ordinary: { water: 0, walk: 2 },
@@ -25,7 +28,10 @@ export interface SewerGround {
   readonly built: ReadonlySet<number>;
 }
 
-/** What a stretch of sewer is dug as: which cells are water, which are walked, and which are to be wall, the mouths its water runs out by told apart. */
+/**
+ * What a stretch of sewer is dug as: which cells are water, which are walked, and which are to be wall, the mouths its
+ * water runs out by told apart.
+ */
 export interface SewerDug {
   readonly water: ReadonlySet<number>;
   readonly walk: ReadonlySet<number>;
@@ -38,7 +44,10 @@ export interface SewerDug {
 /** How far a stretch begun on the walkway of another is dug on for their water to meet, in cells. */
 const REACHES = 5;
 
-/** The ways a straight line may run over a board, in degrees clockwise from the east: along its rows and columns, or from side to side of its hexes. */
+/**
+ * The ways a straight line may run over a board, in degrees clockwise from the east: along its rows and columns, or
+ * from side to side of its hexes.
+ */
 function waysOver({ type }: CellGrid): readonly number[] {
   if (!isHexGrid(type)) return [0, 90, 180, 270];
   return [0, 1, 2, 3, 4, 5].map((step) => step * 60 + (isFlatTopGrid(type) ? 30 : 0));
@@ -52,7 +61,10 @@ function stepped(grid: CellGrid, cell: number, way: number, steps: number): numb
   return cellIndexAt(grid, x + Math.cos(angle) * far, y + Math.sin(angle) * far);
 }
 
-/** The cells of a line from one cell toward another, along whichever way over the board comes nearest to it; the first alone for a line to itself. */
+/**
+ * The cells of a line from one cell toward another, along whichever way over the board comes nearest to it; the first
+ * alone for a line to itself.
+ */
 export function sewerLine(
   grid: CellGrid,
   from: number,

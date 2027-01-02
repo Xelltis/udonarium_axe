@@ -233,13 +233,19 @@ export const SHELF_THINGS: readonly ShelfThing[] = [
   ...DUNGEON_STAIR_IDS.map((id): ShelfThing => ({ kind: 'stair', id, shelf: 'cellar' })),
 ].sort((a, b) => THING_SHELVES.indexOf(a.shelf) - THING_SHELVES.indexOf(b.shelf));
 
-/** The pictures the faces of a block or a door off the shelf wear, by the identifiers the room holds them under; empty for clear glass. */
+/**
+ * The pictures the faces of a block or a door off the shelf wear, by the identifiers the room holds them under; empty
+ * for clear glass.
+ */
 export interface BlockPictures {
   readonly wall: string;
   readonly top: string;
 }
 
-/** A thing off the shelf as it is taken in hand, called by a name. A block and a door are given their pictures, which the room is to hold. */
+/**
+ * A thing off the shelf as it is taken in hand, called by a name. A block and a door are given their pictures, which
+ * the room is to hold.
+ */
 export function thingOffShelf(thing: ShelfThing, name: string, pictures: BlockPictures | null): ThingInHand {
   if (thing.kind === 'model') return bundledThing(thing.model, name);
   if (thing.kind === 'stair') {

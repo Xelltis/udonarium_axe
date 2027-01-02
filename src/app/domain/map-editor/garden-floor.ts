@@ -28,7 +28,10 @@ function gardenLayerOf({ layers }: MapScene): CellLayer | undefined {
   );
 }
 
-/** That layer, made where there is none: over the ground of the map, and under the floors of its rooms and what is drawn on it. */
+/**
+ * That layer, made where there is none: over the ground of the map, and under the floors of its rooms and what is drawn
+ * on it.
+ */
 function gardenLayerFor(scene: MapScene, name: string): CellLayer {
   const held = gardenLayerOf(scene);
   if (held) return held;
@@ -94,7 +97,10 @@ function liftPath(layer: CellLayer, group: string): void {
   );
 }
 
-/** Takes the ground of a garden up from cells of a map, and the path through the one its things are grouped as, for what is under it to show again. */
+/**
+ * Takes the ground of a garden up from cells of a map, and the path through the one its things are grouped as, for what
+ * is under it to show again.
+ */
 export function liftGardenFloor(scene: MapScene, cells: Iterable<number>, grid: CellGrid, group: string): void {
   const layer = gardenLayerOf(scene);
   if (!layer) return;
@@ -148,7 +154,10 @@ export function cellsApart({ type }: CellGrid): { readonly across: number; reado
   return isFlatTopGrid(type) ? { across: closer, down: 1 } : { across: 1, down: closer };
 }
 
-/** The nearest number of cells something may be moved by for it to lie on them as it did: on hexes, whose rows lie by turns half a cell on, an even one. */
+/**
+ * The nearest number of cells something may be moved by for it to lie on them as it did: on hexes, whose rows lie by
+ * turns half a cell on, an even one.
+ */
 export function wholeStep(step: number, { type }: CellGrid): number {
   return isHexGrid(type) ? 2 * Math.round(step / 2) : Math.round(step);
 }

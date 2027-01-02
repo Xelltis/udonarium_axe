@@ -47,14 +47,20 @@ const MADE_FOR = 2;
 /** How far from the middle of a door what stands beside it begins, in cells. */
 const DOORWAY = 0.55;
 
-/** Whether what closes a room off on a cell of its border is seen from the street to be a way in, a window or the front of a shop. */
+/**
+ * Whether what closes a room off on a cell of its border is seen from the street to be a way in, a window or the front
+ * of a shop.
+ */
 function isOpenTo(built: BuiltCells, cell: number): boolean {
   const { kind, thing } = built.get(cell)!;
   const look = wallLookOf(thing.look.wallLook);
   return kind !== 'wall' || look === 'window' || isFrontLook(look);
 }
 
-/** What a room fitted out as a kind has out of doors, what grows there before a house left to itself among it; null for nothing. */
+/**
+ * What a room fitted out as a kind has out of doors, what grows there before a house left to itself among it; null for
+ * nothing.
+ */
 export function streetSideOf({ onStreet, overgrowth = [] }: RoomStyle, kind: string): StreetSide | null {
   const had = onStreet?.[kind];
   if (overgrowth.length < 1) return had ?? null;

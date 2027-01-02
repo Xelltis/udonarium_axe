@@ -1672,7 +1672,10 @@ class Furnisher {
     return cellAt(this.layout, x, y) === DungeonCell.Room && !this.taken[y * this.layout.width + x];
   }
 
-  /** Keeps the floor at either end of two pieces that stand one before the other free, for whoever works between them to come in by. */
+  /**
+   * Keeps the floor at either end of two pieces that stand one before the other free, for whoever works between them to
+   * come in by.
+   */
   private keepEndsClear(one: DungeonRect, other: DungeonRect, wall: Side): void {
     const isAcross = wall === 'n' || wall === 's';
     for (const { x, y, w, h } of [one, other]) {
@@ -2029,7 +2032,10 @@ class Furnisher {
     if (!this.putInMiddle(piece, room) && plan.instead) this.putInMiddle(plan.instead, room);
   }
 
-  /** One piece a step out from the front of each of another that stand in the room, facing as it does, with room between the two for whoever works there. */
+  /**
+   * One piece a step out from the front of each of another that stand in the room, facing as it does, with room between
+   * the two for whoever works there.
+   */
   before(plan: FurnishingPlan, room: DungeonRoom): void {
     const within = ({ x, y }: DungeonPoint) => x >= room.x && y >= room.y && x < room.x + room.w && y < room.y + room.h;
     let isStood = false;
@@ -2073,12 +2079,12 @@ class Furnisher {
   }
 
   /**
-   * Rows of seats facing the far end of the room from the side of it it is come into by, as pews face
-   * an altar across from a church's door (see {@link wayInWeight}): the plan's back piece stands against
-   * the middle of that far wall facing the room, its lead piece before that one,
-   * and the rows run across the room every other cell from the second in front of them to the second
-   * short of the way in, an aisle left down the middle and tables of more than a cell a cell apart. A seat stands only clear of every way through
-   * the edge of the room, and only where the room's floor stays one piece.
+   * Rows of seats facing the far end of the room from the side of it it is come into by, as pews face an altar across
+   * from a church's door (see {@link wayInWeight}): the plan's back piece stands against the middle of that far wall
+   * facing the room, its lead piece before that one, and the rows run across the room every other cell from the second
+   * in front of them to the second short of the way in, an aisle left down the middle and tables of more than a cell a
+   * cell apart. A seat stands only clear of every way through the edge of the room, and only where the room's floor
+   * stays one piece.
    */
   rows(plan: FurnishingPlan, room: DungeonRoom): void {
     const ways = SIDES.map((side) => ({ side, count: this.wayInWeight(room, side) }));
@@ -2170,7 +2176,10 @@ class Furnisher {
     return stretches;
   }
 
-  /** Whether a piece may take every cell of a rectangle: open floor, nowhere near the way in or out or a way through the room's edge. */
+  /**
+   * Whether a piece may take every cell of a rectangle: open floor, nowhere near the way in or out or a way through the
+   * room's edge.
+   */
   private standsClear(rect: { x: number; y: number; w: number; h: number }): boolean {
     for (let dy = 0; dy < rect.h; dy++) {
       for (let dx = 0; dx < rect.w; dx++) {
@@ -2183,7 +2192,10 @@ class Furnisher {
     return true;
   }
 
-  /** Puts a piece on a rectangle, facing a way, unless the room's floor would no longer be one piece, and tells whether it stands. */
+  /**
+   * Puts a piece on a rectangle, facing a way, unless the room's floor would no longer be one piece, and tells whether
+   * it stands.
+   */
   private putRect(
     room: DungeonRoom,
     piece: FurnishingId,

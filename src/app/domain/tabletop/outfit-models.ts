@@ -1,4 +1,7 @@
-/** A model a map is set out with: how wide, deep and tall it was made, how many cells across it stands, and whether it is walked round and hides what is behind it. */
+/**
+ * A model a map is set out with: how wide, deep and tall it was made, how many cells across it stands, and whether it
+ * is walked round and hides what is behind it.
+ */
 export type OutfitRow = readonly [
   id: string,
   wide: number,

@@ -86,7 +86,10 @@ export function buildContactProbe(
   return footprints;
 }
 
-/** How far the raised ground lifts something on the floor: a block as `groundLiftOfBlock` has it, and anything else by its middle. */
+/**
+ * How far the raised ground lifts something on the floor: a block as `groundLiftOfBlock` has it, and anything else by
+ * its middle.
+ */
 function liftOf(
   object: TabletopObject,
   { width, height }: { width: number; height: number },

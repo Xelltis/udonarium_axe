@@ -19,7 +19,10 @@ const CHOICES_PX = 42;
 /** How tall what stands along the far edge of a garden is taken to be, in cells, for the bar to stand clear of it. */
 const STANDS_CELLS = 1.4;
 
-/** What can be done to the garden picked, right over it on the map: laid out anew, turned round, made another kind, or taken away. */
+/**
+ * What can be done to the garden picked, right over it on the map: laid out anew, turned round, made another kind, or
+ * taken away.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'map-editor-garden-bar',

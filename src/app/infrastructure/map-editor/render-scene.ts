@@ -63,7 +63,10 @@ export interface RenderOptions {
    * alone rather than with the workings hatched across it.
    */
   drawFunctionLayers?: boolean;
-  /** Whether what cells are laid with is drawn, as it is unless told not to be: a floor drawn already has only its height over the ground told over it. */
+  /**
+   * Whether what cells are laid with is drawn, as it is unless told not to be: a floor drawn already has only its
+   * height over the ground told over it.
+   */
   drawFloors?: boolean;
   /** The part of the map to draw afresh, whatever is drawn elsewhere being left as it is; all of it where none is told. */
   within?: MapBox;
@@ -742,7 +745,10 @@ function drawReliefLayer(ctx: CanvasRenderingContext2D, layer: ReliefLayer, cell
   }
 }
 
-/** Where a height is crossed in a square of samples, given at its corners in turn from the upper left: from one side to another, in squares. */
+/**
+ * Where a height is crossed in a square of samples, given at its corners in turn from the upper left: from one side to
+ * another, in squares.
+ */
 function contourIn(corners: readonly number[], height: number): readonly [number, number, number, number] | null {
   const at = [
     [0, 0],

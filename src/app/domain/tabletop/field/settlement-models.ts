@@ -75,7 +75,10 @@ export function settlementModelUrl(id: SettlementModelId): string {
   return `assets/models/settlement/${id}.glb`;
 }
 
-/** How far a run of wall made of tiles alike on both sides is turned, in degrees: along a row as made, down a column a quarter round. */
+/**
+ * How far a run of wall made of tiles alike on both sides is turned, in degrees: along a row as made, down a column a
+ * quarter round.
+ */
 export function alongTurn(rect: MapRect): number {
   return rect.h > rect.w ? 90 : 0;
 }

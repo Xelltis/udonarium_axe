@@ -486,7 +486,10 @@ export function isBundledModelName(id: string): boolean {
   return bundledModelUrl(id) !== null;
 }
 
-/** The models pictured though they are not on the shelf themselves: a dungeon's own furniture and stairs, the groves of a battlefield, the lights, the doors. */
+/**
+ * The models pictured though they are not on the shelf themselves: a dungeon's own furniture and stairs, the groves of
+ * a battlefield, the lights, the doors.
+ */
 const PICTURED_BESIDES: ReadonlySet<string> = new Set([
   ...DUNGEON_MODEL_IDS.filter((id) => !(DUNGEON_KIT_IDS as readonly string[]).includes(id)),
   ...Object.keys(BUNDLED_LIGHT_MODELS),
@@ -543,7 +546,10 @@ const CAPPED: ReadonlySet<string> = new Set([
   ],
 ]);
 
-/** Where the top of the stone or the wood of walls that join is served from, which they are filled with on a map; null for any other name. */
+/**
+ * Where the top of the stone or the wood of walls that join is served from, which they are filled with on a map; null
+ * for any other name.
+ */
 export function wallCapUrl(kit: string): string | null {
   return CAPPED.has(kit) ? `${MODEL_PICTURES}/${kit}.cap.webp` : null;
 }

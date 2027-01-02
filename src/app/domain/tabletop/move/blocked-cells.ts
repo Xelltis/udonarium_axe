@@ -147,7 +147,10 @@ function wayCrosses(
   return outline.some((side) => segmentsCross(from.x, from.y, to.x, to.y, side.x1, side.y1, side.x2, side.y2));
 }
 
-/** Marks the cell whose middle the post of a stair that winds stands on, where there is one: its treads are walked up, and that is walked round. */
+/**
+ * Marks the cell whose middle the post of a stair that winds stands on, where there is one: its treads are walked up,
+ * and that is walked round.
+ */
 function markPost(grid: CellGrid, stair: Terrain, bits: CellBits): void {
   const cellPx = cellPxOf(grid);
   const x = stair.location.x + (stair.width * cellPx) / 2;

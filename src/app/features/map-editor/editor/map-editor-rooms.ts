@@ -168,7 +168,10 @@ export class MapEditorRooms {
   readonly wallHeight = computed(() => this.height() ?? this.style().height);
   /** Whether a room drawn is given the floor of its style. */
   readonly laysFloor = signal(true);
-  /** Whether a hand with the tool that builds walls takes them away rather than building them, as Alt has it do the other way round. */
+  /**
+   * Whether a hand with the tool that builds walls takes them away rather than building them, as Alt has it do the
+   * other way round.
+   */
   readonly clearsWalls = signal(false);
   /** The style last built out of walls of a model, for several are built of the same. */
   private readonly builtIn = signal<ReadonlyMap<string, string>>(new Map());
@@ -233,7 +236,10 @@ export class MapEditorRooms {
     const known = this.builtIn().get(most[0]);
     return known ? roomStyleOf(known) : (styleOfWall(most[0]) ?? this.style());
   });
-  /** How far over its own floor the lowest of the floors under each cell of the walls of the room picked lies, in cells, where any lies on posts. */
+  /**
+   * How far over its own floor the lowest of the floors under each cell of the walls of the room picked lies, in cells,
+   * where any lies on posts.
+   */
   private readonly footings = computed<ReadonlyMap<number, number>>(() => {
     const room = this.room();
     this.state.sceneTick();
@@ -342,7 +348,10 @@ export class MapEditorRooms {
     return wall ? (this.built().get(wall.cell)?.thing ?? null) : null;
   }
 
-  /** Where a hand is on a thing it touched, seen aslant: over the cell it is built on, which its face may stand just outside of. */
+  /**
+   * Where a hand is on a thing it touched, seen aslant: over the cell it is built on, which its face may stand just
+   * outside of.
+   */
   spotOn(thing: SceneThing, at: MapSpot): MapSpot {
     if (!builtKindOf(thing)) return at;
     const grid = this.grid();
@@ -550,7 +559,10 @@ export class MapEditorRooms {
     this.write(things, lay, { isPanelled: true });
   }
 
-  /** Writes the things of the map, and what else goes with them, as one step of its history, all that is built standing on its foot after it. */
+  /**
+   * Writes the things of the map, and what else goes with them, as one step of its history, all that is built standing
+   * on its foot after it.
+   */
   private write(things: readonly SceneThing[], also: () => void = () => {}, settling: Settling = {}): void {
     const before = this.standing();
     const had = this.things();
@@ -562,7 +574,10 @@ export class MapEditorRooms {
     });
   }
 
-  /** Lays the floors of a room of a style: its own, on posts where the style has them so, and the same under its walls for where one is taken away. */
+  /**
+   * Lays the floors of a room of a style: its own, on posts where the style has them so, and the same under its walls
+   * for where one is taken away.
+   */
   private floorRoom(room: MapRoom, style: RoomStyle, kind: RoomKind | null): void {
     const scene = this.state.current;
     const grid = this.grid();
@@ -604,7 +619,10 @@ export class MapEditorRooms {
     this.state.activeLayerId.set(layRoomFloor(this.state.current, cells, fill, name, this.grid(), rise).id);
   }
 
-  /** Takes up a style to build in from now on, as tall as it has its walls, with nothing picked for it to be taken as changing. */
+  /**
+   * Takes up a style to build in from now on, as tall as it has its walls, with nothing picked for it to be taken as
+   * changing.
+   */
   takeStyle(id: string): void {
     this.styleId.set(id);
     this.height.set(null);
@@ -718,7 +736,10 @@ export class MapEditorRooms {
     this.write(openedAt(this.things(), wall.cell, opening, beside, this.builder()));
   }
 
-  /** The kinds the room picked may be fitted out as now, the first to be tried first: the one chosen for it, or all of them by lot. */
+  /**
+   * The kinds the room picked may be fitted out as now, the first to be tried first: the one chosen for it, or all of
+   * them by lot.
+   */
   private kindsNow(style: RoomStyle, room: MapRoom): RoomKind[] {
     const chosen = style.kinds.find(({ id }) => id === this.kindId());
     if (chosen) return [chosen];
@@ -821,7 +842,10 @@ interface Standing extends WallsStanding {
   readonly between: ReadonlyMap<number, Partition>;
 }
 
-/** What is done to walls once a map is changed: which count as built anew, told after the change, and whether panels are put between rooms. */
+/**
+ * What is done to walls once a map is changed: which count as built anew, told after the change, and whether panels are
+ * put between rooms.
+ */
 interface Settling {
   readonly anew?: () => BuiltAnew;
   readonly isPanelled?: boolean;

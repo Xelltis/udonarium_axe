@@ -54,7 +54,10 @@ export function raisedCellsOf(layers: readonly MapLayer[], grid: CellGrid): Map<
   return raised;
 }
 
-/** The floors on posts of a map as they lie together: the cells of each stretch reached one from another, through the walls between them as well. */
+/**
+ * The floors on posts of a map as they lie together: the cells of each stretch reached one from another, through the
+ * walls between them as well.
+ */
 function stretchesOf(
   open: ReadonlySet<number>,
   under: ReadonlyMap<number, readonly WallFloor[]>,
@@ -87,7 +90,10 @@ function stretchesOf(
   return stretches;
 }
 
-/** What the floor laid over the ground at a cell stands on, by what it is laid with: stone under one of stone, and posts under any other. */
+/**
+ * What the floor laid over the ground at a cell stands on, by what it is laid with: stone under one of stone, and posts
+ * under any other.
+ */
 function faceUnder({ layers }: GroundedScene, cell: number, grid: CellGrid): GroundFace {
   const { col, row } = cellColRow(grid, cell);
   const key = cellKey(col, row);

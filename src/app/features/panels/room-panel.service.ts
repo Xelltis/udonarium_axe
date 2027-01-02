@@ -103,7 +103,10 @@ export function welcomePlace(view: { readonly width: number; readonly height: nu
 /** How large the shelf of what is set down on the table opens, on a screen with room for it. */
 const TABLE_SHELF_SIZE = { width: 290, height: 600 } as const;
 
-/** Where that shelf opens: beside the dock of things to place it is brought out from, for as much of the table as may be to be seen. */
+/**
+ * Where that shelf opens: beside the dock of things to place it is brought out from, for as much of the table as may be
+ * to be seen.
+ */
 export function tableShelfPlace(view: { readonly innerWidth: number; readonly innerHeight: number }): StartPlace {
   const { width } = TABLE_SHELF_SIZE;
   const top = FIRST_PANEL_TOP;

@@ -157,7 +157,10 @@ export class SceneVeil {
     this.stand(this.lamps.slice(this.shadowSlots), lights, (light) => light.reachPx, strengths);
   }
 
-  /** Stands each of these lamps where its light is, reaching as far as the light does, in its strength; a lamp with no light goes dark. */
+  /**
+   * Stands each of these lamps where its light is, reaching as far as the light does, in its strength; a lamp with no
+   * light goes dark.
+   */
   private stand<L extends { x: number; y: number; z: number }>(
     lamps: readonly ShadowLamp[],
     lights: readonly L[],
@@ -247,7 +250,10 @@ export class SceneVeil {
     return laid;
   }
 
-  /** The light a lit material is lifted out of the dark by, besides what the scene's lights give it, with the glow it was made with where it `glows`. */
+  /**
+   * The light a lit material is lifted out of the dark by, besides what the scene's lights give it, with the glow it
+   * was made with where it `glows`.
+   */
   private liftOf(taking: 'lit' | 'lamps', moonlit: boolean, glows: boolean, mirroring: boolean): Node<'vec3'> {
     const lifted = taking === 'lit' ? diffuseColor.rgb.mul(this.lifted.sub(this.ambientNode())) : colourNode(vec3(0));
     const seen = moonlit ? lifted : lifted.add(diffuseColor.rgb.mul(this.turnedLit));

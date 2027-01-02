@@ -860,7 +860,10 @@ type Lines = Map<number, boolean>;
 /** The lines already drawn on a board, by what stops them. */
 const LINES = new WeakMap<Uint16Array, Map<number, Lines>>();
 
-/** The lines drawn on boards whose walls lie alike: those that stop a line, and those one who takes up several cells draws itself in between. */
+/**
+ * The lines drawn on boards whose walls lie alike: those that stop a line, and those one who takes up several cells
+ * draws itself in between.
+ */
 interface AlikeBoards {
   readonly cols: number;
   readonly kind: number;

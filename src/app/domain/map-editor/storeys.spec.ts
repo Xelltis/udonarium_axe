@@ -240,7 +240,10 @@ function openedByStair(gridType: GridType, turn: number, { width = 2, x = 5, y =
   return scene;
 }
 
-/** The blocks of a table the pieces of the floors of a map are laid as, and what is built on its upper storeys, each as it reads there. */
+/**
+ * The blocks of a table the pieces of the floors of a map are laid as, and what is built on its upper storeys, each as
+ * it reads there.
+ */
 function upperOnTable(scene: MapScene): Terrain[] {
   const ground = sceneGroundOf(scene);
   const grid = cellGridOf(scene.cols, scene.rows, scene.cellPx, scene.gridType);

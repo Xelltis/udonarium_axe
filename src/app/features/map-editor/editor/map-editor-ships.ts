@@ -31,7 +31,10 @@ export type ShipEnd = 'done' | 'tooSmall' | null;
 /** How far over the water the open deck of a ship lies that is built no further down, in cells. */
 const FREEBOARD = 0.5;
 
-/** A ship as it would be built where it is being drawn: the cells of its side and within it, and whether there is room for one. */
+/**
+ * A ship as it would be built where it is being drawn: the cells of its side and within it, and whether there is room
+ * for one.
+ */
 export interface ShipDraft {
   readonly edge: readonly number[];
   readonly inside: readonly number[];

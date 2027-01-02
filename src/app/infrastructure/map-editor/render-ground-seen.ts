@@ -26,7 +26,10 @@ const MURKY_COVER = 0.42;
 const RIPPLES_SHOW = 0.22;
 const ICE = '#e3eff5';
 const BANK = 'rgba(8, 14, 16, 0.45)';
-/** How many samples the paint of the ground is carried on past the edges of the board, as its picture begins before them on hexes. */
+/**
+ * How many samples the paint of the ground is carried on past the edges of the board, as its picture begins before them
+ * on hexes.
+ */
 const PAST_EDGE = 2;
 /** How far apart the ground is looked at for how it leans, in cells, and how light and how dark that makes it at most. */
 const LEANS_OVER = 0.25;
@@ -98,7 +101,10 @@ function canvasOf(width: number, height: number): CanvasRenderingContext2D | nul
   return canvas.getContext('2d');
 }
 
-/** Draws a small picture, a point of it to each of so many points to a cell, smoothed over the whole of the map, so many points of it lying before the edges of that. */
+/**
+ * Draws a small picture, a point of it to each of so many points to a cell, smoothed over the whole of the map, so many
+ * points of it lying before the edges of that.
+ */
 function drawSmooth(ctx: CanvasRenderingContext2D, points: HTMLCanvasElement, pxPerPoint: number, past: number): void {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -224,7 +230,10 @@ function waterBodiesOf(scene: MapScene, grid: CellGrid): WaterBody[] {
   return [...bodies.values()].filter(({ cells }) => cells.size > 0);
 }
 
-/** Draws the water laid on a map: its colour, the more of its bed hidden the murkier it is, its ripples, ice over it, and the shade of its banks. */
+/**
+ * Draws the water laid on a map: its colour, the more of its bed hidden the murkier it is, its ripples, ice over it,
+ * and the shade of its banks.
+ */
 function drawWater(ctx: CanvasRenderingContext2D, scene: MapScene, pictureAt: PictureAt): void {
   const grid = gridOf(scene);
   const bodies = waterBodiesOf(scene, grid);

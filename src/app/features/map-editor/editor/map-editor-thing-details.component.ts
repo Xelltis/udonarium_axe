@@ -144,7 +144,10 @@ export class MapEditorThingDetailsComponent {
   /** The first of the things picked, for what is shown of one alone, as its faces. */
   protected readonly first = computed<SceneThing | null>(() => this.things.picked()[0] ?? null);
 
-  /** The model the things are drawn as, by its picture where it has one; null where they are drawn as different ones or as none. */
+  /**
+   * The model the things are drawn as, by its picture where it has one; null where they are drawn as different ones or
+   * as none.
+   */
   protected readonly model = computed(() => {
     this.objectChange.fileVersion();
     const model = this.alike(({ look }) => look.model);

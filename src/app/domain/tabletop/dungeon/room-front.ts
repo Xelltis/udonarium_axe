@@ -1,6 +1,9 @@
 import type { Side } from '@axe/domain/tabletop/cell-steps';
 
-/** The side a room is taken to be come into by where no way leads into it: the nearer of its long ones to whoever looks at the board. */
+/**
+ * The side a room is taken to be come into by where no way leads into it: the nearer of its long ones to whoever looks
+ * at the board.
+ */
 export function wayInByShape({ w, h }: { readonly w: number; readonly h: number }): Side {
   return w >= h ? 's' : 'e';
 }

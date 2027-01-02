@@ -128,7 +128,10 @@ function cellsReached(cell: number, walls: BuiltAlong, grid: CellGrid): readonly
   });
 }
 
-/** What the corners of a square look to with those closed in between two walls that meet squarely told by the cell that lies past them aslant. */
+/**
+ * What the corners of a square look to with those closed in between two walls that meet squarely told by the cell that
+ * lies past them aslant.
+ */
 function looksAslant(cell: number, looks: readonly number[], walls: BuiltAlong, grid: CellGrid): readonly number[] {
   const { sizePx } = grid;
   const middle = cellCenterOf(grid, cell);

@@ -15,7 +15,10 @@ import type { MapAmbience, MapBlock, MapBlocks, MapMaterial, MapWater } from '@a
 import { blockCorner } from '@axe/domain/tabletop/map-grid';
 import { DoorStyle, TerrainViewState } from '@axe/domain/tabletop/terrain';
 
-/** The pictures what stands on a generated map is drawn by where it is drawn as no model, by the identifiers the room holds them under. */
+/**
+ * The pictures what stands on a generated map is drawn by where it is drawn as no model, by the identifiers the room
+ * holds them under.
+ */
 export interface FlatPictures {
   readonly wall: { readonly side: string; readonly top: string };
   readonly door: (prop: DungeonPropId) => string;
@@ -103,12 +106,18 @@ export function asPlayersSee(things: readonly SceneThing[]): SceneThing[] {
   );
 }
 
-/** What of a generated map is laid on a table that wears all the rest of it as a picture: none of its blocks, and none of its water. */
+/**
+ * What of a generated map is laid on a table that wears all the rest of it as a picture: none of its blocks, and none
+ * of its water.
+ */
 export function drawnOut(blocks: MapBlocks): MapBlocks {
   return { ...blocks, blocks: [], ambiences: blocks.ambiences.filter(({ water }) => !water) };
 }
 
-/** The ground of a generated map and the water on it, as the layers a map of the editor has them on, for both to be drawn from straight above. */
+/**
+ * The ground of a generated map and the water on it, as the layers a map of the editor has them on, for both to be
+ * drawn from straight above.
+ */
 export function seenOver(relief: GroundRaster | null, ambiences: readonly MapAmbience[]): MapLayer[] {
   const layers: MapLayer[] = [];
   if (relief) {

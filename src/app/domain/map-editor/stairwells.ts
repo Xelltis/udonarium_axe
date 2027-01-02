@@ -11,10 +11,16 @@ import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
 import { SPIRAL_STAIR } from '@axe/domain/tabletop/winding-stair';
 
-/** What is cut out of the floor of a storey for a stair that comes up to it: a convex outline, its corners clockwise on the screen, in cells. */
+/**
+ * What is cut out of the floor of a storey for a stair that comes up to it: a convex outline, its corners clockwise on
+ * the screen, in cells.
+ */
 export type Stairwell = readonly MapSpot[];
 
-/** A stair that comes up to a floor: what is cut out of that for it, and where whoever climbs it steps off, which is not told for one of no one way. */
+/**
+ * A stair that comes up to a floor: what is cut out of that for it, and where whoever climbs it steps off, which is not
+ * told for one of no one way.
+ */
 interface StairUp {
   readonly well: Stairwell;
   readonly landing: Stairwell | null;
@@ -188,7 +194,10 @@ export function isSpiralStair({ look }: SceneThing): boolean {
   return bundledNameOf(look.model) === SPIRAL_STAIR;
 }
 
-/** What is cut out of a floor for a stair that winds up to it: as near round as so many sides come, none of the stair past them. It is stepped off in front of it, where it is come onto. */
+/**
+ * What is cut out of a floor for a stair that winds up to it: as near round as so many sides come, none of the stair
+ * past them. It is stepped off in front of it, where it is come onto.
+ */
 function roundStair({ x, y, width, depth, turn }: SceneThing): StairUp {
   const half = Math.max(width, depth) / 2;
   const far = half / Math.cos(Math.PI / SPIRAL_SIDES);
@@ -206,18 +215,27 @@ export function isFlightStair({ look }: SceneThing): boolean {
   return isFlightModel(bundledNameOf(look.model));
 }
 
-/** What is cut out of a floor for a stair of one flight up to it: all of the stair, from its foot to where its last tread meets that floor. */
+/**
+ * What is cut out of a floor for a stair of one flight up to it: all of the stair, from its foot to where its last
+ * tread meets that floor.
+ */
 function overFlight({ x, y, width, depth, turn, look }: SceneThing): Stairwell {
   const faces = ((turn + Number(look.modelTurn || 0)) * Math.PI) / 180;
   return rectangleOf({ x, y }, { x: Math.sin(faces), y: -Math.cos(faces) }, depth / 2, width / 2 + PAST_SIDE);
 }
 
-/** The same for the stairs on the storey under it that come up to it, that floor so many cells over the storey: those built of blocks, those that wind round a post and those of one flight. */
+/**
+ * The same for the stairs on the storey under it that come up to it, that floor so many cells over the storey: those
+ * built of blocks, those that wind round a post and those of one flight.
+ */
 export function wellsOverStairs(things: readonly SceneThing[], rise: number): Stairwell[] {
   return upOverStairs(things, rise).map(({ well }) => well);
 }
 
-/** What of a floor is to be left clear for the stairs that come up to it, of the ground and of the storey under it: what is cut out for each, and where whoever climbs it steps off. */
+/**
+ * What of a floor is to be left clear for the stairs that come up to it, of the ground and of the storey under it: what
+ * is cut out for each, and where whoever climbs it steps off.
+ */
 export function clearForStairs(
   { ground, floorAt, grid }: { readonly ground: GroundSurface; readonly floorAt: number; readonly grid: CellGrid },
   things: readonly SceneThing[],

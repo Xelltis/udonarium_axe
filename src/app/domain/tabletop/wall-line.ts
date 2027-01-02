@@ -71,7 +71,10 @@ export function wallLinesOf(grid: CellGrid, wallAt: WallAt): WallLines {
 /** How many steps of a stair in a row are one wall aslant rather than a wall set back by a cell. */
 const LEAST_STEPS = 3;
 
-/** Where the walls of a cell of squares meet: in its middle, or for a step of a stair that is one wall aslant, halfway between the middles of the two sides it goes over. */
+/**
+ * Where the walls of a cell of squares meet: in its middle, or for a step of a stair that is one wall aslant, halfway
+ * between the middles of the two sides it goes over.
+ */
 function aslantOnSquares(
   grid: CellGrid,
   isStraight: (cell: number) => boolean,
