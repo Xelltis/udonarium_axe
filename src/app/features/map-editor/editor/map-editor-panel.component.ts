@@ -810,14 +810,7 @@ export class MapEditorPanelComponent {
       untracked(() => {
         if (tool !== 'select') this.hands.callOff();
         if (tool !== 'room' && tool !== 'wall') this.rooms.over.set(null);
-        this.rooms.callOff();
-        this.gardens.callOff();
-        this.ships.callOff();
-        this.towers.callOff();
-        this.sewers.callOff();
-        this.pyramids.callOff();
-        this.looks.callOff();
-        this.steps.callOff();
+        this.callOffBegun();
         this.takeUpRole(tool);
       });
     });
@@ -1340,6 +1333,12 @@ export class MapEditorPanelComponent {
     };
     const lifted = liftNow();
     return () => heightPx + liftNow() - lifted;
+  }
+
+  /** Calls off whatever was begun on the map with any tool but the one that picks, the map as it was before it. */
+  private callOffBegun(): void {
+    const { rooms, gardens, ships, towers, sewers, pyramids, looks, steps } = this;
+    for (const begun of [rooms, gardens, ships, towers, sewers, pyramids, looks, steps]) begun.callOff();
   }
 
   /** Ends what the hand on the map is in the middle of; null while it is at nothing. */
@@ -1939,10 +1938,7 @@ export class MapEditorPanelComponent {
       case 'cancelDraft':
         this.fileMenuOpen.set(false);
         this.hands.callOff();
-        this.rooms.callOff();
-        this.gardens.callOff();
-        this.looks.callOff();
-        this.steps.callOff();
+        this.callOffBegun();
         this.handling.set(false);
         this.pointer.cancelDraft();
         this.cancelTextEdit();
