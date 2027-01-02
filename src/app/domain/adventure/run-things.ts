@@ -89,13 +89,24 @@ export function thingsOfLayout({
   return [...(hasStairs ? [stairs] : []), ...touched];
 }
 
-/** Where the middle of each of some blocks is, by how many pixels a cell is. */
-const middlesOf = keptOfBlocks((cellPx: number, blocks) =>
-  blocks.map((block) => {
-    const { x, y } = block.location;
-    return { block, x: x + (block.width * cellPx) / 2, y: y + (block.depth * cellPx) / 2 };
-  })
-);
+/** Where the middle of each of some blocks is, by how many pixels a cell is, and by the half of a cell that is nearest. */
+const byMiddles = keptOfBlocks((cellPx: number, blocks) => {
+  const found = new Map<string, { block: Terrain; x: number; y: number }[]>();
+  for (const block of blocks) {
+    const x = block.location.x + (block.width * cellPx) / 2;
+    const y = block.location.y + (block.depth * cellPx) / 2;
+    const key = nearestHalf(x / cellPx, y / cellPx);
+    const there = found.get(key);
+    if (there) there.push({ block, x, y });
+    else found.set(key, [{ block, x, y }]);
+  }
+  return found;
+});
+
+/** The half of a cell nearest a point told in cells, as the middle of anything as wide as so many whole cells is on one. */
+function nearestHalf(x: number, y: number): string {
+  return `${Math.round(x * 2)}:${Math.round(y * 2)}`;
+}
 
 /**
  * What tells the block each thing stands as among those of a floor, the one nearest the floor about its middle, or null
@@ -105,10 +116,11 @@ export function blocksByThing(
   blocks: readonly Terrain[],
   cellPx: number
 ): (thing: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>) => Terrain | null {
-  const stood = middlesOf(cellPx, blocks);
+  const stood = byMiddles(cellPx, blocks);
   return ({ x, y, w, h }) => {
     const [midX, midY] = [(x + w / 2) * cellPx, (y + h / 2) * cellPx];
-    const there = stood.filter((one) => Math.abs(one.x - midX) < cellPx / 4 && Math.abs(one.y - midY) < cellPx / 4);
+    const near = stood.get(nearestHalf(x + w / 2, y + h / 2)) ?? [];
+    const there = near.filter((one) => Math.abs(one.x - midX) < cellPx / 4 && Math.abs(one.y - midY) < cellPx / 4);
     return there.map(({ block }) => block).sort((a, b) => a.altitude - b.altitude)[0] ?? null;
   };
 }

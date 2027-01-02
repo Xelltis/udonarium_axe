@@ -15,7 +15,7 @@ import { keepPouch, type RunCast } from '@axe/domain/adventure/run-board';
 import { foundInto } from '@axe/domain/adventure/run-gear';
 import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import {
-  blockOf,
+  blocksByThing,
   isBy,
   isOpenable,
   isTouched,
@@ -57,9 +57,10 @@ export class AdventureLootService {
 
   /** What of a floor nobody has put a hand to yet, of which one that is gone from the table is none. */
   untouched({ run, table, grid }: AdventureBoard): Untouched[] {
+    const standsAs = blocksByThing(table.terrains, grid.sizePx);
     return readRunThings(run.things).flatMap((thing) => {
       if (thing.done || !isTouched(thing)) return [];
-      const block = blockOf(table.terrains, thing, grid.sizePx);
+      const block = standsAs(thing);
       return block ? [{ thing, block }] : [];
     });
   }

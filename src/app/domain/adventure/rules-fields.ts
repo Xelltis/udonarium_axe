@@ -1,3 +1,4 @@
+import { ObjectStore } from '@axe/core/sync/object-store';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 import type { Ability } from '@axe/domain/rules5e/rules-data';
@@ -21,8 +22,28 @@ export function rulesFieldOf(piece: Pick<GameCharacter, 'detailDataElement'>, fi
   return rulesFieldsOf(piece).get(field) ?? null;
 }
 
-/** Every item of a piece's sheet the rules read, by what for: the first of them where several are marked for one. */
-export function rulesFieldsOf(piece: Pick<GameCharacter, 'detailDataElement'>): Map<RulesField, DataElement> {
+/** What was found on a sheet, by the root of it, and how many changes there had been to any sheet by then. */
+const known = new WeakMap<
+  DataElement,
+  { readonly changes: number; readonly found: ReadonlyMap<RulesField, DataElement> }
+>();
+
+/**
+ * Every item of a piece's sheet the rules read, by what for: the first of them where several are marked for one. A sheet
+ * is looked through again only once something on any sheet has changed, as every piece of a floor is read with each step.
+ */
+export function rulesFieldsOf(piece: Pick<GameCharacter, 'detailDataElement'>): ReadonlyMap<RulesField, DataElement> {
+  const sheet = piece.detailDataElement;
+  if (!sheet) return new Map();
+  const changes = ObjectStore.instance.changesOf(DataElement.aliasName);
+  const before = known.get(sheet);
+  if (before && before.changes === changes) return before.found;
+  const found = fieldsUnder(sheet);
+  known.set(sheet, { changes, found });
+  return found;
+}
+
+function fieldsUnder(sheet: DataElement): ReadonlyMap<RulesField, DataElement> {
   const found = new Map<RulesField, DataElement>();
   const look = (root: DataElement): void => {
     for (const child of root.children) {
@@ -31,7 +52,7 @@ export function rulesFieldsOf(piece: Pick<GameCharacter, 'detailDataElement'>): 
       look(child);
     }
   };
-  if (piece.detailDataElement) look(piece.detailDataElement);
+  look(sheet);
   return found;
 }
 

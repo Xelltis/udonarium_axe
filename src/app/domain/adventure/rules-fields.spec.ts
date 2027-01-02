@@ -46,6 +46,22 @@ describe('what the rules read of a sheet', () => {
     expect(rulesFieldOf(piece, 'initiative')).toBeNull();
   });
 
+  it('is found again once a sheet has changed: an item marked, put on, taken off or renamed', () => {
+    const [piece, reflex] = pieceWith('反射');
+    markRulesField(reflex, 'ac');
+    const first = rulesFieldsOf(piece);
+    expect(rulesFieldsOf(piece)).toBe(first);
+
+    markRulesField(reflex, 'speed');
+    expect(readFor(piece)).toEqual({ ac: '反射', speed: '反射' });
+    const late = DataElement.create('体力', 1, {});
+    markRulesField(late, 'hp');
+    reflex.parent!.appendChild(late);
+    expect(readFor(piece)).toMatchObject({ hp: '体力' });
+    late.destroy();
+    expect(readFor(piece)).toEqual({ ac: '反射', speed: '反射' });
+  });
+
   it('is no section, be it written out from the rules or lent, and the two are told apart', () => {
     const [piece] = pieceWith();
     const [written, lent] = ['行動', 'ダンジョン探索'].map((name) =>
