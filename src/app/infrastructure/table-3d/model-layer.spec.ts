@@ -629,6 +629,30 @@ describe('ModelLayer', () => {
       layer.dispose();
     });
 
+    it('leaves the copies drawn together as they stand while none of them has changed, and stands them anew once one has', () => {
+      const { layer, other } = figures();
+      const { herds } = layer as unknown as { herds: Map<string, { parts: InstancedMesh[] }> };
+      const one = knight();
+      layer.set([one, other]);
+      const [part] = [...herds.values()][0].parts;
+      const placed = new Matrix4();
+      const written = part.instanceMatrix.version;
+
+      layer.set([one, other]);
+      expect(part.instanceMatrix.version).toBe(written);
+
+      layer.set([{ ...one, foot: { x: 900, y: 200, z: 0 } }, other]);
+      expect(part.instanceMatrix.version).toBeGreaterThan(written);
+      part.getMatrixAt(0, placed);
+      expect(new Vector3().setFromMatrixPosition(placed).x).toBeCloseTo(900, 0);
+
+      layer.set([other]);
+      expect(part.count).toBe(1);
+      layer.set([]);
+      layer.set([other]);
+      expect(part.count).toBe(1);
+    });
+
     it('is stood apart for an act, carried towards the other in it, and drawn with the others again once it is through', () => {
       const { layer, other, apart, together, footOf } = figures();
       const blow = { key: 'blow', role: 'attack', atMs: 0, toward: { x: 1, y: 0 } } as const;

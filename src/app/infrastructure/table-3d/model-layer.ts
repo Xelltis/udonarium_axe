@@ -1,4 +1,5 @@
 import { isAppModelTold } from '@axe/core/storage/bundled-models';
+import { sameList } from '@axe/core/util/same-list';
 import { partFacesOf } from '@axe/domain/character/part-look';
 import { materialLookIn, MODEL_AS_MADE, type ModelLook } from '@axe/domain/tabletop/model-look';
 import { actHolds, samePose } from '@axe/domain/tabletop/model-motion-poses';
@@ -102,6 +103,8 @@ interface Herd {
   flames?: readonly { readonly index: number; readonly flame: FlamePlacement }[];
   /** For the copies of a joined wall: where each of their parts stands, and what draws those sunk into the floor. */
   walls?: { readonly stands: readonly (readonly WallStand[])[]; readonly sunk: SunkWalls };
+  /** What it was last laid from; left out while it draws nothing. */
+  laidFrom?: { readonly loaded: LoadedModel; readonly flock: readonly TableWorldModel[]; readonly turns: boolean };
 }
 
 /** The copies of one model laid to be drawn together in a herd, and whether they throw shadows. */
@@ -817,10 +820,13 @@ export class ModelLayer {
   /**
    * Stands the copies of a model that plays no motion where their pieces are, its herd grown where it is
    * too small. A herd is kept by the model and by whether its copies throw shadows, which none of them
-   * does where it is shadowless.
+   * does where it is shadowless. One whose copies are the very ones it was last laid for is left as it stands:
+   * the models are laid anew with every step of a piece, and all the walls and the furniture of a table with them.
    */
   private herd(herdKey: string, loaded: LoadedModel, { models, shadowless }: Flock): void {
     const flock = models.map((model) => this.doors.drawn(model));
+    const before = this.herds.get(herdKey)?.laidFrom;
+    if (before?.loaded === loaded && before.turns === this.turns && sameList(before.flock, flock)) return;
     const walls = loaded.joined && flock.every((model) => model.boxPx) ? wallsOf(flock, loaded) : null;
     const placed = walls ? [] : flock.map((model) => placedPartsOf(model, loaded, this.turns ? this.turnedToMs : 0));
     const placements = placed.map((copy) => copy.placements);
@@ -852,6 +858,7 @@ export class ModelLayer {
       this.herds.set(herdKey, herd);
     }
     herd.copies = flock.length;
+    herd.laidFrom = { loaded, flock, turns: this.turns };
     const turning: { index: number; spin: SpinPlacement }[] = [];
     const laid = loaded.parts.map(() => 0);
     for (const copy of placed) {
@@ -912,7 +919,7 @@ export class ModelLayer {
    */
   private rest(herd: Herd): void {
     herd.copies = 0;
-    herd.turning = herd.flames = undefined;
+    herd.turning = herd.flames = herd.laidFrom = undefined;
     if (!herd.walls) return this.placeHerd(herd, []);
     herd.walls = { ...herd.walls, stands: herd.parts.map(() => []) };
     this.placeWalls(herd, herd.walls);

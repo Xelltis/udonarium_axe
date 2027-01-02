@@ -8,6 +8,7 @@ import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { sameList } from '@axe/core/util/same-list';
 import { sameSet } from '@axe/core/util/same-set';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import {
@@ -63,20 +64,35 @@ export class JoinedWallsService {
    * is fetched from: all the table's blocks are read through once here, and what is worked out of the
    * models afterwards reads these alone. Each model is followed alone (`TablePiecesService.modelUrlOf`),
    * so these are read again as one of them comes, and not as each of the other files does.
+   *
+   * The very list handed back before is handed back for as long as the same blocks are seen and none of them has changed:
+   * what this seat sees is worked out anew with every step a piece takes, and every wall of the table with it.
    */
-  readonly modelled = computed<readonly ModelledBlock<Terrain>[]>(() => {
-    this.objectChange.collectionOf(Terrain.aliasName)();
-    this.tabletop.currentTableMembers();
-    const drawn: ModelledBlock<Terrain>[] = [];
-    for (const terrain of this.tabletop.terrains) {
-      this.objectChange.versionOf(terrain.identifier)();
-      const model = pieceModelOf(terrain);
-      const url = model ? this.pieces.modelUrlOf(model.identifier) : '';
-      if (!model || !url || !this.storeys.isBlockShown(terrain)) continue;
-      if (!this.vision.isTerrainHiddenByFog(terrain)) drawn.push({ terrain, model, url });
+  readonly modelled = computed<readonly ModelledBlock<Terrain>[]>(() => this.modelledNow().map(({ drawn }) => drawn));
+
+  private readonly modelledNow = computed<readonly { drawn: ModelledBlock<Terrain>; version: number }[]>(
+    () => {
+      this.objectChange.collectionOf(Terrain.aliasName)();
+      this.tabletop.currentTableMembers();
+      const seen: { drawn: ModelledBlock<Terrain>; version: number }[] = [];
+      for (const terrain of this.tabletop.terrains) {
+        const version = this.objectChange.versionOf(terrain.identifier)();
+        const model = pieceModelOf(terrain);
+        const url = model ? this.pieces.modelUrlOf(model.identifier) : '';
+        if (!model || !url || !this.storeys.isBlockShown(terrain)) continue;
+        if (!this.vision.isTerrainHiddenByFog(terrain)) seen.push({ drawn: { terrain, model, url }, version });
+      }
+      return seen;
+    },
+    {
+      equal: (a, b) =>
+        sameList(
+          a,
+          b,
+          (x, y) => x.version === y.version && x.drawn.terrain === y.drawn.terrain && x.drawn.url === y.drawn.url
+        ),
     }
-    return drawn;
-  });
+  );
 
   /**
    * The walls on the table drawn as models made to be joined, and the doors and the arches they are
@@ -89,14 +105,24 @@ export class JoinedWallsService {
       .filter(({ url }) => this.modelFits.isJoined(url))
       .map(({ terrain }) => terrain);
     if (walls.length < 1) return null;
-    const gaps = this.tabletop.terrains.filter((terrain) => {
-      this.objectChange.versionOf(terrain.identifier)();
-      if (gapLookOf(terrain) === null || !this.storeys.isBlockShown(terrain)) return false;
-      return !this.vision.isTerrainHiddenByFog(terrain);
-    });
+    const gaps = this.gapsNow().map(({ terrain }) => terrain);
     const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
     return { grid, blocks: joinableBlocksOf([...walls.filter((wall) => !gapLookOf(wall)), ...gaps], grid) };
   });
+
+  /** The doors and the arches this seat may see, which walls are joined to, handed back as they were as {@link modelled} is. */
+  private readonly gapsNow = computed<readonly { terrain: Terrain; version: number }[]>(
+    () => {
+      this.objectChange.collectionOf(Terrain.aliasName)();
+      this.tabletop.currentTableMembers();
+      return this.tabletop.terrains.flatMap((terrain) => {
+        const version = this.objectChange.versionOf(terrain.identifier)();
+        if (gapLookOf(terrain) === null || !this.storeys.isBlockShown(terrain)) return [];
+        return this.vision.isTerrainHiddenByFog(terrain) ? [] : [{ terrain, version }];
+      });
+    },
+    { equal: (a, b) => sameList(a, b, (x, y) => x.version === y.version && x.terrain === y.terrain) }
+  );
 
   /**
    * The walls drawn low for what stands behind them to be seen, with the doors among them that a piece
