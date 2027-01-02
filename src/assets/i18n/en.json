@@ -18029,32 +18029,44 @@
         "soften": "Please go more lightly",
         "rest": "I want a break"
       },
+      "giveHint": {
+        "stop": "We leave this scene right away",
+        "soften": "We pass over it lightly, or move on",
+        "rest": "We pause at a good moment"
+      },
       "said": {
         "stop": "Let’s stop for now",
         "soften": "Let’s go a little more lightly",
         "rest": "Let’s take a break"
       },
       "saidHint": {
-        "stop": "Somebody gave a signal. Move away from this scene without asking why.",
-        "soften": "Somebody gave a signal. Pass over this scene lightly, or move on.",
-        "rest": "Somebody gave a signal. Take a break at a good moment."
+        "stop": "Move away from this scene without asking why.",
+        "soften": "Pass over this scene lightly, or move on.",
+        "rest": "Take a break at a good moment."
       },
-      "noName": "Nobody’s screen shows who pressed it.",
-      "seeLines": "See the lines we drew",
+      "toEveryone": "Tell everyone",
+      "saidByNobody": "No screen shows who gave it",
+      "stopped": "Stopped",
+      "stoppedHint": "The sound is off too",
+      "noName": "Your name is not shown",
+      "seeLines": "See the lines",
       "resume": "Go on",
       "wait": "You can give another signal after 30 seconds",
-      "use": "Use the safety signal in this room",
-      "useHint": "Puts a “Signal” button at the edge of the screen of the GM and the players. The GM decides.",
+      "use": "Use it in this room",
+      "useHint": "Puts “Signal” on the screens of the GM and the players. The GM decides.",
       "lines": "Lines drawn beforehand",
       "linesHint": "Write what you would rather not meet, without your name. The GM and any player may write, and everyone can read.",
-      "treatmentLabel": "How to treat it",
       "treatment": {
         "avoid": "Leave out",
         "veil": "Only hint at"
       },
       "wordsLabel": "What",
       "wordsHint": "e.g. swarms of insects",
-      "add": "Add",
+      "addAs": {
+        "avoid": "Leave out",
+        "veil": "Only hint"
+      },
+      "count": "{{count}}",
       "none": "Nothing yet",
       "takeOff": "Remove “{{words}}”",
       "limits": "What cannot be hidden",

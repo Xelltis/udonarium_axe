@@ -13,7 +13,7 @@ test.describe('the safety signal', () => {
     const panel = page.locator('safety-panel');
     await panel.getByTestId('safety-on').check();
     await panel.getByTestId('safety-words').fill('虫の大群');
-    await panel.getByTestId('safety-add').click();
+    await panel.getByTestId('safety-add-avoid').click();
     await expect(panel.getByTestId('safety-line')).toHaveText(/虫の大群/);
     await closePanels(page);
 

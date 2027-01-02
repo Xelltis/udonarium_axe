@@ -21,7 +21,7 @@ export const WIDGET_TURN_BAR = 'turnBar';
 export const WIDGET_PROGRESS_CLOCKS = 'progressClocks';
 export const WIDGET_SEAT_VIEW = 'seatView';
 export const WIDGET_STOREY_VIEW = 'storeyView';
-export const WIDGET_SAFETY = 'safety';
+export const WIDGET_SAFETY = 'safetySignal';
 export const WIDGET_STAGE = 'stage';
 
 /**
