@@ -34,7 +34,7 @@
       [class.pointer-events-auto]="!isInert()"
       [class.cursor-grab]="!isLocked()"
       [class.cursor-pointer]="(reachesDoor() || pressable()) && isLocked()"
-      [appHudPlace]="{ owner: id, part: 'top', inert: isInert() }"
+      [appHudPlace]="{ owner: id, part: 'top', inert: isInert(), unseen: true }"
     ></div>
     @if (!isLocked()) {
       @defer (on immediate) {

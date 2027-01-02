@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -995,6 +996,31 @@ describe('GameTableGestureService', () => {
       letGo();
 
       expect(press).not.toHaveBeenCalled();
+    });
+
+    it('holds what lies over the table as a hand turns or slides it, and not as a piece is pressed, and lets go with the hand', () => {
+      const hud = TestBed.inject(HudFrameService);
+      const held = [vi.spyOn(hud, 'hold'), vi.spyOn(hud, 'letGo')];
+      const times = (): number[] => held.map((one) => one.mock.calls.length);
+      const moveBy = (x: number): void => {
+        document.dispatchEvent(
+          new MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX: x, clientY: 10 })
+        );
+      };
+      for (const button of [0, 2]) {
+        pressOn(floor, button);
+        moveBy(60);
+        expect(times()[0]).toBeGreaterThan(0);
+        expect(times()[1]).toBe(0);
+        letGo(button);
+        expect(times()[1]).toBe(1);
+        for (const one of held) one.mockClear();
+      }
+
+      pressOn(document.createElement('div'));
+      moveBy(60);
+      expect(times()[0]).toBe(0);
+      letGo();
     });
 
     it('keeps the pieces chosen through a right click on the bare table, which opens its menu, and lets them go on a left one', () => {

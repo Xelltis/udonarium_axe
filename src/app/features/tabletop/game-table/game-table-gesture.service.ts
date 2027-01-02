@@ -2,6 +2,7 @@ import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
+import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -133,6 +134,7 @@ export class GameTableGestureService {
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly uiSignalService = inject(UiSignalService);
   private readonly backdropFrame = inject(BackdropFrameService);
+  private readonly hudFrame = inject(HudFrameService);
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly tabletopService = inject(TabletopService);
   private readonly coordinateService = inject(CoordinateService);
@@ -274,6 +276,7 @@ export class GameTableGestureService {
    * Does nothing before `initialize`.
    */
   cancelInput(): void {
+    this.hudFrame.letGo();
     if (!this.getGridShow) return;
     this.mouseGesture?.cancel();
     this.marqueeGesture?.cancel();
@@ -673,6 +676,7 @@ export class GameTableGestureService {
 
     if ((srcEvent as Event).cancelable) (srcEvent as Event).preventDefault();
     if (this.thirdPerson.following() && event === TableMouseGestureEvent.KEYBOARD) return;
+    if (event === TableMouseGestureEvent.ROTATE || event === TableMouseGestureEvent.DRAG) this.hudFrame.hold();
     if (event === TableMouseGestureEvent.ROTATE) return this.turnAfterHand(rotateX, rotateZ);
     if (this.thirdPerson.following() && event === TableMouseGestureEvent.DRAG)
       return this.turnAfterHand(-transformY * ORBIT_DEG_PER_PX, transformX * ORBIT_DEG_PER_PX);

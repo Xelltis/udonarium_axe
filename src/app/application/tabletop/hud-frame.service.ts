@@ -7,6 +7,7 @@ import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { tableEyeMatrix } from '@axe/domain/tabletop/camera/table-camera';
 import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { PickTarget } from '@axe/domain/tabletop/pick/pick-index';
@@ -87,6 +88,12 @@ export interface HudAnchor {
    * picture it turns in: a dungeon explored has hundreds of them in view.
    */
   readonly inert?: boolean;
+  /**
+   * For an element of a piece of which nothing is seen though a press reaches it, as the top of a door the canvas draws.
+   * Where a piece has none but such, they and its root stay where they are while a hand turns or slides the table, as
+   * nothing can be pressed by that hand, and are put where it is drawn as the hand lets go (see {@link HudFrameService.hold}).
+   */
+  readonly unseen?: boolean;
 }
 
 /** Points of a part an element put below another clears; see {@link HudAnchor.clears}. */
@@ -188,7 +195,8 @@ const FOLLOWING_LARGEST_SCALE = 1.25;
  * a piece drawn further off. Every other element of a piece lies in that root and is put against it.
  * A piece may have a second root raised over every piece's, for controls no other piece is to cover.
  * An element whose piece or part is not drawn is hidden, as is all of the piece the table's camera
- * follows from behind. What is neither seen nor pressed is put once the view rests (see {@link HudAnchor.inert}).
+ * follows from behind. What is neither seen nor pressed is put once the view rests (see {@link HudAnchor.inert}), and
+ * what is only pressed waits for a hand turning the table to let go (see {@link hold}).
  *
  * What lies within the roots of a piece is left out of the page while all of it lies far off the
  * view and nothing in it has the focus: the page neither lays it out nor paints it, nor looks through
@@ -205,11 +213,14 @@ export class HudFrameService {
   private readonly surfaces = inject(TableSurfaceService);
   private readonly standing = inject(StandingGroundService);
   private readonly tabletop = inject(TabletopService);
+  private readonly selection = inject(SelectionSignalService);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly placed = new Map<HTMLElement, Placed>();
-  /** How many elements each piece has but its roots, and how many of them are inert. */
-  private readonly within = new Map<string, { all: number; inert: number }>();
+  /** How many elements each piece has but its roots, and how many of them are inert, and seen nothing of at all. */
+  private readonly within = new Map<string, { all: number; inert: number; unseen: number }>();
+  /** Whether a hand has hold of the table (see {@link hold}). */
+  private isHeld = false;
   /** The roots left out of the page, each with the piece it is of. */
   private readonly farRoots = new Map<Node, string>();
   /** The pieces left out of the page that something within has changed in since they were read. */
@@ -259,15 +270,43 @@ export class HudFrameService {
   /** Counts an element in among those of its piece, or out again. */
   private count(anchor: HudAnchor, by: 1 | -1): void {
     if (isRoot(anchor)) return;
-    const { all, inert } = this.within.get(anchor.owner) ?? { all: 0, inert: 0 };
+    const { all, inert, unseen } = this.within.get(anchor.owner) ?? { all: 0, inert: 0, unseen: 0 };
     if (all + by < 1) this.within.delete(anchor.owner);
-    else this.within.set(anchor.owner, { all: all + by, inert: inert + (anchor.inert ? by : 0) });
+    else
+      this.within.set(anchor.owner, {
+        all: all + by,
+        inert: inert + (anchor.inert ? by : 0),
+        unseen: unseen + (anchor.inert || anchor.unseen ? by : 0),
+      });
   }
 
-  /** Whether nothing of what a piece has on the screen is seen or pressed, its roots holding nothing else. */
+  /**
+   * Whether what a piece has on the screen may wait for the view to rest, its roots holding nothing else: as nothing of
+   * it is seen or pressed, or, while a hand has hold of the table, as nothing of it is seen. What is selected is drawn
+   * an outline round its root, and goes with every picture.
+   */
   private isInert(owner: string): boolean {
     const held = this.within.get(owner);
-    return held !== undefined && held.inert === held.all;
+    if (held === undefined || (this.isHeld ? held.unseen : held.inert) !== held.all) return false;
+    return !untracked(this.selection.selectedObjects).has(owner);
+  }
+
+  /**
+   * Has what is only pressed stay where it is from now on, as a hand turns or slides the table and presses nothing else
+   * till it lets go (see {@link HudAnchor.unseen}). It is put where it goes all the same whenever the view rests.
+   */
+  hold(): void {
+    this.isHeld = true;
+  }
+
+  /** Puts what stayed where it was for a hand on the table where it goes, at once, for the next press to reach it there. */
+  letGo(): void {
+    if (!this.isHeld) return;
+    this.isHeld = false;
+    if (this.resting === null && this.frame === null) return;
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.writeMoving();
   }
 
   /**
@@ -398,9 +437,14 @@ export class HudFrameService {
     if (this.frame !== null) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = null;
-      this.movedAt = performance.now();
-      if (this.write(false)) this.restSoon(REST_MS);
+      this.writeMoving();
     });
+  }
+
+  /** Puts the elements that go with every picture where they go, and the rest of them once nothing has moved for a while. */
+  private writeMoving(): void {
+    this.movedAt = performance.now();
+    if (this.write(false)) this.restSoon(REST_MS);
   }
 
   /** Puts the inert elements where they go once nothing has moved for a while. */
