@@ -1,23 +1,37 @@
 <div class="text-ui-text flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-3.5 text-[13px]">
   <label
-    class="border-ui-border-panel bg-ui-surface flex shrink-0 cursor-pointer items-center gap-3 rounded-xl border border-solid p-3 has-checked:border-[color-mix(in_srgb,var(--sign)_30%,transparent)] has-checked:bg-[color-mix(in_srgb,var(--sign)_9%,transparent)] has-disabled:cursor-default"
-    [style.--sign]="signalLook.colour"
+    class="border-ui-border-panel bg-ui-surface flex shrink-0 cursor-pointer items-center gap-3 rounded-xl border border-solid p-3"
+    [style]="signalLook.style"
+    [style.border-color]="safety.isOn() ? 'var(--sign-line)' : null"
   >
     <safety-mark [look]="signalLook" />
     <span class="min-w-0 flex-1">
       <strong class="block text-[14px] font-semibold">{{ 'feature.safety.use' | transloco }}</strong>
       <span class="text-ui-muted block text-xs/normal">{{ 'feature.safety.useHint' | transloco }}</span>
     </span>
-    <input
-      type="checkbox"
-      role="switch"
-      name="safety-on"
-      class="bg-ui-input border-ui-border-control checked:bg-ui-accent-solid checked:border-ui-accent-solid before:bg-ui-text relative m-0 box-border h-6 w-10.5 shrink-0 cursor-pointer appearance-none rounded-full border border-solid transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-4.5 before:rounded-full before:transition-transform before:content-[''] checked:text-white checked:before:translate-x-4.5 checked:before:bg-white disabled:cursor-default disabled:opacity-50"
-      data-testid="safety-on"
-      [ngModel]="safety.isOn()"
-      [disabled]="!safety.maySetUp()"
-      (ngModelChange)="safety.setOn($event)"
-    />
+    <span
+      class="border-ui-border-control relative h-6 w-10 shrink-0 rounded-full border border-solid transition-colors"
+      [class.bg-ui-accent-solid]="safety.isOn()"
+      [class.text-white]="safety.isOn()"
+      [class.bg-ui-input]="!safety.isOn()"
+      [class.opacity-50]="!safety.maySetUp()"
+    >
+      <input
+        type="checkbox"
+        role="switch"
+        name="safety-on"
+        class="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+        data-testid="safety-on"
+        [ngModel]="safety.isOn()"
+        [disabled]="!safety.maySetUp()"
+        (ngModelChange)="safety.setOn($event)"
+      />
+      <span
+        class="pointer-events-none absolute top-0.5 left-0.5 size-4.5 rounded-full bg-white transition-transform"
+        [class.translate-x-4]="safety.isOn()"
+        aria-hidden="true"
+      ></span>
+    </span>
   </label>
   @if (safety.isOn() && safety.maySetUp() && unaware()) {
     <p class="text-ui-warning m-0" data-testid="safety-unaware">
@@ -47,17 +61,15 @@
         @for (treatment of treatments; track treatment) {
           <button
             type="button"
-            class="rounded-ui text-ui-text m-0 inline-flex h-9.5 cursor-pointer items-center gap-1.5 border border-solid border-[color-mix(in_srgb,var(--sign)_42%,transparent)] bg-[color-mix(in_srgb,var(--sign)_15%,transparent)] px-3 text-[13px] font-semibold whitespace-nowrap shadow-none hover:bg-[color-mix(in_srgb,var(--sign)_26%,transparent)] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-45"
-            [style.--sign]="looks[treatment].colour"
+            class="rounded-ui text-ui-text m-0 inline-flex h-9.5 cursor-pointer items-center gap-1.5 border border-solid border-(--sign-line) bg-(--sign-soft) px-3 text-[13px] font-semibold whitespace-nowrap shadow-none hover:shadow-none hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+            [style]="looks[treatment].style"
             [attr.data-testid]="'safety-add-' + treatment"
             [disabled]="!words().trim()"
             (click)="add(treatment)"
           >
-            <i
-              class="material-icons w-4 shrink-0 overflow-hidden text-[16px]! text-[color-mix(in_srgb,var(--sign)_82%,var(--ui-text))]"
-              aria-hidden="true"
-              >{{ looks[treatment].icon }}</i
-            >
+            <i class="material-icons w-4 shrink-0 overflow-hidden text-[16px]! text-(--sign-ink)" aria-hidden="true">{{
+              looks[treatment].icon
+            }}</i>
             {{ 'feature.safety.addAs.' + treatment | transloco }}
           </button>
         }
@@ -66,15 +78,13 @@
     @for (group of groups(); track group.treatment) {
       <section
         class="border-ui-border-panel bg-ui-surface rounded-xl border border-solid p-3"
-        [style.--sign]="looks[group.treatment].colour"
+        [style]="looks[group.treatment].style"
         [attr.data-testid]="'safety-lines-' + group.treatment"
       >
         <h4 class="m-0 flex items-center gap-2 text-[13px] font-semibold">
-          <i
-            class="material-icons w-4.5 shrink-0 overflow-hidden text-[18px]! text-[color-mix(in_srgb,var(--sign)_82%,var(--ui-text))]"
-            aria-hidden="true"
-            >{{ looks[group.treatment].icon }}</i
-          >
+          <i class="material-icons w-4.5 shrink-0 overflow-hidden text-[18px]! text-(--sign-ink)" aria-hidden="true">{{
+            looks[group.treatment].icon
+          }}</i>
           {{ 'feature.safety.treatment.' + group.treatment | transloco }}
           @if (group.lines.length > 0) {
             <span class="text-ui-muted ml-auto text-xs font-normal">{{
@@ -85,7 +95,7 @@
         <ul class="m-0 mt-2.5 flex list-none flex-wrap gap-1.75 p-0">
           @for (line of group.lines; track line.identifier) {
             <li
-              class="inline-flex min-h-7.5 max-w-full items-center gap-1 rounded-[15px] bg-[color-mix(in_srgb,var(--sign)_13%,transparent)] pl-3 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--sign)_32%,transparent)] not-has-[button]:pr-3"
+              class="inline-flex min-h-7.5 max-w-full items-center gap-1 rounded-2xl border border-solid border-(--sign-line) bg-(--sign-soft) px-3"
               data-testid="safety-line"
             >
               <span class="min-w-0 py-1 wrap-anywhere">{{ line.words }}</span>

@@ -1,10 +1,11 @@
 <div
   #plate
-  class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 box-border flex cursor-grab items-center gap-1 border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing data-stopped:border-[color-mix(in_srgb,var(--sign)_55%,transparent)] data-stopped:shadow-[0_0_0_3px_color-mix(in_srgb,var(--sign)_16%,transparent),var(--ui-shadow-md)]"
+  class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 box-border flex cursor-grab items-center gap-1 border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing data-stopped:border-(--sign-line)"
   data-testid="safety"
   [attr.data-stopped]="safety.isStopped() ? '' : null"
   [style.zIndex]="zIndex"
-  [style.--sign]="stoppedLook.colour"
+  [style]="stoppedLook.style"
+  [style.box-shadow]="safety.isStopped() ? '0 0 0 3px var(--sign-soft), var(--ui-shadow-md)' : null"
   appDraggable
   [draggable.unhandle]="'[data-safety-choice]'"
   [appWidgetPlace]="widgetName"
@@ -12,7 +13,7 @@
 >
   <button
     type="button"
-    class="rounded-ui text-ui-text hover:bg-ui-hover m-0 inline-flex h-8.5 cursor-pointer items-center gap-2 border-none bg-transparent py-0 pr-2 pl-1 text-left text-[13px] shadow-none transition-colors hover:shadow-none in-data-stopped:pl-0 aria-expanded:bg-[color-mix(in_srgb,var(--sign)_14%,transparent)] pointer-coarse:h-11"
+    class="rounded-ui text-ui-text hover:bg-ui-hover m-0 inline-flex h-8.5 cursor-pointer items-center gap-2 border-none bg-transparent py-0 pr-2 pl-1 text-left text-[13px] shadow-none transition-colors hover:shadow-none aria-expanded:bg-(--sign-soft) pointer-coarse:h-11"
     data-testid="safety-button"
     aria-haspopup="menu"
     [attr.aria-expanded]="isOpen()"
@@ -20,7 +21,7 @@
     (click)="toggle()"
   >
     @if (safety.isStopped()) {
-      <safety-mark size="middle" [look]="stoppedLook" />
+      <safety-mark [look]="stoppedLook" [size]="34" />
       <span class="min-w-0 leading-tight" data-testid="safety-stopped">
         <strong class="block font-semibold whitespace-nowrap">{{ 'feature.safety.stopped' | transloco }}</strong>
         <span class="text-ui-muted block text-[11px] whitespace-nowrap">{{
@@ -28,7 +29,7 @@
         }}</span>
       </span>
     } @else {
-      <safety-mark size="small" [look]="looks.stop" />
+      <safety-mark [look]="looks.stop" [size]="28" />
       <strong class="font-semibold whitespace-nowrap">{{ 'feature.safety.mark' | transloco }}</strong>
     }
     <i class="material-icons text-ui-dim w-4 shrink-0 overflow-hidden text-[16px]!" aria-hidden="true">{{
@@ -59,15 +60,15 @@
       <button
         type="button"
         role="menuitem"
-        class="text-ui-text m-0 flex w-full shrink-0 cursor-pointer items-center gap-3 rounded-[10px] border-none bg-transparent px-2.5 py-2 text-left shadow-none transition-colors hover:bg-[color-mix(in_srgb,var(--sign)_12%,transparent)] hover:shadow-none focus-visible:bg-[color-mix(in_srgb,var(--sign)_12%,transparent)]"
-        [style.--sign]="looks[given].colour"
+        class="text-ui-text m-0 flex w-full shrink-0 cursor-pointer items-center gap-3 rounded-[10px] border-none bg-transparent px-2.5 py-2 text-left shadow-none transition-colors hover:bg-(--sign-soft) hover:shadow-none focus-visible:bg-(--sign-soft)"
+        [style]="looks[given].style"
         [attr.data-testid]="'safety-give-' + given"
         (click)="give(given)"
       >
         <safety-mark [look]="looks[given]" />
         <span class="min-w-0 flex-1">
-          <strong class="block text-[14px]/5 font-semibold">{{ 'feature.safety.give.' + given | transloco }}</strong>
-          <span class="text-ui-muted block text-xs/4.25">{{ 'feature.safety.giveHint.' + given | transloco }}</span>
+          <strong class="block text-sm/snug font-semibold">{{ 'feature.safety.give.' + given | transloco }}</strong>
+          <span class="text-ui-muted block text-xs/snug">{{ 'feature.safety.giveHint.' + given | transloco }}</span>
         </span>
       </button>
     }
@@ -75,7 +76,7 @@
       class="border-ui-border-panel text-ui-muted mx-0.5 mt-1 flex flex-wrap items-center justify-between gap-x-2.5 border-0 border-t border-solid px-2 pt-1 text-xs"
     >
       <span class="inline-flex items-center gap-1.5">
-        <i class="material-icons w-3.75 shrink-0 overflow-hidden text-[15px]!" aria-hidden="true">visibility_off</i>
+        <i class="material-icons w-4 shrink-0 overflow-hidden text-[15px]!" aria-hidden="true">visibility_off</i>
         {{ 'feature.safety.noName' | transloco }}
       </span>
       <button
